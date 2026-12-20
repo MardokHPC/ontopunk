@@ -60,6 +60,18 @@ def make_temp_repo(testcase, files=None):
     return root
 
 
+def copy_examples_mini(testcase):
+    """Copy examples/mini to a temp dir with any local .onto/ state stripped."""
+    target = os.path.join(make_temp_dir(testcase), "mini")
+    shutil.copytree(str(ROOT / "examples" / "mini"), target)
+    onto = os.path.join(target, ".onto")
+    if os.path.isdir(onto):
+        shutil.rmtree(onto)
+    elif os.path.exists(onto):
+        os.remove(onto)
+    return target
+
+
 def snapshot_tree(root):
     root_path = Path(root)
     result = {}
@@ -147,6 +159,159 @@ def certified_header(anchor_texts, files, body=VALID_BODY, title="Certified page
 
 def certified_page(anchor_texts, files, body=VALID_BODY, title="Certified page", owner="team"):
     return page_from_pairs(certified_header(anchor_texts, files, body, title, owner), body)
+
+
+def certified_page_with_sources(
+    anchor_texts, files, body=VALID_BODY, title="Certified page", owner="team", sources=()
+):
+    pairs = certified_header(anchor_texts, files, body, title, owner)
+    if sources:
+        pairs.insert(4, ("sources", ", ".join(sources)))
+    return page_from_pairs(pairs, body)
+
+
+M3_REFUND_CODE = (
+    "class RefundLedger:\n"
+    "    def apply(self, refund_id):\n"
+    "        return {'refund_id': refund_id, 'status': 'posted'}\n"
+    "\n"
+    "\n"
+    "def retry_delay(attempt):\n"
+    "    return min(60, 2 ** attempt)\n"
+)
+M3_OLD_OPS_CODE = "def restart(service):\n    return 'restarting ' + service\n"
+M3_NEW_OPS_CODE = "def restart(service):\n    return 'stopped ' + service\n"
+M3_REFUND_BODY = (
+    "## Facts\n"
+    "- Refunds are posted through `RefundLedger.apply`; the ledger is the source of truth.\n"
+    "## Decisions\n"
+    "- A refund is posted exactly once per refund id.\n"
+    "## Invariants and traps\n"
+    "- `RefundLedger.apply` must stay safe to call twice with the same refund id.\n"
+    "## Open questions\n"
+    "- Whether refunds older than 180 days need manual approval (owner: finance).\n"
+)
+
+
+def make_m3_repo(testcase):
+    """Fixture with four page states, domains, notes/snippets and decisions."""
+    import json as _json
+
+    snippet_sha = hashlib.sha256(
+        anchors.normalize_lf(M3_REFUND_CODE.encode("utf-8"))
+    ).hexdigest()
+    notes = [
+        {
+            "id": "aaaaaaaaaaaa",
+            "kind": "note",
+            "text": "Refund retries must never exceed sixty seconds",
+            "domain": "billing",
+            "page": "billing/refunds",
+            "anchors": ["src/refunds.py#retry_delay"],
+            "sources": ["docs/retry.md"],
+            "created_commit": None,
+        },
+        {
+            "id": "bbbbbbbbbbbb",
+            "kind": "note",
+            "text": "Promoted note about ops runbook",
+            "domain": "ops",
+            "created_commit": None,
+        },
+        {
+            "id": "cccccccccccc",
+            "kind": "note",
+            "text": "Dismissed note about refunds",
+            "domain": "billing",
+            "created_commit": None,
+        },
+        {
+            "id": "eeeeeeeeeeee",
+            "kind": "note",
+            "text": "Second pending note about refunds",
+            "domain": "billing",
+            "created_commit": None,
+        },
+    ]
+    snippets = [
+        {
+            "id": "111111111111",
+            "kind": "snippet",
+            "source_kind": "comment",
+            "source_path": "src/refunds.py",
+            "source_ref": "src/refunds.py:6",
+            "source_sha256": snippet_sha,
+            "source_time": 0,
+            "text": "Refund retry delay doubles per attempt",
+            "term": "retry_delay",
+        },
+        {
+            "id": "222222222222",
+            "kind": "snippet",
+            "source_kind": "doc",
+            "source_path": "docs/guide.md",
+            "source_ref": "docs/guide.md:4",
+            "source_sha256": "0" * 64,
+            "source_time": 0,
+            "text": "Stale snippet about refunds is excluded",
+            "term": "stale",
+        },
+    ]
+    files = {
+        "src/refunds.py": M3_REFUND_CODE,
+        "src/ops.py": M3_NEW_OPS_CODE,
+        "memory/README.md": "readme\n",
+        "memory/billing/_domain.md": (
+            "---\nsteward: billing-team\nscope: Refunds and ledger posting.\n---\nSteward prose.\n"
+        ),
+        "memory/billing/refunds.md": certified_page_with_sources(
+            ["src/refunds.py#RefundLedger.apply", "src/refunds.py#retry_delay"],
+            {"src/refunds.py": M3_REFUND_CODE},
+            body=M3_REFUND_BODY,
+            title="Refund lifecycle",
+            owner="billing-team",
+            sources=["src/refunds.py"],
+        ),
+        "memory/billing/draft-notes.md": draft_page(
+            title="Refund retry policy",
+            owner="billing-team",
+            anchor_texts=["src/refunds.py"],
+            body="Retry delays double per attempt and cap at 60 seconds.\n",
+        ),
+        "memory/ops/runbook.md": certified_page(
+            ["src/missing.py", "src/refunds.py"],
+            {},
+            body=VALID_BODY,
+            title="Deploy runbook",
+            owner="ops-team",
+        ),
+        "memory/ops/needs-review.md": certified_page(
+            ["src/ops.py#restart"],
+            {"src/ops.py": M3_OLD_OPS_CODE},
+            body=VALID_BODY,
+            title="Ops restart",
+            owner="ops-team",
+        ),
+        ".onto/notes.jsonl": "\n".join(
+            _json.dumps(record, ensure_ascii=True) for record in notes
+        )
+        + "\n",
+        ".onto/learned/snippets.jsonl": "\n".join(
+            _json.dumps(record, ensure_ascii=True) for record in snippets
+        )
+        + "\n",
+        ".onto/decisions.json": (
+            _json.dumps(
+                {
+                    "promoted": {"bbbbbbbbbbbb": "ops/runbook"},
+                    "dismissed": ["cccccccccccc"],
+                },
+                ensure_ascii=True,
+            )
+            + "\n"
+        ),
+    }
+    return make_temp_repo(testcase, files)
 
 
 FRESH_CODE = "def green():\n    return 1\n"

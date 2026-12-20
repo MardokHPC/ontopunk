@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import unittest
 from pathlib import Path
 
@@ -12,16 +10,12 @@ import support
 
 from ontopunk.core import candidates
 
-MINI = str(support.ROOT / "examples" / "mini")
 CODE_A = "def f():\n    return 1\n"
 CODE_B = "def g():\n    return 2\n"
 
 
 def copy_mini(testcase):
-    parent = support.make_temp_dir(testcase)
-    target = os.path.join(parent, "mini")
-    shutil.copytree(MINI, target)
-    return target
+    return support.copy_examples_mini(testcase)
 
 
 def error_payload(category, message, exit_code):

@@ -28,6 +28,10 @@ CORE_MODULES = {
     "service",
     "candidates",
     "gitscan",
+    "ranking",
+    "brief",
+    "graph",
+    "usage",
 }
 FORBIDDEN_CORE_ROOTS = {
     "argparse",
@@ -369,6 +373,26 @@ class RuntimeArchitectureTests(unittest.TestCase):
         self.assertEqual(stderr.getvalue(), "")
         self.assertEqual(support.snapshot_tree(root), before)
 
+    def test_m3_read_services_do_not_print_or_write(self):
+        root = support.make_m3_repo(self)
+        before = support.snapshot_tree(root)
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            service.brief(root)
+            service.brief(root, task="refund retry", domain="billing", max_chars=900)
+            service.search(root, "refund retry")
+            service.search(root, "refunds", domain="billing", status="pending")
+            service.page_detail(root, "billing/refunds")
+            service.page_detail(root, "ops/runbook")
+            service.list_candidates(root)
+            service.list_candidates(root, "promoted")
+            service.graph(root)
+            service.graph(root, "ops")
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertEqual(support.snapshot_tree(root), before)
+
     def test_core_errors_do_not_print_or_write(self):
         root = support.make_temp_dir(self)
         before = support.snapshot_tree(root)
@@ -397,6 +421,16 @@ class RuntimeArchitectureTests(unittest.TestCase):
             ["domain", "show", "billing", "--json"],
             ["check"],
             ["check", "--json"],
+            ["brief", "--no-usage"],
+            ["brief", "--no-usage", "--json"],
+            ["search", "fresh"],
+            ["search", "fresh", "--json"],
+            ["page", "billing/fresh"],
+            ["page", "billing/fresh", "--json"],
+            ["candidates"],
+            ["candidates", "--json"],
+            ["graph"],
+            ["graph", "--json"],
         )
         for args in commands:
             with self.subTest(args=args):
@@ -428,13 +462,34 @@ class RuntimeArchitectureTests(unittest.TestCase):
         self.assertEqual(stderr.getvalue(), "")
         self.assertNotEqual(before, support.snapshot_tree(root))
 
+    def test_usage_writers_do_not_print(self):
+        root = support.make_m3_repo(self)
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        before = support.snapshot_tree(root)
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            recorded = service.record_brief(root, ["billing/refunds", "111111111111"])
+            service.feedback(root, "billing/refunds", "helpful")
+            service.feedback(root, "111111111111", "unhelpful")
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertTrue(recorded["written"])
+        self.assertNotEqual(before, support.snapshot_tree(root))
+
     def test_core_public_module_imports_without_cli(self):
         code = (
             "import sys; sys.path.insert(0, %r); "
             "import ontopunk.core as core; "
             "assert 'ontopunk.cli' not in sys.modules; "
             "assert callable(core.review); "
-            "assert callable(core.check)" % str(support.ROOT)
+            "assert callable(core.check); "
+            "assert callable(core.brief); "
+            "assert callable(core.record_brief); "
+            "assert callable(core.search); "
+            "assert callable(core.feedback); "
+            "assert callable(core.page_detail); "
+            "assert callable(core.list_candidates); "
+            "assert callable(core.graph)" % str(support.ROOT)
         )
         proc = subprocess.run(
             [sys.executable, "-c", code],

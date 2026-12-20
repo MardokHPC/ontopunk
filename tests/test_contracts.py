@@ -54,6 +54,144 @@ LINT_FINDING = {"path": STR, "line": INT, "message": STR}
 VIOLATION = {"page": STR, "rule": ENUM("needs-review", "stale"), "reasons": [STR]}
 WARNING = {"page": STR, "rule": ENUM("unresolved-anchor"), "reasons": [STR]}
 PENDING = {"notes": INT, "snippets": INT, "total": INT}
+COMPONENTS = {
+    "phrase": INT,
+    "title": INT,
+    "body": INT,
+    "anchors": INT,
+    "tokens": INT,
+    "note_reference": INT,
+}
+COUNTERS = {"included": INT, "helpful": INT, "unhelpful": INT}
+PAGE_HEADER = {
+    "title": NULLABLE_STR,
+    "owner": NULLABLE_STR,
+    "status": NULLABLE_STR,
+    "anchors": [STR],
+    "sources": [STR],
+    "certified_anchors": [STR],
+    "certified_body": NULLABLE_STR,
+    "certified_commit": NULLABLE_STR,
+}
+SECTION_LINE = {"line": INT, "text": STR}
+SECTION = {
+    "name": NULLABLE_STR,
+    "heading": NULLABLE_STR,
+    "line": INT,
+    "lines": [SECTION_LINE],
+}
+ANCHOR_VIEW = {"kind": ENUM("diff", "commit", "none"), "text": NULLABLE_STR}
+PAGE_ANCHOR = {
+    "anchor": STR,
+    "path": STR,
+    "symbol": NULLABLE_STR,
+    "state": ENUM("fresh", "changed", "missing", "draft"),
+    "exists": BOOL,
+    "reasons": [STR],
+    "anchor_view": ANCHOR_VIEW,
+}
+CANDIDATE_ITEM = {
+    "id": STR,
+    "kind": ENUM("note", "snippet"),
+    "status": ENUM("pending", "promoted", "dismissed"),
+    "state": ENUM("fresh", "stale"),
+    "reasons": [STR],
+    "text": STR,
+    "title": STR,
+    "source": STR,
+    "sources": [STR],
+    "domain": NULLABLE_STR,
+    "page": NULLABLE_STR,
+    "promoted_page": NULLABLE_STR,
+    "anchors": [STR],
+    "created_commit": NULLABLE_STR,
+    "term": NULLABLE_STR,
+    "source_kind": NULLABLE_STR,
+    "source_path": NULLABLE_STR,
+    "source_ref": NULLABLE_STR,
+}
+DOMAIN_NODE = {
+    "id": STR,
+    "type": ("const", "domain"),
+    "label": STR,
+    "name": STR,
+    "steward": NULLABLE_STR,
+    "scope": NULLABLE_STR,
+}
+PAGE_NODE = {
+    "id": STR,
+    "type": ("const", "page"),
+    "label": STR,
+    "page": STR,
+    "domain": STR,
+    "slug": STR,
+    "path": STR,
+    "title": NULLABLE_STR,
+    "status": NULLABLE_STR,
+    "state": ENUM("fresh", "needs-review", "stale", "draft"),
+    "reasons": [STR],
+}
+ANCHOR_NODE = {
+    "id": STR,
+    "type": ("const", "anchor"),
+    "label": STR,
+    "anchor": STR,
+    "path": STR,
+    "symbol": NULLABLE_STR,
+    "missing": BOOL,
+}
+GRAPH_EDGE = {
+    "id": STR,
+    "source": STR,
+    "target": STR,
+    "kind": ENUM("domain-page", "page-anchor"),
+}
+STATE_VALUES = ("fresh", "needs-review", "stale", "draft")
+BRIEF_COUNTS = {
+    "pages": INT,
+    "certified": INT,
+    "draft": INT,
+    "needs_review": INT,
+    "stale": INT,
+    "candidates": INT,
+}
+BRIEF_ITEM = {
+    "id": STR,
+    "kind": ENUM("page", "candidate"),
+    "status": NULLABLE_STR,
+    "tier": INT,
+    "state": ENUM(*STATE_VALUES),
+    "title": STR,
+    "body": STR,
+    "source": STR,
+    "anchors": [STR],
+    "reasons": [STR],
+    "score": INT,
+    "components": COMPONENTS,
+    "citations": [STR],
+    "unverified": BOOL,
+    "truncated": BOOL,
+}
+OMITTED = {"id": STR, "reason": ENUM("budget")}
+SEARCH_COUNTS = {"pages": INT, "candidates": INT, "total": INT}
+SEARCH_RESULT = {
+    "kind": ENUM("page", "candidate"),
+    "id": STR,
+    "title": STR,
+    "status": NULLABLE_STR,
+    "state": ENUM(*STATE_VALUES),
+    "domain": NULLABLE_STR,
+    "path": NULLABLE_STR,
+    "source": STR,
+    "score": INT,
+    "components": COMPONENTS,
+    "tier": INT,
+    "freshness": INT,
+    "helpful_net": INT,
+    "included": INT,
+    "reasons": [STR],
+    "unverified": BOOL,
+}
 
 SCHEMAS = {
     "ontopunk.review/1": {
@@ -118,6 +256,71 @@ SCHEMAS = {
         "kind": ENUM("note", "snippet"),
         "newly_dismissed": BOOL,
     },
+    "ontopunk.page/1": {
+        "schema": ("const", "ontopunk.page/1"),
+        "id": STR,
+        "domain": STR,
+        "slug": STR,
+        "path": STR,
+        "state": ENUM(*STATE_VALUES),
+        "reasons": [STR],
+        "header": PAGE_HEADER,
+        "sections": [SECTION],
+        "anchors": [PAGE_ANCHOR],
+        "lint": [LINT_FINDING],
+    },
+    "ontopunk.candidates/1": {
+        "schema": ("const", "ontopunk.candidates/1"),
+        "status_filter": ENUM("pending", "promoted", "dismissed", None),
+        "counts": {"pending": INT, "promoted": INT, "dismissed": INT, "total": INT},
+        "candidates": [CANDIDATE_ITEM],
+    },
+    "ontopunk.graph/1": {
+        "schema": ("const", "ontopunk.graph/1"),
+        "domain_filter": NULLABLE_STR,
+        "nodes": [DOMAIN_NODE, PAGE_NODE, ANCHOR_NODE],
+        "edges": [GRAPH_EDGE],
+    },
+    "ontopunk.brief/1": {
+        "schema": ("const", "ontopunk.brief/1"),
+        "task": NULLABLE_STR,
+        "domain": NULLABLE_STR,
+        "max_chars": INT,
+        "counts": BRIEF_COUNTS,
+        "markdown": STR,
+        "items": [BRIEF_ITEM],
+        "omitted": [OMITTED],
+        "warnings": [STR],
+        "lint_errors": INT,
+    },
+    "ontopunk.search/1": {
+        "schema": ("const", "ontopunk.search/1"),
+        "query": STR,
+        "tokens": [STR],
+        "domain": NULLABLE_STR,
+        "status": NULLABLE_STR,
+        "kind": NULLABLE_STR,
+        "limit": INT,
+        "counts": SEARCH_COUNTS,
+        "results": [SEARCH_RESULT],
+        "warnings": [STR],
+    },
+    "ontopunk.feedback/1": {
+        "schema": ("const", "ontopunk.feedback/1"),
+        "target": STR,
+        "target_kind": ENUM("page", "candidate"),
+        "kind": ENUM("helpful", "unhelpful"),
+        "written": BOOL,
+        "warning": NULLABLE_STR,
+        "counters": COUNTERS,
+    },
+    "ontopunk.usage/1": {
+        "schema": ("const", "ontopunk.usage/1"),
+        "ids": [STR],
+        "written": BOOL,
+        "warning": NULLABLE_STR,
+        "counts": ("map", COUNTERS),
+    },
     "ontopunk.error/1": {
         "schema": ("const", "ontopunk.error/1"),
         "category": ENUM("violation", "cannot-judge"),
@@ -167,10 +370,31 @@ def check_schema(value, template, path="payload"):
         if not isinstance(value, list):
             raise SchemaError("%s: expected array, got %s" % (path, json_type(value)))
         for index, item in enumerate(value):
-            check_schema(item, template[0], "%s[%d]" % (path, index))
+            errors = []
+            for alternative in template:
+                try:
+                    check_schema(item, alternative, "%s[%d]" % (path, index))
+                    break
+                except SchemaError as exc:
+                    errors.append(exc)
+            else:
+                raise SchemaError(
+                    "%s[%d]: matched no allowed shape (%s)"
+                    % (path, index, "; ".join(str(error) for error in errors))
+                )
         return
     if isinstance(template, tuple):
         kind = template[0]
+        if kind == "map":
+            if not isinstance(value, dict):
+                raise SchemaError(
+                    "%s: expected object, got %s" % (path, json_type(value))
+                )
+            for key, item in value.items():
+                if not isinstance(key, str) or not key:
+                    raise SchemaError("%s: map keys must be non-empty strings" % path)
+                check_schema(item, template[1], "%s.%s" % (path, key))
+            return
         if kind == "const":
             if value != template[1] or json_type(value) != json_type(template[1]):
                 raise SchemaError(
@@ -211,6 +435,13 @@ class ContractRegistryTests(unittest.TestCase):
             jsonfmt.SCHEMA_DOMAINS,
             jsonfmt.SCHEMA_DOMAIN,
             jsonfmt.SCHEMA_CHECK,
+            jsonfmt.SCHEMA_PAGE,
+            jsonfmt.SCHEMA_CANDIDATES,
+            jsonfmt.SCHEMA_GRAPH,
+            jsonfmt.SCHEMA_BRIEF,
+            jsonfmt.SCHEMA_SEARCH,
+            jsonfmt.SCHEMA_FEEDBACK,
+            jsonfmt.SCHEMA_USAGE,
             jsonfmt.SCHEMA_NOTE,
             jsonfmt.SCHEMA_CERTIFY,
             jsonfmt.SCHEMA_DISCARD,
@@ -226,6 +457,13 @@ class ContractRegistryTests(unittest.TestCase):
                 "ontopunk.domains/1",
                 "ontopunk.domain/1",
                 "ontopunk.check/1",
+                "ontopunk.page/1",
+                "ontopunk.candidates/1",
+                "ontopunk.graph/1",
+                "ontopunk.brief/1",
+                "ontopunk.search/1",
+                "ontopunk.feedback/1",
+                "ontopunk.usage/1",
                 "ontopunk.note/1",
                 "ontopunk.certify/1",
                 "ontopunk.discard/1",
@@ -262,6 +500,33 @@ class ContractRegistryTests(unittest.TestCase):
         )
         self.assertEqual(
             jsonfmt.discard("id", "note", True)["schema"], "ontopunk.discard/1"
+        )
+        self.assertEqual(
+            jsonfmt.page("d/p", "d", "p", "memory/d/p.md", "fresh", [], {}, [], [], [])[
+                "schema"
+            ],
+            "ontopunk.page/1",
+        )
+        self.assertEqual(
+            jsonfmt.candidates(None, {}, [])["schema"], "ontopunk.candidates/1"
+        )
+        self.assertEqual(
+            jsonfmt.graph(None, [], [])["schema"], "ontopunk.graph/1"
+        )
+        self.assertEqual(
+            jsonfmt.brief(None, None, 6000, {}, "", [], [], [], 0)["schema"],
+            "ontopunk.brief/1",
+        )
+        self.assertEqual(
+            jsonfmt.search("q", [], None, None, None, 20, {}, [], [])["schema"],
+            "ontopunk.search/1",
+        )
+        self.assertEqual(
+            jsonfmt.feedback("d/p", "page", "helpful", True, None, {})["schema"],
+            "ontopunk.feedback/1",
+        )
+        self.assertEqual(
+            jsonfmt.usage([], False, None, {})["schema"], "ontopunk.usage/1"
         )
         self.assertEqual(
             jsonfmt.error("violation", "x", 1)["schema"], "ontopunk.error/1"
@@ -382,6 +647,49 @@ class PayloadSchemaTests(unittest.TestCase):
         validate(second, self)
         discarded = service.discard(root, second["id"])
         validate(discarded, self)
+
+    def test_m3_payloads_match_schema(self):
+        root = support.make_m3_repo(self)
+        payloads = [
+            service.brief(root),
+            service.brief(root, task="refund retry"),
+            service.brief(root, domain="billing", max_chars=900),
+            service.search(root, "refund retry"),
+            service.search(
+                root,
+                "refunds",
+                domain="billing",
+                status="pending",
+                kind="candidate",
+                limit=1,
+            ),
+            service.search(root, "zzzz"),
+            service.page_detail(root, "billing/refunds"),
+            service.page_detail(root, "ops/runbook"),
+            service.list_candidates(root),
+            service.list_candidates(root, "pending"),
+            service.graph(root),
+            service.graph(root, "ops"),
+            service.graph(root, "nope"),
+            service.feedback(root, "billing/refunds", "helpful"),
+            service.record_brief(root, ["billing/refunds", "111111111111"]),
+            service.record_brief(root, []),
+        ]
+        for payload in payloads:
+            with self.subTest(schema=payload.get("schema"), payload=payload):
+                validate(payload, self)
+
+    def test_examples_mini_m3_payloads_match_schema(self):
+        mini = str(support.ROOT / "examples" / "mini")
+        for payload in (
+            service.brief(mini),
+            service.search(mini, "refund"),
+            service.page_detail(mini, "billing/refunds"),
+            service.list_candidates(mini),
+            service.graph(mini),
+        ):
+            with self.subTest(schema=payload.get("schema")):
+                validate(payload, self)
 
 
 class CliParityTests(unittest.TestCase):
@@ -584,6 +892,176 @@ class CliParityTests(unittest.TestCase):
                 "exit_code": 2,
             },
         )
+
+    def test_cli_json_equals_service_payload_for_m3_read_commands(self):
+        root = support.make_m3_repo(self)
+        cases = [
+            (["brief", "--no-usage", "--json"], service.brief(root)),
+            (
+                [
+                    "brief",
+                    "--task",
+                    "refund retry",
+                    "--max-chars",
+                    "900",
+                    "--no-usage",
+                    "--json",
+                ],
+                service.brief(root, task="refund retry", max_chars=900),
+            ),
+            (["brief", "--domain", "billing", "--no-usage", "--json"], service.brief(root, domain="billing")),
+            (["search", "refund retry", "--json"], service.search(root, "refund retry")),
+            (
+                [
+                    "search",
+                    "refunds",
+                    "--domain",
+                    "billing",
+                    "--status",
+                    "pending",
+                    "--kind",
+                    "candidate",
+                    "--limit",
+                    "1",
+                    "--json",
+                ],
+                service.search(
+                    root,
+                    "refunds",
+                    domain="billing",
+                    status="pending",
+                    kind="candidate",
+                    limit=1,
+                ),
+            ),
+            (["page", "billing/refunds", "--json"], service.page_detail(root, "billing/refunds")),
+            (["candidates", "--json"], service.list_candidates(root)),
+            (["candidates", "--status", "promoted", "--json"], service.list_candidates(root, "promoted")),
+            (["graph", "--json"], service.graph(root)),
+            (["graph", "--domain", "ops", "--json"], service.graph(root, "ops")),
+        ]
+        for args, expected in cases:
+            with self.subTest(args=args):
+                self.assert_cli_equals(args, root, expected, 0)
+
+    def test_cli_json_equals_service_payload_for_m3_write_commands(self):
+        parent = support.make_temp_dir(self)
+        service_root = support.make_m3_repo(self)
+        cli_root = os.path.join(parent, "cli-m3-repo")
+        shutil.copytree(service_root, cli_root)
+        expected = service.feedback(service_root, "111111111111", "helpful")
+        validate(expected, self)
+        result = support.run_cli(
+            ["feedback", "111111111111", "helpful", "--json"], cli_root
+        )
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(result.err, "")
+        self.assertEqual(json.loads(result.out), expected)
+        validate(json.loads(result.out), self)
+        self.assertEqual(
+            support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
+        )
+        expected_brief = service.brief(service_root, task="refund retry")
+        validate(expected_brief, self)
+        result = support.run_cli(
+            ["brief", "--task", "refund retry", "--json"], cli_root
+        )
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(result.err, "")
+        self.assertEqual(json.loads(result.out), expected_brief)
+        service.record_brief(
+            service_root, [item["id"] for item in expected_brief["items"]]
+        )
+        self.assertEqual(
+            support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
+        )
+        second_feedback = service.feedback(service_root, "billing/refunds", "unhelpful")
+        result = support.run_cli(
+            ["feedback", "billing/refunds", "unhelpful", "--json"], cli_root
+        )
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(result.err, "")
+        self.assertEqual(json.loads(result.out), second_feedback)
+        validate(second_feedback, self)
+        self.assertEqual(
+            support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
+        )
+
+    def test_cli_brief_exit_1_and_m3_exit_2_error_envelopes(self):
+        root = support.make_temp_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "memory/d/p.md": (
+                    "---\n"
+                    "title: T\n"
+                    "owner: team\n"
+                    "status: draft\n"
+                    "anchors:\n"
+                    "color: blue\n"
+                    "---\n"
+                    "Body.\n"
+                ),
+            },
+        )
+        payload = service.brief(root)
+        self.assertEqual(payload["lint_errors"], 1)
+        validate(payload, self)
+        result = support.run_cli(["brief", "--no-usage", "--json"], root)
+        self.assertEqual(result.code, 1)
+        self.assertEqual(json.loads(result.out), payload)
+        self.assertEqual(
+            result.err,
+            "onto: brief: 1 lint error(s) in memory (run onto check)\n",
+        )
+        text = support.run_cli(["brief", "--no-usage"], root)
+        self.assertEqual(text.code, 1)
+        self.assertEqual(text.out, payload["markdown"])
+        self.assertEqual(
+            text.err,
+            "onto: brief: 1 lint error(s) in memory (run onto check)\n",
+        )
+        self.assertFalse(
+            os.path.exists(os.path.join(root, ".onto", "usage.json"))
+        )
+        result = support.run_cli(["brief", "--json"], root)
+        self.assertEqual(result.code, 1)
+        self.assertEqual(
+            result.err,
+            "onto: brief: 1 lint error(s) in memory (run onto check)\n",
+        )
+        self.assertTrue(
+            os.path.exists(os.path.join(root, ".onto", "usage.json"))
+        )
+        mini = str(support.ROOT / "examples" / "mini")
+        before = support.snapshot_tree(mini)
+        cases = [
+            (["brief", "--max-chars", "0", "--json"], "max_chars must be a positive integer"),
+            (["brief", "--domain", "Bad", "--json"], "invalid domain name: Bad"),
+            (["search", "", "--json"], "search query must not be empty"),
+            (["search", "x", "--status", "fresh", "--json"], "invalid status filter: fresh"),
+            (["search", "x", "--kind", "note", "--json"], "invalid kind: note"),
+            (["search", "x", "--limit", "0", "--json"], "limit must be a positive integer"),
+            (["feedback", "billing/refunds", "maybe", "--json"], "invalid feedback kind: maybe"),
+            (["feedback", "nope", "helpful", "--json"], "unknown target: nope"),
+            (["page", "billing/nope", "--json"], "unknown page: billing/nope"),
+            (["candidates", "--status", "weird", "--json"], "invalid candidate status: weird"),
+            (["graph", "--domain", "Bad", "--json"], "invalid domain name: Bad"),
+        ]
+        for args, message in cases:
+            with self.subTest(args=args):
+                result = support.run_cli(args, mini)
+                self.assertEqual(result.code, 2)
+                expected = {
+                    "schema": "ontopunk.error/1",
+                    "category": "cannot-judge",
+                    "message": message,
+                    "exit_code": 2,
+                }
+                self.assertEqual(json.loads(result.out), expected)
+                validate(expected, self)
+                self.assertEqual(result.err, "onto: %s\n" % message)
+        self.assertEqual(support.snapshot_tree(mini), before)
 
     def test_cli_error_envelope_exit_2(self):
         root = support.make_temp_dir(self)
@@ -813,6 +1291,203 @@ class M2SchemaDriftTests(unittest.TestCase):
                 else:
                     mutated[key] = replacement
                 self.assert_fails(mutated, fragment)
+
+
+class M3SchemaDriftTests(unittest.TestCase):
+    def setUp(self):
+        self.root = support.make_m3_repo(self)
+        self.brief = round_trip(service.brief(self.root, task="refund retry"))
+        self.brief_budget = round_trip(service.brief(self.root, max_chars=900))
+        self.search = round_trip(service.search(self.root, "refund retry"))
+        self.page = round_trip(service.page_detail(self.root, "billing/refunds"))
+        self.candidates = round_trip(service.list_candidates(self.root))
+        self.graph = round_trip(service.graph(self.root))
+        self.feedback = round_trip(
+            service.feedback(self.root, "billing/refunds", "helpful")
+        )
+        self.usage = round_trip(service.record_brief(self.root, ["billing/refunds"]))
+        for payload in (
+            self.brief,
+            self.brief_budget,
+            self.search,
+            self.page,
+            self.candidates,
+            self.graph,
+            self.feedback,
+            self.usage,
+        ):
+            validate(payload, self)
+
+    def assert_fails(self, payload, fragment):
+        with self.assertRaises(SchemaError) as raised:
+            validate(payload, self)
+        self.assertIn(fragment, str(raised.exception))
+
+    def mutate(self, payload, path, replacement):
+        mutated = copy.deepcopy(payload)
+        target = mutated
+        for key in path[:-1]:
+            target = target[key]
+        if replacement is None and path[-1] in target:
+            del target[path[-1]]
+        else:
+            target[path[-1]] = replacement
+        return mutated
+
+    def test_added_keys_pass(self):
+        for payload in (
+            self.brief,
+            self.search,
+            self.page,
+            self.candidates,
+            self.graph,
+            self.feedback,
+            self.usage,
+        ):
+            with self.subTest(schema=payload["schema"]):
+                mutated = copy.deepcopy(payload)
+                mutated["added_top"] = {"anything": True}
+                validate(mutated, self)
+        mutated = copy.deepcopy(self.brief)
+        mutated["counts"]["added"] = 1
+        mutated["items"][0]["added"] = None
+        mutated["items"][0]["components"]["added"] = 2
+        validate(mutated, self)
+        mutated = copy.deepcopy(self.graph)
+        mutated["nodes"][0]["added"] = "x"
+        mutated["nodes"][2]["added"] = "x"
+        mutated["nodes"][6]["added"] = "x"
+        mutated["edges"][0]["added"] = "x"
+        validate(mutated, self)
+        mutated = copy.deepcopy(self.page)
+        mutated["header"]["added"] = 1
+        mutated["sections"][0]["added"] = 1
+        mutated["sections"][0]["lines"][0]["added"] = 1
+        mutated["anchors"][0]["added"] = 1
+        mutated["anchors"][0]["anchor_view"]["added"] = 1
+        mutated["lint"][0:0] = [{"path": "x", "line": 1, "message": "m", "added": 1}]
+        validate(mutated, self)
+        mutated = copy.deepcopy(self.candidates)
+        mutated["candidates"][0]["added"] = 1
+        validate(mutated, self)
+        mutated = copy.deepcopy(self.search)
+        mutated["results"][0]["added"] = 1
+        mutated["results"][0]["components"]["added"] = 1
+        validate(mutated, self)
+        mutated = copy.deepcopy(self.usage)
+        mutated["counts"]["billing/refunds"]["added"] = 1
+        mutated["counts"]["extra/entry"] = {
+            "included": 0,
+            "helpful": 0,
+            "unhelpful": 0,
+        }
+        validate(mutated, self)
+
+    def test_missing_fields_fail_naming_field(self):
+        cases = [
+            (self.brief, ("markdown",), None, "payload.markdown"),
+            (self.brief, ("counts", "certified"), None, "payload.counts.certified"),
+            (self.brief, ("counts",), None, "payload.counts"),
+            (
+                self.brief,
+                ("items", 0, "components", "note_reference"),
+                None,
+                "payload.items[0].components.note_reference",
+            ),
+            (self.brief_budget, ("omitted", 0, "id"), None, "payload.omitted[0].id"),
+            (self.search, ("results", 0, "freshness"), None, "payload.results[0].freshness"),
+            (self.search, ("results", 0, "components"), None, "payload.results[0].components"),
+            (self.search, ("counts", "total"), None, "payload.counts.total"),
+            (self.page, ("header", "owner"), None, "payload.header.owner"),
+            (self.page, ("sections", 0, "lines", 0, "text"), None, "payload.sections[0].lines[0].text"),
+            (self.page, ("anchors", 0, "anchor_view", "kind"), None, "payload.anchors[0].anchor_view.kind"),
+            (self.page, ("anchors", 0, "reasons"), None, "payload.anchors[0].reasons"),
+            (self.candidates, ("counts", "promoted"), None, "payload.counts.promoted"),
+            (self.candidates, ("candidates", 0, "source_kind"), None, "payload.candidates[0].source_kind"),
+            (self.candidates, ("candidates", 0, "id"), None, "payload.candidates[0].id"),
+            (self.graph, ("nodes", 0, "name"), None, "payload.nodes[0].name"),
+            (self.graph, ("nodes", 2, "page"), None, "payload.nodes[2].page"),
+            (self.graph, ("nodes", 6, "missing"), None, "payload.nodes[6].missing"),
+            (self.graph, ("edges", 0, "target"), None, "payload.edges[0].target"),
+            (self.feedback, ("counters", "helpful"), None, "payload.counters.helpful"),
+            (self.feedback, ("warning",), None, "payload.warning"),
+            (self.usage, ("counts", "billing/refunds", "included"), None, "payload.counts.billing/refunds.included"),
+            (self.usage, ("ids",), None, "payload.ids"),
+            (self.usage, ("warning",), None, "payload.warning"),
+        ]
+        for payload, path, replacement, fragment in cases:
+            with self.subTest(fragment=fragment):
+                self.assert_fails(self.mutate(payload, path, replacement), fragment)
+
+    def test_retyped_fields_fail_naming_field(self):
+        cases = [
+            (self.brief, ("markdown",), 5, "payload.markdown"),
+            (self.brief, ("lint_errors",), True, "payload.lint_errors"),
+            (self.brief, ("counts", "certified"), "4", "payload.counts.certified"),
+            (self.brief, ("task",), 5, "payload.task"),
+            (self.brief, ("items", 0, "kind"), "note", "payload.items[0].kind"),
+            (self.brief, ("items", 0, "status"), True, "payload.items[0].status"),
+            (self.brief, ("items", 0, "truncated"), 1, "payload.items[0].truncated"),
+            (self.brief, ("items", 0, "components", "tokens"), "0", "payload.items[0].components.tokens"),
+            (self.brief_budget, ("omitted", 0, "reason"), "other", "payload.omitted[0].reason"),
+            (self.search, ("results", 0, "freshness"), "2", "payload.results[0].freshness"),
+            (self.search, ("results", 0, "kind"), "note", "payload.results[0].kind"),
+            (self.search, ("results", 0, "status"), 5, "payload.results[0].status"),
+            (self.search, ("results", 0, "components"), [], "payload.results[0].components"),
+            (self.search, ("warnings",), "none", "payload.warnings"),
+            (self.search, ("counts", "total"), "4", "payload.counts.total"),
+            (self.search, ("tokens",), "refund", "payload.tokens"),
+            (self.page, ("state",), "gone", "payload.state"),
+            (self.page, ("header", "owner"), 5, "payload.header.owner"),
+            (self.page, ("sections", 0, "line"), "10", "payload.sections[0].line"),
+            (self.page, ("sections", 0, "name"), 5, "payload.sections[0].name"),
+            (self.page, ("anchors", 0, "state"), "gone", "payload.anchors[0].state"),
+            (self.page, ("anchors", 0, "exists"), "yes", "payload.anchors[0].exists"),
+            (self.page, ("anchors", 0, "anchor_view", "kind"), "log", "payload.anchors[0].anchor_view.kind"),
+            (self.page, ("anchors", 0, "anchor_view", "text"), 5, "payload.anchors[0].anchor_view.text"),
+            (self.page, ("lint",), {}, "payload.lint"),
+            (self.candidates, ("status_filter",), 5, "payload.status_filter"),
+            (self.candidates, ("counts", "promoted"), "1", "payload.counts.promoted"),
+            (self.candidates, ("candidates", 0, "kind"), "other", "payload.candidates[0].kind"),
+            (self.candidates, ("candidates", 0, "status"), "other", "payload.candidates[0].status"),
+            (self.candidates, ("candidates", 0, "created_commit"), 5, "payload.candidates[0].created_commit"),
+            (self.candidates, ("candidates", 0, "anchors"), "x", "payload.candidates[0].anchors"),
+            (self.graph, ("nodes", 0, "type"), "page", "payload.nodes[0].type"),
+            (self.graph, ("nodes", 2, "type"), "anchor", "payload.nodes[2].type"),
+            (self.graph, ("nodes", 6, "type"), "domain", "payload.nodes[6].type"),
+            (self.graph, ("nodes", 6, "missing"), "no", "payload.nodes[6].missing"),
+            (self.graph, ("edges", 0, "kind"), "other", "payload.edges[0].kind"),
+            (self.graph, ("edges", 0, "source"), 5, "payload.edges[0].source"),
+            (self.graph, ("nodes",), {}, "payload.nodes"),
+            (self.feedback, ("kind",), "maybe", "payload.kind"),
+            (self.feedback, ("target_kind",), "other", "payload.target_kind"),
+            (self.feedback, ("written",), "yes", "payload.written"),
+            (self.feedback, ("warning",), 5, "payload.warning"),
+            (self.usage, ("counts",), [], "payload.counts"),
+            (self.usage, ("counts", "billing/refunds", "included"), "1", "payload.counts.billing/refunds.included"),
+            (self.usage, ("ids",), "billing/refunds", "payload.ids"),
+            (self.usage, ("written",), 1, "payload.written"),
+        ]
+        for payload, path, replacement, fragment in cases:
+            with self.subTest(fragment=fragment):
+                self.assert_fails(self.mutate(payload, path, replacement), fragment)
+
+    def test_schema_and_enum_changes_fail(self):
+        for payload, schema in (
+            (self.brief, "ontopunk.brief/2"),
+            (self.search, "ontopunk.search/2"),
+            (self.page, "ontopunk.page/2"),
+            (self.candidates, "ontopunk.candidates/2"),
+            (self.graph, "ontopunk.graph/2"),
+            (self.feedback, "ontopunk.feedback/2"),
+            (self.usage, "ontopunk.usage/2"),
+        ):
+            with self.subTest(schema=schema):
+                self.assert_fails(self.mutate(payload, ("schema",), schema), "payload.schema")
+        self.assert_fails(
+            self.mutate(self.usage, ("counts", ""), {"included": 0, "helpful": 0, "unhelpful": 0}),
+            "map keys must be non-empty strings",
+        )
 
 
 if __name__ == "__main__":

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import unittest
 
 import support
@@ -31,17 +30,24 @@ class HelpAndUsageTests(unittest.TestCase):
         self.assertEqual(result.err, "")
         self.assertTrue(result.out.startswith("usage: onto "))
         self.assertNotIn("\r", result.out)
-        for word in ("init", "domain", "review", "check", "note", "certify", "discard", "ui"):
-            self.assertIn(word, result.out)
-        for absent in (
+        for word in (
+            "init",
+            "domain",
+            "review",
+            "check",
             "brief",
             "search",
             "feedback",
-            "learn",
+            "page",
             "candidates",
             "graph",
+            "note",
+            "certify",
+            "discard",
+            "ui",
         ):
-            self.assertNotIn(absent, result.out)
+            self.assertIn(word, result.out)
+        self.assertNotIn("learn", result.out)
 
     def test_help_for_every_m1_command(self):
         for args in (
@@ -51,6 +57,12 @@ class HelpAndUsageTests(unittest.TestCase):
             ["domain", "show", "--help"],
             ["review", "--help"],
             ["check", "--help"],
+            ["brief", "--help"],
+            ["search", "--help"],
+            ["feedback", "--help"],
+            ["page", "--help"],
+            ["candidates", "--help"],
+            ["graph", "--help"],
             ["note", "--help"],
             ["certify", "--help"],
             ["discard", "--help"],
@@ -67,16 +79,18 @@ class HelpAndUsageTests(unittest.TestCase):
         cases = [
             [],
             ["bogus"],
-            ["brief"],
-            ["search", "query"],
-            ["feedback", "id", "helpful"],
             ["learn"],
-            ["page", "d/p"],
-            ["candidates"],
-            ["graph"],
             ["note"],
             ["certify"],
             ["discard"],
+            ["brief", "--max-chars", "abc"],
+            ["search"],
+            ["search", "query", "--limit", "x"],
+            ["feedback"],
+            ["feedback", "target"],
+            ["page"],
+            ["candidates", "--status"],
+            ["graph", "--domain"],
             ["check", "--staged"],
             ["review", "--bogus"],
             ["domain", "bogus"],
@@ -105,9 +119,10 @@ class HelpAndUsageTests(unittest.TestCase):
 
 class ExamplesMiniCliTests(unittest.TestCase):
     def test_read_commands_and_json(self):
-        before = support.snapshot_tree(MINI)
+        repo = support.copy_examples_mini(self)
+        before = support.snapshot_tree(repo)
 
-        check = support.run_cli(["check"], MINI)
+        check = support.run_cli(["check"], repo)
         self.assertEqual(check.code, 0)
         self.assertEqual(check.err, "")
         self.assertEqual(
@@ -115,13 +130,13 @@ class ExamplesMiniCliTests(unittest.TestCase):
         )
         assert_no_cr(self, check.out)
 
-        check_json = support.run_cli(["check", "--json"], MINI)
+        check_json = support.run_cli(["check", "--json"], repo)
         self.assertEqual(check_json.code, 0)
         self.assertEqual(check_json.err, "")
-        self.assertEqual(json.loads(check_json.out), service.check(MINI))
+        self.assertEqual(json.loads(check_json.out), service.check(repo))
         self.assertEqual(json.loads(check_json.out)["schema"], "ontopunk.check/1")
 
-        domains = support.run_cli(["domain"], MINI)
+        domains = support.run_cli(["domain"], repo)
         self.assertEqual(domains.code, 0)
         self.assertEqual(domains.err, "")
         self.assertEqual(
@@ -132,17 +147,17 @@ class ExamplesMiniCliTests(unittest.TestCase):
             "pages 2 (fresh 1, needs-review 0, stale 0, draft 1)\n"
             "lint: clean\n",
         )
-        listed = support.run_cli(["domain", "list"], MINI)
+        listed = support.run_cli(["domain", "list"], repo)
         self.assertEqual(listed.out, domains.out)
         self.assertEqual(listed.err, "")
-        expected_domains = service.domain_list(MINI)
+        expected_domains = service.domain_list(repo)
         for args in (
             ["domain", "--json"],
             ["domain", "list", "--json"],
             ["domain", "--json", "list"],
         ):
             with self.subTest(args=args):
-                result = support.run_cli(args, MINI)
+                result = support.run_cli(args, repo)
                 self.assertEqual(result.code, 0)
                 self.assertEqual(result.err, "")
                 self.assertEqual(json.loads(result.out), expected_domains)
@@ -150,7 +165,7 @@ class ExamplesMiniCliTests(unittest.TestCase):
                     json.loads(result.out)["schema"], "ontopunk.domains/1"
                 )
 
-        show = support.run_cli(["domain", "show", "billing"], MINI)
+        show = support.run_cli(["domain", "show", "billing"], repo)
         self.assertEqual(show.code, 0)
         self.assertEqual(show.err, "")
         self.assertEqual(
@@ -170,14 +185,14 @@ class ExamplesMiniCliTests(unittest.TestCase):
             ["domain", "--json", "show", "billing"],
         ):
             with self.subTest(args=args):
-                result = support.run_cli(args, MINI)
+                result = support.run_cli(args, repo)
                 self.assertEqual(result.code, 0)
                 self.assertEqual(result.err, "")
                 self.assertEqual(
-                    json.loads(result.out), service.domain_detail(MINI, "billing")
+                    json.loads(result.out), service.domain_detail(repo, "billing")
                 )
 
-        review = support.run_cli(["review"], MINI)
+        review = support.run_cli(["review"], repo)
         self.assertEqual(review.code, 0)
         self.assertEqual(review.err, "")
         self.assertEqual(
@@ -196,13 +211,13 @@ class ExamplesMiniCliTests(unittest.TestCase):
             "pending candidates: 0 (notes 0, snippets 0)\n"
             "lint: clean\n",
         )
-        review_json = support.run_cli(["review", "--json"], MINI)
+        review_json = support.run_cli(["review", "--json"], repo)
         self.assertEqual(review_json.code, 0)
         self.assertEqual(review_json.err, "")
-        self.assertEqual(json.loads(review_json.out), service.review(MINI))
+        self.assertEqual(json.loads(review_json.out), service.review(repo))
         self.assertEqual(json.loads(review_json.out)["schema"], "ontopunk.review/1")
 
-        self.assertEqual(support.snapshot_tree(MINI), before)
+        self.assertEqual(support.snapshot_tree(repo), before)
 
     def test_unknown_domain_errors(self):
         text = support.run_cli(["domain", "show", "nope"], MINI)
@@ -554,9 +569,7 @@ class DomainAndWorkingDirectoryTests(unittest.TestCase):
         self.assertEqual(invalid.err, "onto: unknown domain: Bad\n")
 
     def test_working_directory_independence_and_relative_paths(self):
-        parent = support.make_temp_dir(self)
-        copy_dir = os.path.join(parent, "mini-copy")
-        shutil.copytree(MINI, copy_dir)
+        copy_dir = support.copy_examples_mini(self)
         result = support.run_cli(["check", "--json"], copy_dir)
         self.assertEqual(result.code, 0)
         self.assertEqual(result.err, "")

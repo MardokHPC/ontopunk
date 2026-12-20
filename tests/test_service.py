@@ -25,6 +25,13 @@ class CoreExportsTests(unittest.TestCase):
             "certify_page",
             "demote_page",
             "discard",
+            "brief",
+            "record_brief",
+            "search",
+            "feedback",
+            "page_detail",
+            "list_candidates",
+            "graph",
         ):
             self.assertIs(getattr(core, name), getattr(service, name))
         self.assertIs(core.OntoError, model.OntoError)
@@ -32,6 +39,7 @@ class CoreExportsTests(unittest.TestCase):
             sorted(core.__all__),
             [
                 "OntoError",
+                "brief",
                 "certify_candidate",
                 "certify_page",
                 "check",
@@ -39,9 +47,15 @@ class CoreExportsTests(unittest.TestCase):
                 "discard",
                 "domain_detail",
                 "domain_list",
+                "feedback",
+                "graph",
                 "init",
+                "list_candidates",
                 "note",
+                "page_detail",
+                "record_brief",
                 "review",
+                "search",
             ],
         )
 
@@ -456,7 +470,7 @@ class RichFixtureTests(unittest.TestCase):
 
 class ExamplesMiniTests(unittest.TestCase):
     def setUp(self):
-        self.mini = str(support.ROOT / "examples" / "mini")
+        self.mini = support.copy_examples_mini(self)
 
     def test_review_and_domain(self):
         review = service.review(self.mini)

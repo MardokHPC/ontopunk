@@ -1,0 +1,20 @@
+# ontopunk development showcase — Q-PROTOKOL at work
+
+ontopunk is built with [Q-PROTOKOL](https://github.com/MardokHPC/Q-PROTOKOL), a local work protocol for repositories maintained with coding agents: a written contract before code, a local working layer that stays outside git, and a commit gate that runs the protocol check on every commit.
+
+This folder records the loop as it happens: dated notes from real sessions and captures of the moments where the protocol did something visible — a gate that passed, a commit that got blocked, a leak that got caught, a plan that got corrected.
+
+Rules for this folder:
+
+- everything is in English and repository-safe: no machine paths, no personal data;
+- machine paths in captures are replaced with `<repo>`;
+- nothing is polished after the fact: when the protocol catches a mistake, the mistake goes in the entry too.
+
+| # | Entry | What it shows |
+|---|---|---|
+| 01 | [Bootstrap](01-bootstrap.md) | Fresh repository, protocol layer initialized, `qp verify` green before any code |
+| 02 | [Contract before code](02-contract.md) | Contract written by the QDev contract author, corrected by a real adversarial review |
+| 03 | [Contract v2](03-contract-v2.md) | The owner rejects v1 (glossary + regex linter); the contract is re-emitted as a memory scaffold |
+| 04 | [Contract v3](04-contract-v3.md) | Human interface added as M9; the repository is made interface-ready from M1 |
+| 05 | [Contract v4](05-contract-v4.md) | Answers confirmed; M9 UI replaced by a Tauri + React + React Flow desktop app |
+| 06 | [One day, four contract versions](06-contract-decisions.md) | Version history v1 to v4, owner answers, four adversarial reviews, zero code |

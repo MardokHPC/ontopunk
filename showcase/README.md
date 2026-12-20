@@ -18,3 +18,4 @@ Rules for this folder:
 | 04 | [Contract v3](04-contract-v3.md) | Human interface added as M9; the repository is made interface-ready from M1 |
 | 05 | [Contract v4](05-contract-v4.md) | Answers confirmed; M9 UI replaced by a Tauri + React + React Flow desktop app |
 | 06 | [One day, four contract versions](06-contract-decisions.md) | Version history v1 to v4, owner answers, four adversarial reviews, zero code |
+| 07 | [M1: first code, first commits](07-m1-core.md) | Core and CLI landed, review bug fixed, 176 tests, four commits through the hook |

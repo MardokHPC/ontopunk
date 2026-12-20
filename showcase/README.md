@@ -20,3 +20,4 @@ Rules for this folder:
 | 06 | [One day, four contract versions](06-contract-decisions.md) | Version history v1 to v4, owner answers, four adversarial reviews, zero code |
 | 07 | [M1: first code, first commits](07-m1-core.md) | Core and CLI landed, review bug fixed, 176 tests, four commits through the hook |
 | 08 | [M2: candidates and certification](08-m2-candidates.md) | note, certify, discard; write loop closed; review blocker fixed; 241 tests |
+| 09 | [M3: brief, search and read models](09-m3-brief-search.md) | Cited budgeted brief, search, feedback, page/candidates/graph; 353 tests |

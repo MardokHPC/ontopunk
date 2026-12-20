@@ -6,6 +6,8 @@ import contextlib
 import copy
 import io
 import json
+import os
+import shutil
 import unittest
 from unittest import mock
 
@@ -87,6 +89,34 @@ SCHEMAS = {
         "violations": [VIOLATION],
         "warnings": [WARNING],
         "lint": [LINT_FINDING],
+    },
+    "ontopunk.note/1": {
+        "schema": ("const", "ontopunk.note/1"),
+        "id": STR,
+        "kind": ("const", "note"),
+        "text": STR,
+        "domain": NULLABLE_STR,
+        "page": NULLABLE_STR,
+        "anchors": [STR],
+        "sources": [STR],
+        "created_commit": NULLABLE_STR,
+        "created": BOOL,
+    },
+    "ontopunk.certify/1": {
+        "schema": ("const", "ontopunk.certify/1"),
+        "action": ENUM("created", "certified", "demoted"),
+        "page": STR,
+        "path": STR,
+        "status": ENUM("certified", "draft"),
+        "state": ENUM("fresh", "draft"),
+        "candidate_id": NULLABLE_STR,
+        "certified_commit": NULLABLE_STR,
+    },
+    "ontopunk.discard/1": {
+        "schema": ("const", "ontopunk.discard/1"),
+        "id": STR,
+        "kind": ENUM("note", "snippet"),
+        "newly_dismissed": BOOL,
     },
     "ontopunk.error/1": {
         "schema": ("const", "ontopunk.error/1"),
@@ -181,6 +211,9 @@ class ContractRegistryTests(unittest.TestCase):
             jsonfmt.SCHEMA_DOMAINS,
             jsonfmt.SCHEMA_DOMAIN,
             jsonfmt.SCHEMA_CHECK,
+            jsonfmt.SCHEMA_NOTE,
+            jsonfmt.SCHEMA_CERTIFY,
+            jsonfmt.SCHEMA_DISCARD,
             jsonfmt.SCHEMA_ERROR,
         }
         self.assertEqual(set(SCHEMAS), expected)
@@ -193,6 +226,9 @@ class ContractRegistryTests(unittest.TestCase):
                 "ontopunk.domains/1",
                 "ontopunk.domain/1",
                 "ontopunk.check/1",
+                "ontopunk.note/1",
+                "ontopunk.certify/1",
+                "ontopunk.discard/1",
                 "ontopunk.error/1",
             },
         )
@@ -211,6 +247,21 @@ class ContractRegistryTests(unittest.TestCase):
         self.assertEqual(
             jsonfmt.check(True, "worktree", False, [], [], [])["schema"],
             "ontopunk.check/1",
+        )
+        self.assertEqual(
+            jsonfmt.note(
+                "0123456789ab", "text", None, None, [], [], None, True
+            )["schema"],
+            "ontopunk.note/1",
+        )
+        self.assertEqual(
+            jsonfmt.certify(
+                "created", "d/p", "memory/d/p.md", "draft", "draft", "id", None
+            )["schema"],
+            "ontopunk.certify/1",
+        )
+        self.assertEqual(
+            jsonfmt.discard("id", "note", True)["schema"], "ontopunk.discard/1"
         )
         self.assertEqual(
             jsonfmt.error("violation", "x", 1)["schema"], "ontopunk.error/1"
@@ -288,6 +339,50 @@ class PayloadSchemaTests(unittest.TestCase):
                 self.assertIn(page["state"], ("fresh", "needs-review", "stale", "draft"))
                 self.assertIn(key, ("fresh", "needs_review", "stale", "draft"))
 
+    def test_m2_payloads_match_schema(self):
+        root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
+        support.write_file(root, "src/a.py", "def f():\n    return 1\n")
+        note = service.note(
+            root,
+            "  first   note  ",
+            domain="docs",
+            page="docs/refunds",
+            anchors=("src/a.py#f",),
+            sources=("src/a.py",),
+        )
+        validate(note, self)
+        again = service.note(
+            root,
+            "first note",
+            domain="docs",
+            page="docs/refunds",
+            anchors=("src/a.py#f",),
+            sources=("src/a.py",),
+        )
+        validate(again, self)
+        self.assertEqual(again["id"], note["id"])
+        self.assertFalse(again["created"])
+        created = service.certify_candidate(
+            root, note["id"], "team", page="created-page"
+        )
+        validate(created, self)
+        draft_note = service.note(
+            root, "draft note", domain="docs", anchors=("src/a.py#f",)
+        )
+        draft = service.certify_candidate(
+            root, draft_note["id"], "team", page="draft-page", draft=True
+        )
+        validate(draft, self)
+        self.assertEqual(draft["status"], "draft")
+        page_cert = service.certify_page(root, "docs/created-page", owner="other-team")
+        validate(page_cert, self)
+        demoted = service.demote_page(root, "docs/draft-page")
+        validate(demoted, self)
+        second = service.note(root, "second note")
+        validate(second, self)
+        discarded = service.discard(root, second["id"])
+        validate(discarded, self)
+
 
 class CliParityTests(unittest.TestCase):
     def assert_cli_equals(self, args, cwd, expected, code):
@@ -331,6 +426,164 @@ class CliParityTests(unittest.TestCase):
         for args, expected in cases:
             with self.subTest(args=args):
                 self.assert_cli_equals(args, mini, expected, 0)
+
+    def test_cli_json_equals_service_payload_for_write_commands(self):
+        parent = support.make_temp_dir(self)
+        service_root = support.make_git_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "src/a.py": "def f():\n    return 1\n",
+            },
+        )
+        cli_root = os.path.join(parent, "cli-repo")
+        shutil.copytree(service_root, cli_root)
+        note = service.note(
+            service_root,
+            "CLI parity note",
+            domain="docs",
+            page="docs/target",
+            anchors=("src/a.py#f",),
+            sources=("src/a.py",),
+        )
+        result = support.run_cli(
+            [
+                "note",
+                "CLI parity note",
+                "--domain",
+                "docs",
+                "--page",
+                "docs/target",
+                "--anchor",
+                "src/a.py#f",
+                "--source",
+                "src/a.py",
+                "--json",
+            ],
+            cli_root,
+        )
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(result.err, "")
+        self.assertEqual(json.loads(result.out), note)
+        validate(note, self)
+        certified = service.certify_candidate(service_root, note["id"], "team")
+        result = support.run_cli(
+            ["certify", note["id"], "--owner", "team", "--json"], cli_root
+        )
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(result.err, "")
+        self.assertEqual(json.loads(result.out), certified)
+        validate(certified, self)
+        note2 = service.note(service_root, "discard me", domain="docs")
+        result = support.run_cli(
+            ["note", "discard me", "--domain", "docs", "--json"], cli_root
+        )
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(json.loads(result.out), note2)
+        discarded = service.discard(service_root, note2["id"])
+        result = support.run_cli(["discard", note2["id"], "--json"], cli_root)
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(result.err, "")
+        self.assertEqual(json.loads(result.out), discarded)
+        validate(discarded, self)
+        self.assertEqual(
+            support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
+        )
+
+    def test_cli_json_equals_service_payload_for_page_certify_and_demote(self):
+        parent = support.make_temp_dir(self)
+        service_root = support.make_git_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "src/a.py": "def f():\n    return 1\n",
+                "memory/d/p.md": support.page_from_pairs(
+                    [
+                        ("title", "My page"),
+                        ("owner", "team"),
+                        ("status", "draft"),
+                        ("anchors", "src/a.py#f"),
+                    ],
+                    support.VALID_BODY,
+                ),
+            },
+        )
+        cli_root = os.path.join(parent, "cli-page-repo")
+        shutil.copytree(service_root, cli_root)
+        certified = service.certify_page(service_root, "d/p", owner="ops")
+        result = support.run_cli(
+            ["certify", "d/p", "--owner", "ops", "--json"], cli_root
+        )
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(result.err, "")
+        self.assertEqual(json.loads(result.out), certified)
+        validate(certified, self)
+        self.assertEqual(
+            support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
+        )
+        demoted = service.demote_page(service_root, "memory/d/p.md")
+        result = support.run_cli(
+            ["certify", "memory/d/p.md", "--draft", "--json"], cli_root
+        )
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(result.err, "")
+        self.assertEqual(json.loads(result.out), demoted)
+        validate(demoted, self)
+        self.assertEqual(
+            support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
+        )
+
+    def test_cli_real_exit_1_and_exit_2_error_envelopes(self):
+        root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
+        note = service.note(
+            root, "needs missing anchor", domain="d", anchors=("src/missing.py",)
+        )
+        result = support.run_cli(
+            ["certify", note["id"], "--owner", "team", "--json"], root
+        )
+        self.assertEqual(result.code, 1)
+        expected = {
+            "schema": "ontopunk.error/1",
+            "category": "violation",
+            "message": "validation failed: anchor-missing src/missing.py",
+            "exit_code": 1,
+        }
+        self.assertEqual(json.loads(result.out), expected)
+        validate(expected, self)
+        self.assertEqual(
+            result.err, "onto: validation failed: anchor-missing src/missing.py\n"
+        )
+        self.assertFalse(
+            os.path.exists(os.path.join(root, "memory", "d", note["id"] + ".md"))
+        )
+        self.assertFalse(
+            os.path.exists(os.path.join(root, ".onto", "decisions.json"))
+        )
+        missing_owner = support.run_cli(["certify", note["id"], "--json"], root)
+        self.assertEqual(missing_owner.code, 2)
+        self.assertEqual(
+            json.loads(missing_owner.out),
+            {
+                "schema": "ontopunk.error/1",
+                "category": "cannot-judge",
+                "message": "owner is required (use --owner)",
+                "exit_code": 2,
+            },
+        )
+        self.assertEqual(
+            missing_owner.err, "onto: owner is required (use --owner)\n"
+        )
+        unknown = support.run_cli(["discard", "ffffffffffff", "--json"], root)
+        self.assertEqual(unknown.code, 2)
+        self.assertEqual(
+            json.loads(unknown.out),
+            {
+                "schema": "ontopunk.error/1",
+                "category": "cannot-judge",
+                "message": "unknown candidate: ffffffffffff",
+                "exit_code": 2,
+            },
+        )
 
     def test_cli_error_envelope_exit_2(self):
         root = support.make_temp_dir(self)
@@ -511,6 +764,55 @@ class SchemaDriftTests(unittest.TestCase):
         with self.assertRaises(SchemaError) as raised:
             validate(payload, self)
         self.assertIn("snapshot", str(raised.exception))
+
+
+class M2SchemaDriftTests(unittest.TestCase):
+    def setUp(self):
+        self.root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
+        self.note = round_trip(service.note(self.root, "drift note", domain="d"))
+        self.certify = round_trip(
+            service.certify_candidate(
+                self.root, self.note["id"], "team", page="drift", draft=True
+            )
+        )
+        other = service.note(self.root, "drift other", domain="d")
+        self.discard = round_trip(service.discard(self.root, other["id"]))
+
+    def assert_fails(self, payload, fragment):
+        with self.assertRaises(SchemaError) as raised:
+            validate(payload, self)
+        self.assertIn(fragment, str(raised.exception))
+
+    def test_added_keys_pass(self):
+        for payload in (self.note, self.certify, self.discard):
+            mutated = copy.deepcopy(payload)
+            mutated["added_field"] = {"anything": True}
+            validate(mutated, self)
+
+    def test_missing_and_retyped_fields_fail_naming_field(self):
+        cases = [
+            (self.note, "created_commit", None, "payload.created_commit"),
+            (self.note, "created", "yes", "payload.created"),
+            (self.note, "kind", "snippet", "payload.kind"),
+            (self.note, "anchors", "x", "payload.anchors"),
+            (self.note, "schema", "ontopunk.note/2", "payload.schema"),
+            (self.certify, "candidate_id", None, "payload.candidate_id"),
+            (self.certify, "action", "promoted", "payload.action"),
+            (self.certify, "status", "fresh", "payload.status"),
+            (self.certify, "state", "needs-review", "payload.state"),
+            (self.certify, "page", 5, "payload.page"),
+            (self.discard, "kind", None, "payload.kind"),
+            (self.discard, "newly_dismissed", 1, "payload.newly_dismissed"),
+            (self.discard, "id", None, "payload.id"),
+        ]
+        for payload, key, replacement, fragment in cases:
+            with self.subTest(fragment=fragment):
+                mutated = copy.deepcopy(payload)
+                if replacement is None:
+                    del mutated[key]
+                else:
+                    mutated[key] = replacement
+                self.assert_fails(mutated, fragment)
 
 
 if __name__ == "__main__":

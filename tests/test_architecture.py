@@ -26,6 +26,8 @@ CORE_MODULES = {
     "checks",
     "jsonfmt",
     "service",
+    "candidates",
+    "gitscan",
 }
 FORBIDDEN_CORE_ROOTS = {
     "argparse",
@@ -401,6 +403,30 @@ class RuntimeArchitectureTests(unittest.TestCase):
                 result = support.run_cli(args, root)
                 self.assertIn(result.code, (0, 1))
         self.assertEqual(support.snapshot_tree(root), before)
+
+    def test_core_write_services_do_not_print(self):
+        root = support.make_temp_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "src/a.py": "def f():\n    return 1\n",
+            },
+        )
+        before = support.snapshot_tree(root)
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            first = service.note(root, "a note", domain="d", anchors=("src/a.py#f",))
+            service.discard(root, first["id"])
+            second = service.note(
+                root, "another note", domain="d", anchors=("src/a.py#f",)
+            )
+            service.certify_candidate(root, second["id"], "team")
+            service.certify_page(root, "d/" + second["id"])
+            service.demote_page(root, "d/" + second["id"])
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertNotEqual(before, support.snapshot_tree(root))
 
     def test_core_public_module_imports_without_cli(self):
         code = (

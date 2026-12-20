@@ -14,12 +14,35 @@ from ontopunk.core import model, service, store
 
 class CoreExportsTests(unittest.TestCase):
     def test_public_exports(self):
-        for name in ("init", "review", "domain_list", "domain_detail", "check"):
+        for name in (
+            "init",
+            "review",
+            "domain_list",
+            "domain_detail",
+            "check",
+            "note",
+            "certify_candidate",
+            "certify_page",
+            "demote_page",
+            "discard",
+        ):
             self.assertIs(getattr(core, name), getattr(service, name))
         self.assertIs(core.OntoError, model.OntoError)
         self.assertEqual(
             sorted(core.__all__),
-            ["OntoError", "check", "domain_detail", "domain_list", "init", "review"],
+            [
+                "OntoError",
+                "certify_candidate",
+                "certify_page",
+                "check",
+                "demote_page",
+                "discard",
+                "domain_detail",
+                "domain_list",
+                "init",
+                "note",
+                "review",
+            ],
         )
 
 

@@ -31,16 +31,13 @@ class HelpAndUsageTests(unittest.TestCase):
         self.assertEqual(result.err, "")
         self.assertTrue(result.out.startswith("usage: onto "))
         self.assertNotIn("\r", result.out)
-        for word in ("init", "domain", "review", "check", "ui"):
+        for word in ("init", "domain", "review", "check", "note", "certify", "discard", "ui"):
             self.assertIn(word, result.out)
         for absent in (
             "brief",
             "search",
-            "note",
             "feedback",
             "learn",
-            "certify",
-            "discard",
             "candidates",
             "graph",
         ):
@@ -54,6 +51,9 @@ class HelpAndUsageTests(unittest.TestCase):
             ["domain", "show", "--help"],
             ["review", "--help"],
             ["check", "--help"],
+            ["note", "--help"],
+            ["certify", "--help"],
+            ["discard", "--help"],
             ["ui", "--help"],
         ):
             with self.subTest(args=args):
@@ -69,14 +69,14 @@ class HelpAndUsageTests(unittest.TestCase):
             ["bogus"],
             ["brief"],
             ["search", "query"],
-            ["note", "text"],
             ["feedback", "id", "helpful"],
             ["learn"],
-            ["certify", "id"],
-            ["discard", "id"],
             ["page", "d/p"],
             ["candidates"],
             ["graph"],
+            ["note"],
+            ["certify"],
+            ["discard"],
             ["check", "--staged"],
             ["review", "--bogus"],
             ["domain", "bogus"],

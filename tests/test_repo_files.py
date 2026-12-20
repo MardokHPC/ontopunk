@@ -85,12 +85,20 @@ class RootFileTests(unittest.TestCase):
             "ontopunk.domains/1",
             "ontopunk.domain/1",
             "ontopunk.check/1",
+            "ontopunk.note/1",
+            "ontopunk.certify/1",
+            "ontopunk.discard/1",
             "ontopunk.error/1",
             "init(root, domain=None)",
             "review(root)",
             "domain_list(root)",
             "domain_detail(root, name)",
             "check(root, staged=False)",
+            "note(root, text, domain=None, page=None, anchors=(), sources=())",
+            "certify_candidate(root, candidate_id, owner, domain=None, page=None, title=None, anchors=(), draft=False)",
+            "certify_page(root, page_id, owner=None)",
+            "demote_page(root, page_id)",
+            "discard(root, candidate_id)",
         ):
             self.assertIn(needle, text)
 

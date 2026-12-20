@@ -168,6 +168,73 @@ RICH_DECISIONS = (
 )
 
 
+GIT_AUTHOR_NAME = "Mardok"
+GIT_AUTHOR_EMAIL = "322588107+MardokHPC@users.noreply.github.com"
+GIT_DATE = "2026-01-02T03:04:05+0000"
+
+
+def git_env(testcase):
+    config_dir = make_temp_dir(testcase)
+    config_path = os.path.join(config_dir, "empty.gitconfig")
+    write_file(config_dir, "empty.gitconfig", "")
+    env = os.environ.copy()
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = config_path
+    env["GIT_AUTHOR_NAME"] = GIT_AUTHOR_NAME
+    env["GIT_AUTHOR_EMAIL"] = GIT_AUTHOR_EMAIL
+    env["GIT_COMMITTER_NAME"] = GIT_AUTHOR_NAME
+    env["GIT_COMMITTER_EMAIL"] = GIT_AUTHOR_EMAIL
+    env["GIT_AUTHOR_DATE"] = GIT_DATE
+    env["GIT_COMMITTER_DATE"] = GIT_DATE
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+def git_run(args, cwd, env):
+    proc = subprocess.run(
+        ["git"] + list(args),
+        cwd=str(cwd),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=60,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(
+            "git %s failed: %s"
+            % (" ".join(args), proc.stderr.decode("utf-8", "replace"))
+        )
+    return proc.stdout.decode("utf-8", "replace").strip()
+
+
+def git_commit(testcase, root, message, files=None):
+    env = git_env(testcase)
+    if files:
+        for rel in sorted(files):
+            write_file(root, rel, files[rel])
+    git_run(["add", "-A"], root, env)
+    git_run(["commit", "-q", "--allow-empty", "-m", message], root, env)
+    return git_run(["rev-parse", "HEAD"], root, env)
+
+
+def make_git_repo(testcase, files=None, commit=True, message="initial"):
+    if shutil.which("git") is None:
+        testcase.skipTest("git is not available")
+    merged = {".gitignore": ".onto/\n"}
+    if files:
+        merged.update(files)
+    root = make_temp_repo(testcase, merged)
+    env = git_env(testcase)
+    git_run(["init", "-q", "-b", "main"], root, env)
+    if commit:
+        git_commit(testcase, root, message)
+    return root
+
+
+def git_head(testcase, root):
+    return git_run(["rev-parse", "HEAD"], root, git_env(testcase))
+
+
 def make_rich_repo(testcase):
     """Fixture covering all four states, null/non-null domain fields, lint and candidates."""
     files = {

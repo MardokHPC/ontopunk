@@ -1,0 +1,110 @@
+"""Repository metadata tests: pyproject, ignore rules, CI workflow and docs."""
+
+from __future__ import annotations
+
+import unittest
+
+import support
+
+
+class RootFileTests(unittest.TestCase):
+    def read(self, rel):
+        return (support.ROOT / rel).read_text(encoding="utf-8")
+
+    def test_pyproject_metadata(self):
+        text = self.read("pyproject.toml")
+        for line in (
+            'requires = ["setuptools>=61"]',
+            'build-backend = "setuptools.build_meta"',
+            'name = "ontopunk"',
+            'version = "0.1.0"',
+            'requires-python = ">=3.8"',
+            "dependencies = []",
+            'onto = "ontopunk.cli.main:main"',
+            'authors = [{ name = "MardokHPC" }]',
+            'license = { text = "MIT" }',
+        ):
+            self.assertIn(line, text)
+        self.assertNotIn("readme", text)
+
+    def test_package_version_and_entrypoint(self):
+        import ontopunk
+        from ontopunk.cli.main import main
+
+        self.assertEqual(ontopunk.__version__, "0.1.0")
+        self.assertTrue(callable(main))
+        main_module = self.read("ontopunk/__main__.py")
+        self.assertIn("from ontopunk.cli.main import main", main_module)
+        self.assertIn("sys.exit(main())", main_module)
+        init_text = self.read("ontopunk/__init__.py")
+        self.assertIn('__version__ = "0.1.0"', init_text)
+
+    def test_gitignore_entries(self):
+        lines = [line.strip() for line in self.read(".gitignore").split("\n")]
+        for entry in (
+            "__pycache__/",
+            "*.pyc",
+            "*.pyo",
+            "build/",
+            "dist/",
+            "*.egg-info/",
+            ".venv/",
+            ".onto/",
+        ):
+            self.assertIn(entry, lines)
+        self.assertNotIn("memory/", lines)
+
+    def test_gitattributes(self):
+        self.assertEqual(self.read(".gitattributes"), "* text=auto eol=lf\n")
+
+    def test_ci_workflow(self):
+        text = self.read(".github/workflows/ci.yml")
+        for needle in (
+            "actions/checkout@v7",
+            "actions/setup-python@v7",
+            "cancel-in-progress: true",
+            "ubuntu-latest",
+            "windows-latest",
+            "macos-latest",
+            "ubuntu-22.04",
+            'python-version: "3.12"',
+            'python-version: "3.8"',
+            "python -m compileall -q ontopunk tests",
+            "python tests/check_repo.py",
+            'python -m unittest discover -s tests -p "test_*.py"',
+            "# integration-e2e (not defined):",
+        ):
+            self.assertIn(needle, text)
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("password", text.lower())
+
+    def test_contracts_document(self):
+        text = self.read("docs/contracts.md")
+        for needle in (
+            "ontopunk.review/1",
+            "ontopunk.domains/1",
+            "ontopunk.domain/1",
+            "ontopunk.check/1",
+            "ontopunk.error/1",
+            "init(root, domain=None)",
+            "review(root)",
+            "domain_list(root)",
+            "domain_detail(root, name)",
+            "check(root, staged=False)",
+        ):
+            self.assertIn(needle, text)
+
+    def test_examples_mini_layout(self):
+        mini = support.ROOT / "examples" / "mini"
+        for rel in (
+            "README.md",
+            "src/refunds.py",
+            "memory/billing/_domain.md",
+            "memory/billing/refunds.md",
+            "memory/billing/notes.md",
+        ):
+            self.assertTrue((mini / rel).is_file(), rel)
+
+
+if __name__ == "__main__":
+    unittest.main()

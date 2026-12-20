@@ -1,9 +1,9 @@
-# ontopunk contracts (M1–M2)
+# ontopunk contracts (M1–M3)
 
 This file is the source of truth for the current Python service API and JSON
-payloads (M1 read/check plus M2 write loop). The M9 desktop app consumes the
-same `--json` envelopes through the CLI; read models and write commands share
-these shapes.
+payloads (M1 read/check, M2 write loop, M3 ranking, brief, search, feedback,
+page/candidates/graph views). The M9 desktop app consumes the same `--json`
+envelopes through the CLI; read models and write commands share these shapes.
 
 ## Versioning
 
@@ -16,39 +16,86 @@ field requires a new major (`ontopunk.<name>/2`) and updated contract tests
 
 Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 `ontopunk.domain/1`, `ontopunk.check/1`, `ontopunk.note/1`,
-`ontopunk.certify/1`, `ontopunk.discard/1`, `ontopunk.error/1`.
+`ontopunk.certify/1`, `ontopunk.discard/1`, `ontopunk.page/1`,
+`ontopunk.candidates/1`, `ontopunk.graph/1`, `ontopunk.brief/1`,
+`ontopunk.search/1`, `ontopunk.feedback/1`, `ontopunk.usage/1`,
+`ontopunk.error/1`.
 
 ## Exit codes and streams (CLI)
 
 | exit | meaning |
 |---|---|
-| 0 | success; check passed |
-| 1 | violation: check failed (lint findings or certified page in `needs-review`/`stale`), or a write validation failure or existing page target |
-| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page, invalid input, corrupt local state, IO failure, reserved `onto ui` |
+| 0 | success; check passed; brief assembled |
+| 1 | violation: check failed (lint findings or certified page in `needs-review`/`stale`), a write validation failure or existing page target, or `onto brief` on memory with structural lint errors (payload still printed) |
+| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input, corrupt local state on write, IO failure, reserved `onto ui` |
 
 - Data goes to stdout; diagnostics go to stderr. Every non-zero exit writes a
-  reason line to stderr (`onto: <message>` or a check summary).
-- `--json` exists on `domain`, `review`, `check`, `note`, `certify` and
-  `discard` (not on `init` or `ui`; passing it there is an unknown option,
-  exit 2).
-- With `--json`, stdout is exactly one JSON object plus newline. For exit 0 and
-  for `check` exit 1 this is the command's payload (`ontopunk.check/1` with
-  `"ok": false` on exit 1). When a service function raises `OntoError`, stdout
-  is an `ontopunk.error/1` envelope (category `"violation"` for exit 1,
+  reason line to stderr (`onto: <message>`, a check summary, or the brief lint
+  summary).
+- `--json` exists on `domain`, `review`, `check`, `note`, `certify`,
+  `discard`, `brief`, `search`, `feedback`, `page`, `candidates` and `graph`
+  (not on `init` or `ui`; passing it there is an unknown option, exit 2).
+- With `--json`, stdout is exactly one JSON object plus newline. For exit 0,
+  for `check` exit 1 (`ontopunk.check/1` with `"ok": false`) and for `brief`
+  exit 1 (`ontopunk.brief/1` with `"lint_errors"` > 0) this is the command's
+  payload. When a service function raises `OntoError`, stdout is an
+  `ontopunk.error/1` envelope (category `"violation"` for exit 1,
   `"cannot-judge"` for exit 2) and stderr carries the message.
-- Text mode prints the same data as human-readable lines to stdout; on errors
-  stdout is empty and stderr carries the reason.
-- Commands so far: `onto init [--domain NAME]`, `onto domain [list | show NAME]
-  [--json]`, `onto review [--json]`, `onto check [--json]`, `onto note "<text>"
-  [--domain D] [--page P] [--anchor A]... [--source S]... [--json]`, `onto
-  certify <target> [--owner ROLE] [--domain D] [--page SLUG] [--title T]
-  [--anchors A,...] [--draft] [--json]`, `onto discard <candidate-id>
-  [--json]`, reserved `onto ui [--repo PATH]`. `onto domain` without a
-  subcommand is `list`; `--json` may appear before or after `list`/`show`.
-  Later-milestone commands (`brief`, `search`, `feedback`, `learn`, `page`,
-  `candidates`, `graph`) are not defined yet and exit 2 as unknown commands.
-  `onto check --staged` is M5: the flag is an unknown option and exits 2.
-- `onto ui` always exits 2 with stderr `onto: ui is available from M9` until M9.
+- Text mode prints the same data as human-readable lines to stdout (for `brief`
+  the payload's `markdown`); on errors stdout is empty and stderr carries the
+  reason. Usage warnings are one `onto: warning: <text>` line on stderr per
+  distinct warning; they never change the exit code.
+- Commands so far:
+  - `onto init [--domain NAME]`
+  - `onto domain [list | show NAME] [--json]`
+  - `onto review [--json]`
+  - `onto check [--json]`
+  - `onto note "<text>" [--domain D] [--page P] [--anchor A]... [--source S]... [--json]`
+  - `onto certify <target> [--owner ROLE] [--domain D] [--page SLUG] [--title T] [--anchors A,...] [--draft] [--json]`
+  - `onto discard <candidate-id> [--json]`
+  - `onto brief [--task T] [--domain D] [--max-chars N] [--json] [--no-usage]`
+  - `onto search <query> [--domain D] [--status S] [--kind page|candidate] [--limit N] [--json]`
+  - `onto feedback <target> helpful|unhelpful [--json]`
+  - `onto page <domain/slug> [--json]`
+  - `onto candidates [--status pending|promoted|dismissed] [--json]`
+  - `onto graph [--domain D] [--json]`
+  - reserved `onto ui [--repo PATH]`
+
+  `onto domain` without a subcommand is `list`; `--json` may appear before or
+  after `list`/`show`. `learn` (M4) is not defined yet and exits 2 as an
+  unknown command. `onto check --staged` is M5: the flag is an unknown option
+  and exits 2. `onto ui` always exits 2 with stderr `onto: ui is available from
+  M9` until M9.
+- `--max-chars` and `--limit` are parsed by argparse as integers: a non-integer
+  value is a usage error (exit 2, argparse message on stderr, empty stdout);
+  in-range validation (positive integer) is a service `OntoError` (exit 2,
+  error envelope with `--json`).
+
+### `onto brief`
+
+`onto brief` is the pure `brief(root, task, domain, max_chars)` call plus one
+explicit write step. Text mode prints `markdown`; `--json` prints the payload.
+Unless `--no-usage` is given, the CLI then calls `record_brief(root, ids)` with
+the ids of `payload.items` (even when memory has lint errors); write failures
+and corrupt usage reads become `onto: warning: ...` lines on stderr and keep
+exit 0. Exit 1 means `payload.lint_errors > 0` (structural lint findings
+anywhere in `memory/`): the payload or Markdown is still printed and stderr
+gets `onto: brief: <N> lint error(s) in memory (run onto check)`. Exit 2 means
+cannot judge (missing `memory/`, invalid `--task`/`--domain`/`--max-chars`).
+
+### `onto search --status`
+
+`--status` filters the result `status` field, not the freshness state. Allowed
+values are `certified` and `draft` for pages (their header `status`) and
+`pending` for candidates (promoted and dismissed candidates are never returned
+by search). Any other value is invalid input, exit 2. A page whose raw header
+status is neither `certified` nor `draft` (for example `pending`) never matches
+a status filter; without `--status` it is still returned as a page. `--kind`
+is `page` or `candidate`. `--domain D` keeps pages whose domain is `D` and
+candidates whose
+`domain` (note field/derived) is `D`; snippets have no domain and are excluded
+by a domain filter. Filters with a valid but absent domain return empty
+results (exit 0).
 
 ### `onto certify` target routing
 
@@ -70,7 +117,7 @@ is a **candidate id**.
 
 ## Service functions
 
-Public surface: `ontopunk.core` re-exports `OntoError` and the service
+Public surface: `ontopunk.core` re-exports `OntoError` and all service
 functions below; `ontopunk.core.jsonfmt` exposes one builder function per
 envelope. All service code is in `ontopunk/core/`; it never prints, never
 parses argv, never calls `sys.exit`, and it is the only write path. The CLI
@@ -336,6 +383,82 @@ appended to `dismissed`, the file is rewritten canonically and atomically, and
 the payload has `newly_dismissed: true`. `kind` is the candidate's kind
 (`"note"` or `"snippet"`).
 
+### `page_detail(root, page_id) -> dict` (schema `ontopunk.page/1`)
+
+Read-only; requires `memory/`. `page_id` accepts the same page target forms as
+`certify_page`; an invalid target or missing page file exits 2 `unknown page:
+<target>`. The payload carries the parsed header, body sections with absolute
+1-based line numbers, per-anchor state with reasons and `anchor_view`, state
+and state reasons, and the page's structural lint findings (a page with lint
+findings is still returned; this command never exits 1). Unknown or malformed
+anchors are ignored for the anchor panel and appear in `lint`.
+
+### `list_candidates(root, status=None) -> dict` (schema `ontopunk.candidates/1`)
+
+Read-only; requires `memory/`. Lists usable candidate records from
+`.onto/notes.jsonl` and `.onto/learned/snippets.jsonl` (notes win on duplicate
+ids), sorted by `id`, with per-candidate status from `.onto/decisions.json`
+(promoted > dismissed > pending). `status` filters `pending`, `promoted` or
+`dismissed`; any other value exits 2 `invalid candidate status: <status>`.
+`counts` always describes all usable candidates regardless of the filter.
+
+### `graph(root, domain=None) -> dict` (schema `ontopunk.graph/1`)
+
+Read-only; requires `memory/`. Domain filter: when `domain` is given it must
+be a valid name (else exit 2 `invalid domain name: <value>`) and only that
+domain, its pages and their anchors are included; a valid name with no domain
+directory yields empty `nodes`/`edges` and exit 0. Without a filter all domains
+(including empty domain directories) and all pages are included.
+
+### `brief(root, task=None, domain=None, max_chars=6000) -> dict` (schema `ontopunk.brief/1`)
+
+Read-only and **pure**: never writes `memory/`, `.onto/` or `.onto/usage.json`.
+Requires `memory/`. `task` (when not null) must be a string; it is normalized
+(whitespace collapsed, trimmed); a blank task counts as no task. `domain` must
+be a valid name or null; `max_chars` must be a positive integer (not bool).
+Invalid input exits 2. Reads `.onto/usage.json` tolerantly; a corrupt or
+unreadable file is treated as empty and reported in `warnings`. Structural lint
+findings anywhere in `memory/` are counted in `lint_errors` but do not fail
+the service call. Ranking, eligibility, Markdown shape and budget are specified
+under Ranking and Brief.
+
+### `record_brief(root, ids) -> dict` (schema `ontopunk.usage/1`)
+
+Write; requires `memory/`. The only function that increments `included`.
+`ids` is a sequence (not a string) of non-empty ids; duplicates collapse and
+ids are sorted unique; invalid input exits 2 (`ids must be a sequence of ids`,
+`invalid usage id: <repr>`). Empty `ids` performs no write and returns
+`written: false`. Otherwise it loads `.onto/usage.json` tolerantly (corrupt or
+unreadable file treated as empty with a warning), increments `included` by one
+per id, writes the canonical file atomically, and reports warnings instead of
+raising on read/write failures. See `ontopunk.usage/1` for fields and warning
+composition.
+
+### `search(root, query, domain=None, status=None, kind=None, limit=20) -> dict` (schema `ontopunk.search/1`)
+
+Read-only; requires `memory/`. `query` must be a non-empty string (`search
+query must not be empty`). `domain` must be a valid name or null; `status` must
+be null or one of `certified`, `draft`, `pending` (`invalid status filter:
+<value>`); `kind` must be null, `page` or `candidate` (`invalid kind: <value>`);
+`limit` must be a positive integer (`limit must be a positive integer`). All
+invalid input exits 2. Ranks pages and pending candidates with relevance > 0
+and returns the top `limit` results; `counts` holds the pre-limit match counts.
+Pages only match a `status` filter of `certified` or `draft` (their raw header
+status); `status: "pending"` never matches pages (even malformed pages whose
+raw status is `pending`) and matches pending candidates only. Promoted/dismissed
+candidates are excluded; stale snippets may appear with state `stale` and
+freshness 0. Reads usage tolerantly (warnings reported).
+
+### `feedback(root, target, kind) -> dict` (schema `ontopunk.feedback/1`)
+
+Write; requires `memory/`. `kind` must be `helpful` or `unhelpful` (else exit
+2 `invalid feedback kind: <value>`). `target` must be an existing summarized
+page id `<domain>/<slug>` or an existing candidate record id (notes or
+snippets); otherwise exit 2 `unknown target: <target>`. Loads usage tolerantly,
+increments the counter for the target and writes the canonical file
+atomically. Read/write failures are reported as `warning` with `written:
+false` (exit 0 at the CLI), never raised.
+
 ## Local state formats
 
 ### `.onto/notes.jsonl`
@@ -345,12 +468,43 @@ One JSON object per line, sorted by `id`; UTF-8 LF. Written atomically (sibling
 (unknown extra fields kept). Reading for writes is strict: a line that is not
 a JSON object with a non-empty string `id` exits 2 (`invalid .onto/notes.jsonl:
 line <n> ...`) and nothing is written. Read views (`review`, `certify_candidate`
-lookup, `discard` lookup) skip malformed lines.
+lookup, `discard` lookup, candidate views, brief, search) skip malformed lines.
 
 ### `.onto/learned/snippets.jsonl`
 
-Read-only lookup in M2: candidate records keyed by `id` with `text` and
-`source_ref` (full format arrives with M4). Malformed lines are skipped.
+Candidate records keyed by `id` with `text`, `source_ref`, `source_kind`
+(`doc` | `comment` | `commit`), `source_path`, `source_sha256`, `term` (full
+format arrives with M4). Malformed lines are skipped by read views.
+
+### Usable candidate views (brief, search, candidates)
+
+A candidate record is **usable** when it has a non-empty string `id`, a string
+`text` whose whitespace-collapsed, trimmed form is non-empty and contains no
+control characters, and (snippets) a non-empty `source_ref` without control
+characters. Unusable records are skipped by the read views; `review`'s
+`pending_candidates` count remains the tolerant record count from M1.
+
+- Status: `promoted` when the id is a key of `decisions.promoted`, else
+  `dismissed` when in `decisions.dismissed`, else `pending`. Promoted wins if
+  both.
+- Snippet state: `source_kind == "commit"` is always `fresh` (freshness 2).
+  Otherwise `source_path` must be a safe relative POSIX path (non-empty, no
+  backslash, no leading `/`, no empty/`.`/`..` segments, no control
+  characters); the file must exist in the working tree and the full lowercase
+  sha256 hex of its LF-normalized bytes must equal the string `source_sha256`;
+  then `fresh` (freshness 2), else `stale` (freshness 0) with reason
+  `source-missing <source_path>` (a non-empty `source_path` string that is
+  unsafe, trimmed), `source-missing <unknown>` (`source_path` missing, empty
+  or not a string) or `source-changed <source_path>` (hash mismatch or
+  missing/invalid `source_sha256`). Note candidates are always `fresh`,
+  reasons empty.
+- Note domain is `domain` if present/non-empty, else the domain segment of
+  `page` when it contains `/`, else null. Snippet domain is null. `source` is
+  `commit <created_commit>` when a non-empty note `created_commit` exists,
+  else `uncommitted`; for snippets it is `source_ref`. `title` is the default
+  candidate title (first six words of the text, max 60 chars). `sources` is
+  the note's `sources` list, or `[source_ref]` for snippets. `anchors` is the
+  note's `anchors` list (unvalidated hints), `[]` for snippets.
 
 ### `.onto/decisions.json`
 
@@ -365,21 +519,53 @@ strings-to-non-empty-strings, or a `dismissed` value that is not an array of
 non-empty strings raises `OntoError("cannot-judge", "invalid
 .onto/decisions.json: <detail>", 2)` with nothing written. The canonical write
 sorts `promoted` keys and sorts/deduplicates `dismissed`, as one JSON line plus
-newline, atomically. Read views (`review`'s `pending_candidates`) keep the M1
-tolerant behavior: a corrupt file is treated as empty.
+newline, atomically. Read views use a tolerant read: missing, unreadable,
+malformed or wrongly typed parts are ignored (`review`'s `pending_candidates`,
+candidate status, brief, search).
+
+### `.onto/usage.json`
+
+```json
+{"format": 1, "counts": {"<id>": {"included": 0, "helpful": 0, "unhelpful": 0}}}
+```
+
+- Counters are per page id or candidate id; `included` counts brief inclusions
+  (`record_brief` is the only writer), `helpful`/`unhelpful` come from
+  `feedback`. All three counters are non-negative integers; missing counter
+  keys in a file read as 0.
+- Tolerant read (`load_usage`): missing file is an empty usage with no warning.
+  Any other read error returns an empty usage with warning `cannot read
+  .onto/usage.json: <reason>`. A file that is not UTF-8 JSON, not an object,
+  `format` not integer `1` (booleans rejected), `counts` not an object, an id
+  not a non-empty string, an entry not an object, or a counter not a
+  non-negative integer (booleans rejected) returns an empty usage with warning
+  `corrupt .onto/usage.json: treated as empty`.
+- Canonical write (`record_brief`, `feedback`): `{"format": 1, "counts": ...}`
+  with ids sorted and each entry containing all three counters, one JSON line
+  plus newline, UTF-8 LF, through `store.write_atomic` (sibling `.tmp` then
+  `os.replace`, missing `.onto/` created). IO failures raise `OntoError(
+  "cannot-judge", "cannot write .onto/usage.json: <reason>", 2)` inside the
+  usage helpers; `record_brief` and `feedback` catch it and report it as a
+  warning with `written: false` instead of failing the command.
+- Warning composition in `ontopunk.usage/1` and `ontopunk.feedback/1`: a
+  single `warning` string or null, made of the read warning (if any) and the
+  write failure message joined by `; `. The CLI prints one `onto: warning:
+  <warning>` line on stderr per distinct warning and keeps exit 0.
 
 ### Atomic writes
 
-`note`, `certify_candidate`, `certify_page`, `demote_page` and `discard` write
-through `ontopunk/core/store.py:write_atomic`: bytes go to a sibling
-`<name>.tmp` file and are then moved over the target with `os.replace`. Missing
-parent directories (`memory/<domain>/`, `.onto/`) are created. IO failures
-raise `OntoError("cannot-judge", "cannot write <relative path>: <reason>", 2)`
-and leave no `.tmp` file behind. Validation failures happen before any file is
-touched. The one two-file write, `certify_candidate`, removes the new page
-file best-effort if the subsequent `.onto/decisions.json` write fails (an
-empty `memory/<domain>/` directory may remain) before re-raising the same
-`OntoError`.
+`note`, `certify_candidate`, `certify_page`, `demote_page`, `discard`,
+`record_brief` and `feedback` write through
+`ontopunk/core/store.py:write_atomic`: bytes go to a sibling `<name>.tmp` file
+and are then moved over the target with `os.replace`. Missing parent
+directories (`memory/<domain>/`, `.onto/`) are created. IO failures raise
+`OntoError("cannot-judge", "cannot write <relative path>: <reason>", 2)` and
+leave no `.tmp` file behind. Validation failures happen before any file is
+touched. The one two-file write, `certify_candidate`, removes the new page file
+best-effort if the subsequent `.onto/decisions.json` write fails (an empty
+`memory/<domain>/` directory may remain) before re-raising the same
+`OntoError`. `brief` and `search` and the page/candidates/graph views never
+write.
 
 ## Shared shapes
 
@@ -466,6 +652,214 @@ Suppressed ids are the keys of `decisions.promoted` (object) plus the strings
 in `decisions.dismissed` (array). A successful `certify_candidate` or
 `discard` therefore removes the candidate from these counts immediately.
 
+## Ranking, brief and search
+
+### Tokenizer and weights
+
+- **Tokenization** (`ranking.tokenize`): lowercase, split on runs of
+  non-alphanumeric characters (Unicode letters/digits; `_` splits), keep tokens
+  of length 2+, drop the fixed English stopword list in `ranking.py`
+  (`STOPWORDS`). No stemming (so `refund` and `refunds` are different tokens).
+- **Distinct query tokens**: sorted unique tokens of the task/query. Normalized
+  query phrase: lowercase, whitespace collapsed, trimmed. Phrase matching is
+  case-insensitive substring match with alphanumeric token boundaries on both
+  sides.
+- **Page relevance** (`score` = relevance):
+  - `+20` (component `phrase`) when the normalized query contains the page's
+    normalized `title` (when non-empty) or normalized `<domain>/<slug>` as a
+    whole phrase.
+  - Per distinct query token: `+10` (`title`) if the token is in the tokens of
+    title + domain + slug; `+4` (`body`) if in the tokens of the body; `+2`
+    (`anchors`) if in the tokens of any anchor path (symbols are not scored).
+    Bonuses add when a token matches several places.
+- **Candidate relevance**:
+  - Per distinct query token: `+6` (`tokens`) if the token is in the tokens of
+    the note text, or for snippets in the tokens of `text`, `term` or
+    `source_path`.
+  - `+10` (`note_reference`, notes only, once) when the note references a
+    **matched page**. Matched pages are the pages with page relevance > 0 for
+    the same query under the same filters (domain filter, and the search
+    `--status` filter when given); the set is computed from the pages
+    independent of `--kind`. The bonus applies when the note's `page` field
+    equals a matched page id, or its `domain` field equals the domain of a
+    matched page (the candidate-view note domain: explicit field, else the
+    domain segment of `page`). It is granted once per note even when both
+    match, and never to snippets. No bonus is granted when the referenced page
+    or domain does not exist or does not match, or when no page matched;
+    without a task/query the matched set is empty. Because relevance sorts
+    first, a note attached to a matched page can rank above that page in
+    `search`; in `brief` modeled pages still render before candidates.
+- **Components**: every item/result carries six integer components
+  `{"phrase", "title", "body", "anchors", "tokens", "note_reference"}` (zeros
+  where not applicable); `score` is their sum.
+- **Tier**: certified page 2; any other page (draft/invalid status) 1;
+  candidate 0.
+- **Freshness**: page `fresh` 2, page `draft`/`needs-review` 1, page `stale`
+  0; candidate fresh (note, or snippet with `source_kind == "commit"` or
+  matching `source_sha256`) 2, stale snippet 0.
+- **Usage terms**: `helpful_net = helpful - unhelpful`, `included` from
+  `.onto/usage.json` for the item's id (0 when absent). Feedback and usage only
+  break ties inside the same relevance, tier and freshness: they never lift a
+  draft above a certified page or a candidate above a page.
+- **Result key**: `(relevance desc, tier desc, freshness desc, helpful_net
+  desc, included desc, id asc)`.
+- **Relevance zero**: excluded when a task or query is given; without a task
+  all pages are eligible (brief) and candidates with relevance 0 are eligible
+  in the brief too. Search always has a query.
+
+### Brief assembly (`ontopunk.brief/1`)
+
+- Scope: pages with `domain == domain` when a domain filter is given (else
+  all); candidates are usable candidate views with `domain == domain` (snippets
+  have null domain and are excluded under a domain filter).
+- `counts`: `pages` = pages in scope; `certified` = fresh + needs-review +
+  stale pages; `draft` = pages with state `draft`; `needs_review` and `stale`
+  by state; `candidates` = number of pending usable candidates in scope
+  (regardless of snippet freshness, relevance, duplicates or cap).
+- Eligible pages: all in scope, except when a task is given only those with
+  relevance > 0. Ranked by the result key. Certified pages render under
+  `## Certified memory`, other pages under `## Draft memory (not certified)`;
+  budget selection and the `items` array use the combined page rank order.
+- Eligible candidates: status `pending`, freshness 2 (stale snippets and
+  promoted/dismissed candidates excluded), relevance > 0 when a task is given,
+  text not equal (after whitespace collapse) to the text of any `- ` bullet
+  line in any page in scope; ranked by the result key; at most 5 kept. They
+  render as `- [<id>] <text> (<source>)` under `## Learned candidates
+  (unverified)` where `<source>` is `commit <sha>` or `uncommitted` for notes
+  and `source_ref` for snippets.
+- **Markdown shape** (UTF-8 LF, trailing newline):
+
+```text
+# ontopunk brief
+
+Task: <normalized task or (none)>
+Memory: <pages> pages (<certified> certified, <draft> draft, <needs-review> needs-review, <stale> stale), <candidates> pending candidates
+
+## Certified memory
+<page blocks separated by a blank line, or (none)>
+
+## Draft memory (not certified)
+<page blocks or (none)>
+
+## Learned candidates (unverified)
+<candidate lines or (none)>
+
+## Omitted (budget)
+<- <id> [<state>] lines or (none)>
+```
+
+- **Page block**:
+
+```text
+### <id> — <title> [<status or ->, <state>]
+Owner: <owner or -> | Anchors: <comma-joined anchors or none>
+Warning: <reasons joined by "; ">            (only needs-review/stale with reasons)
+<each non-blank body line, right-stripped>
+Source: memory/<domain>/<slug>.md:<line>
+```
+
+  The `Source:` line follows every non-blank body line (including `##` heading
+  lines), using the absolute 1-based file line. `title` falls back to the page
+  id when null.
+- **Budget** (`max_chars`, default 6000): the header (title line, Task, Memory
+  counts line) is always kept; every section heading is always emitted; empty
+  sections show `(none)`. Processing order is ranked pages then ranked
+  candidates. Every item starts in the document as its omitted line `- <id>
+  [<state>]` under `## Omitted (budget)`, so the all-omitted document is the
+  initial rendered state and omitted lines always count toward the budget.
+  Each item is then visited once in rank order:
+  - if replacing its omitted line with the full item block keeps the rendered
+    document length <= `max_chars`, it is included in full;
+  - otherwise, if the item's alone-document (header, all section headings,
+    this item's full block, no omitted lines) already exceeds `max_chars`, the
+    item is oversized: the largest prefix of its block lines such that
+    replacing its omitted line with that prefix plus an extra `[truncated]`
+    line keeps the document <= `max_chars` is included with `truncated: true`
+    (at least one line; a candidate block is one line and therefore cannot be
+    shortened, so an oversized candidate stays omitted);
+  - otherwise the item stays omitted (a later, smaller item can still fit, in
+    rank order first-fit).
+  The final Markdown is the rendered state after the pass; it is <=
+  `max_chars` whenever the baseline header + section headings + all omitted
+  lines fit. If that fixed baseline alone exceeds `max_chars`, the header,
+  counts line, section headings and omitted lines are still emitted. The
+  header and counts line are never dropped.
+- **`items`**: included items (pages in page rank order, then candidates in
+  candidate rank order), including truncated ones with `truncated: true`;
+  omitted-by-budget items are not in `items`. Items excluded for relevance 0,
+  duplicate text, staleness, decision status or the 5-candidate cap appear in
+  neither `items` nor `omitted`.
+- **`omitted`**: `{"id": <id>, "reason": "budget"}` in item rank order.
+- **Item fields**: page `body` is the body text with trailing newlines
+  removed; `citations` lists one `memory/<domain>/<slug>.md:<line>` per
+  non-blank body line in order. `body` and `citations` always describe the
+  whole page, independent of budget truncation: for an item with `truncated:
+  true` the Markdown block renders only a line-boundary prefix (plus
+  `[truncated]`) while `body`/`citations` stay complete.
+  Candidate `body` is the normalized text, `citations` empty, `unverified`
+  true. `title` is string, `anchors` are page anchor texts (candidate `[]`),
+  `reasons` are state reasons (candidate `[]`), `status` is the raw page
+  header status or `"pending"` for candidates, `state` is the page state or
+  `"fresh"` for candidates, `tier` 2/1/0.
+- **`warnings`**: usage read warnings (corrupt/unreadable `.onto/usage.json`).
+  `lint_errors` is the number of structural lint findings in `memory/` (all
+  domains). The brief never writes usage; `record_brief` does.
+
+## States and reasons
+
+Computed against a snapshot of contents (M1–M3: working tree). Hash = first 12
+lowercase hex of sha256 over bytes with CRLF replaced by LF; anchor hash covers
+the anchor file, body hash covers the page bytes after the closing `---` line.
+Python anchors resolve symbols through the AST (module-level `class`, `def`,
+`async def`, `Assign`/`AnnAssign` targets, then class bodies for dotted paths);
+`SyntaxError` or other languages fall back to `\b<name>\b` on UTF-8 decoded
+text; non-UTF-8 binary files allow file anchors only.
+
+| state | condition | reasons (in order) |
+|---|---|---|
+| `draft` | `status` is not exactly `"certified"` | none |
+| `stale` | certified and at least one anchor path or symbol is missing | in anchor order: `anchor-missing <path>` (once per missing path), `symbol-missing <anchor>` |
+| `needs-review` | certified, all anchors resolve, and an anchor or body hash differs | `anchor-changed <anchor>` in anchor order, then `body-changed` |
+| `fresh` | certified, all anchors resolve, all hashes match | none |
+
+`stale` wins over `needs-review`: missing reasons are reported alone even when
+hashes also differ. A missing or malformed stamp entry counts as a differing
+hash (`anchor-changed` / `body-changed`); malformed anchor syntax is ignored by
+freshness and reported by lint, which makes `check` fail regardless.
+
+A certified page must carry at least one usable anchor (an `anchors` item of
+valid syntax); without one it could never become `stale` or be gated, so lint
+reports `certified page requires at least one anchor` (line 1), and
+`certify_candidate` refuses to create one (exit 1). Draft pages may have no
+anchors. Re-certifying a `needs-review` page with `certify_page` regenerates
+fresh hashes (`fresh`). Editing the page's `anchors` line (adding, removing or
+renaming anchors to point at existing code) and running `certify_page` also
+regenerates every stamp and makes the page `fresh`; stale or mismatched old
+stamp entries never block re-certification. Deleting an anchor file makes the
+page `stale`, and re-certifying while that anchor is still missing fails with
+exit 1 until the anchor is restored or the page's `anchors` line is edited to
+existing code. Demoting with `onto certify <page> --draft` removes the stamps
+and the gate no longer protects the page (state `draft`).
+
+### `anchor_view` (page detail anchor panel)
+
+For each valid anchor in `page_detail`:
+
+- `anchor_view.kind = "diff"` with `text` = stdout of `git diff --no-color
+  HEAD -- <path>` (CRLF normalized to LF, trailing newlines trimmed with
+  `.rstrip("\n")`; other trailing whitespace such as spaces on a diff line is
+  preserved) when the output is non-empty;
+- else `"commit"` with `text` = the single line `<short-sha> <subject>` from
+  `git log -1 --format=%h %s -- <path>` when the path has a commit;
+- else `"none"` with `text: null`.
+
+The git view is only computed when `root` is the repository top level (same
+top-level check as `HEAD` stamps); non-git directories and subdirectories yield
+`{"kind": "none", "text": null}` without error. Untracked paths with no commit
+and git failures also yield `none`. The view is read-only; `git diff HEAD`
+includes staged and unstaged changes against `HEAD`; the diff of a tracked file
+deleted from the worktree is still shown as `diff`.
+
 ## Payload schemas
 
 ### `ontopunk.review/1`
@@ -503,7 +897,7 @@ in `decisions.dismissed` (array). A successful `certify_candidate` or
 |---|---|---|
 | `schema` | string, exactly `"ontopunk.check/1"` | |
 | `ok` | bool | true iff `violations` and `lint` are both empty; warnings do not fail |
-| `snapshot` | string | `"worktree"` in M1/M2; `"index"` is reserved for M5 `--staged` |
+| `snapshot` | string | `"worktree"` in M1–M3; `"index"` is reserved for M5 `--staged` |
 | `committed` | bool | false for the working-tree snapshot; true only when the judged snapshot is the git index a commit would record (M5) |
 | `violations` | array of `violation` | certified pages with state `needs-review` or `stale`, sorted by page id |
 | `warnings` | array of `warning` | draft pages with unresolved anchors (missing path or symbol), sorted by page id |
@@ -550,6 +944,203 @@ be judged (missing `memory/`, IO failure, usage error).
 | `kind` | string | `"note"` or `"snippet"` |
 | `newly_dismissed` | bool | true when this call added the id; false when it was already dismissed |
 
+### `ontopunk.page/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.page/1"` | |
+| `id` | string | `<domain>/<slug>` |
+| `domain` | string | domain name |
+| `slug` | string | page slug |
+| `path` | string | `memory/<domain>/<slug>.md` |
+| `state` | string | page state `fresh`/`needs-review`/`stale`/`draft` |
+| `reasons` | array of string | state reasons |
+| `header` | object | parsed header (see below) |
+| `sections` | array of section objects | body sections with absolute line numbers (see below) |
+| `anchors` | array of anchor objects | valid parsed anchors with per-anchor state and view (see below) |
+| `lint` | array of `lint_finding` | structural lint findings for this page |
+
+`header`:
+
+| field | type | meaning |
+|---|---|---|
+| `title` | string or null | header `title` |
+| `owner` | string or null | header `owner` |
+| `status` | string or null | raw header `status` |
+| `anchors` | array of string | raw anchor items as written |
+| `sources` | array of string | source items |
+| `certified_anchors` | array of string | raw stamp entries as written |
+| `certified_body` | string or null | raw body hash |
+| `certified_commit` | string or null | raw commit stamp |
+
+Section object: `{"name": string or null, "heading": string or null, "line":
+int, "lines": [{"line": int, "text": string}]}`. A canonical `## Facts`,
+`## Decisions`, `## Invariants and traps` or `## Open questions` line starts a
+section with its name and heading text; non-blank lines before the first
+canonical heading form a preamble section with `name`/`heading` null. Blank
+lines are skipped; `line` is absolute 1-based; `text` is right-stripped.
+
+Anchor object:
+
+| field | type | meaning |
+|---|---|---|
+| `anchor` | string | full anchor text |
+| `path` | string | anchor path |
+| `symbol` | string or null | symbol segment or null |
+| `state` | string | `fresh` (certified, resolves, stamp matches), `changed` (certified, resolves, stamp missing/mismatched), `missing` (path missing or symbol unresolved), `draft` (non-certified page, anchor resolves) |
+| `exists` | bool | anchor path exists as a regular file in the worktree |
+| `reasons` | array of string | `anchor-missing <path>`, `symbol-missing <anchor>`, `anchor-changed <anchor>` or empty |
+| `anchor_view` | object | `{"kind": "diff"|"commit"|"none", "text": string or null}` |
+
+### `ontopunk.candidates/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.candidates/1"` | |
+| `status_filter` | string or null | requested `pending`/`promoted`/`dismissed` filter or null |
+| `counts` | object | `{"pending": int, "promoted": int, "dismissed": int, "total": int}` over all usable candidates |
+| `candidates` | array of candidate objects | usable candidates sorted by `id`, filtered by status |
+
+Candidate object:
+
+| field | type | meaning |
+|---|---|---|
+| `id` | string | candidate id |
+| `kind` | string | `"note"` or `"snippet"` |
+| `status` | string | `"pending"`, `"promoted"` or `"dismissed"` |
+| `state` | string | `"fresh"` or `"stale"` (snippet staleness) |
+| `reasons` | array of string | stale reasons |
+| `text` | string | normalized candidate text |
+| `title` | string | default title (first six words, max 60 chars) |
+| `source` | string | note `commit <sha>` or `uncommitted`; snippet `source_ref` |
+| `sources` | array of string | note `sources` or `[source_ref]` for snippets |
+| `domain` | string or null | note domain (field or page segment), null for snippets |
+| `page` | string or null | note target page hint |
+| `promoted_page` | string or null | `decisions.promoted[id]` when promoted, else null |
+| `anchors` | array of string | note anchor hints, `[]` for snippets |
+| `created_commit` | string or null | note `created_commit` |
+| `term` | string or null | snippet `term` |
+| `source_kind` | string or null | snippet `source_kind` |
+| `source_path` | string or null | snippet `source_path` |
+| `source_ref` | string or null | snippet `source_ref` |
+
+### `ontopunk.graph/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.graph/1"` | |
+| `domain_filter` | string or null | requested `--domain` filter or null |
+| `nodes` | array of node objects | domains (name order), pages (id order), anchors (anchor text order) |
+| `edges` | array of edge objects | sorted by edge `id` |
+
+Node objects:
+
+| `type` | fields |
+|---|---|
+| `domain` | `id` `"domain:<name>"`, `type` `"domain"`, `label` name, `name`, `steward` string or null, `scope` string or null |
+| `page` | `id` `"page:<domain>/<slug>"`, `type` `"page"`, `label` (title or page id), `page`, `domain`, `slug`, `path`, `title` string or null, `status` string or null, `state`, `reasons` array of string |
+| `anchor` | `id` `"anchor:<anchor>"`, `type` `"anchor"`, `label` anchor, `anchor`, `path`, `symbol` string or null, `missing` bool |
+
+Edge object: `{"id": "edge:<source>-><target>", "source": string, "target":
+string, "kind": "domain-page" | "page-anchor"}`. Every included page gets one
+domain edge and one edge per valid anchor. Anchor nodes are deduplicated by
+full anchor text, so a file (or symbol) anchor used by several pages is one
+shared anchor node with several incoming edges. `missing` is true when the
+anchor path is missing or its symbol does not resolve on the worktree.
+
+### `ontopunk.brief/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.brief/1"` | |
+| `task` | string or null | normalized task, null when absent/blank |
+| `domain` | string or null | domain filter or null |
+| `max_chars` | int | requested budget |
+| `counts` | object | `{"pages", "certified", "draft", "needs_review", "stale", "candidates"}` ints as defined under Brief assembly |
+| `markdown` | string | rendered brief, UTF-8 LF, trailing newline |
+| `items` | array of brief item objects | included items in rank order (pages then candidates) |
+| `omitted` | array of objects | `{"id": string, "reason": "budget"}` in rank order |
+| `warnings` | array of string | usage read warnings |
+| `lint_errors` | int | structural lint findings in `memory/` |
+
+Brief item object:
+
+| field | type | meaning |
+|---|---|---|
+| `id` | string | page id or candidate id |
+| `kind` | string | `"page"` or `"candidate"` |
+| `status` | string or null | raw page header status, or `"pending"` for candidates |
+| `tier` | int | 2 certified page, 1 other page, 0 candidate |
+| `state` | string | page state or `"fresh"` for candidates |
+| `title` | string | page title or page id; candidate default title |
+| `body` | string | page body without trailing newlines, or candidate text |
+| `source` | string | page path; candidate source label (`commit <sha>` / `uncommitted` / `source_ref`) |
+| `anchors` | array of string | page anchor texts; `[]` for candidates |
+| `reasons` | array of string | page state reasons; `[]` for candidates |
+| `score` | int | relevance (`sum(components)`) |
+| `components` | object | six integer keys `phrase`, `title`, `body`, `anchors`, `tokens`, `note_reference` |
+| `citations` | array of string | page body line citations `memory/<d>/<s>.md:<line>`; `[]` for candidates |
+| `unverified` | bool | true for candidates, false for pages |
+| `truncated` | bool | true when the Markdown item was truncated to fit the budget |
+
+### `ontopunk.search/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.search/1"` | |
+| `query` | string | query as passed |
+| `tokens` | array of string | sorted distinct query tokens |
+| `domain` | string or null | domain filter or null |
+| `status` | string or null | status filter or null |
+| `kind` | string or null | kind filter or null |
+| `limit` | int | requested limit |
+| `counts` | object | `{"pages": int, "candidates": int, "total": int}` matches before `limit` |
+| `results` | array of search result objects | ranked by result key, at most `limit` |
+| `warnings` | array of string | usage read warnings |
+
+Search result object:
+
+| field | type | meaning |
+|---|---|---|
+| `kind` | string | `"page"` or `"candidate"` |
+| `id` | string | page id or candidate id |
+| `title` | string | page title or page id; candidate default title |
+| `status` | string or null | page raw header status; `"pending"` for candidates |
+| `state` | string | page state; candidate `"fresh"` or `"stale"` |
+| `domain` | string or null | page domain; note domain; null for snippets |
+| `path` | string or null | page path; null for candidates |
+| `source` | string | page path; candidate source label |
+| `score` | int | relevance |
+| `components` | object | six integer relevance components |
+| `tier` | int | 2/1/0 |
+| `freshness` | int | 2/1/0 |
+| `helpful_net` | int | `helpful - unhelpful` |
+| `included` | int | usage `included` |
+| `reasons` | array of string | state or stale-snippet reasons |
+| `unverified` | bool | false for pages, true for candidates |
+
+### `ontopunk.feedback/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.feedback/1"` | |
+| `target` | string | page id or candidate id |
+| `target_kind` | string | `"page"` or `"candidate"` |
+| `kind` | string | `"helpful"` or `"unhelpful"` |
+| `written` | bool | true when `.onto/usage.json` was written |
+| `warning` | string or null | combined read/write warning |
+| `counters` | object | `{"included", "helpful", "unhelpful"}` for the target after the update when written, else the loaded pre-update counters |
+
+### `ontopunk.usage/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.usage/1"` | |
+| `ids` | array of string | sorted unique ids requested |
+| `written` | bool | true when `.onto/usage.json` was written |
+| `warning` | string or null | combined read/write warning |
+| `counts` | object | full usage counts map `id -> {"included", "helpful", "unhelpful"}` (updated when written, else loaded) |
+
 ### `ontopunk.error/1`
 
 | field | type | meaning |
@@ -559,7 +1150,7 @@ be judged (missing `memory/`, IO failure, usage error).
 | `message` | string | human-readable reason, repeated on stderr by the CLI |
 | `exit_code` | int | 1 for `"violation"`, 2 for `"cannot-judge"` |
 
-## Write error mapping (M2)
+## Write error mapping (M2–M3)
 
 | situation | category | exit | message |
 |---|---|---|---|
@@ -582,47 +1173,20 @@ be judged (missing `memory/`, IO failure, usage error).
 | page target already exists (candidate promotion) | violation | 1 | `page already exists: memory/<domain>/<slug>.md` |
 | validation failure (anchors, symbols, lint, headings) | violation | 1 | `validation failed: <reason(s)>` |
 | unsupported option combination on page target | cannot-judge | 2 | see `onto certify` target routing |
+| invalid task / max_chars for brief | cannot-judge | 2 | `task must be a string` / `max_chars must be a positive integer` |
+| invalid record_brief ids | cannot-judge | 2 | `ids must be a sequence of ids` / `invalid usage id: <repr>` |
+| empty search query | cannot-judge | 2 | `search query must not be empty` |
+| invalid search filters | cannot-judge | 2 | `invalid status filter: <value>` / `invalid kind: <value>` / `limit must be a positive integer` |
+| invalid feedback kind / unknown target | cannot-judge | 2 | `invalid feedback kind: <value>` / `unknown target: <value>` |
+| invalid candidate status filter | cannot-judge | 2 | `invalid candidate status: <value>` |
+| invalid domain filter for brief/search/graph | cannot-judge | 2 | `invalid domain name: <value>` |
 
 Validation details use the same reason strings as freshness
 (`anchor-missing <path>`, `symbol-missing <anchor>`), the lint rule message
 (`certified page requires at least one anchor`), or `path:line: message` lint
-findings, joined by `; `.
-
-## States and reasons
-
-Computed against a snapshot of contents (M1/M2: working tree). Hash = first 12
-lowercase hex of sha256 over bytes with CRLF replaced by LF; anchor hash covers
-the anchor file, body hash covers the page bytes after the closing `---` line.
-Python anchors resolve symbols through the AST (module-level `class`, `def`,
-`async def`, `Assign`/`AnnAssign` targets, then class bodies for dotted paths);
-`SyntaxError` or other languages fall back to `\b<name>\b` on UTF-8 decoded
-text; non-UTF-8 binary files allow file anchors only.
-
-| state | condition | reasons (in order) |
-|---|---|---|
-| `draft` | `status` is not exactly `"certified"` | none |
-| `stale` | certified and at least one anchor path or symbol is missing | in anchor order: `anchor-missing <path>` (once per missing path), `symbol-missing <anchor>` |
-| `needs-review` | certified, all anchors resolve, and an anchor or body hash differs | `anchor-changed <anchor>` in anchor order, then `body-changed` |
-| `fresh` | certified, all anchors resolve, all hashes match | none |
-
-`stale` wins over `needs-review`: missing reasons are reported alone even when
-hashes also differ. A missing or malformed stamp entry counts as a differing
-hash (`anchor-changed` / `body-changed`); malformed anchor syntax is ignored by
-freshness and reported by lint, which makes `check` fail regardless.
-
-A certified page must carry at least one usable anchor (an `anchors` item of
-valid syntax); without one it could never become `stale` or be gated, so lint
-reports `certified page requires at least one anchor` (line 1), and
-`certify_candidate` refuses to create one (exit 1). Draft pages may have no
-anchors. Re-certifying a `needs-review` page with `certify_page` regenerates
-fresh hashes (`fresh`). Editing the page's `anchors` line (adding, removing or
-renaming anchors to point at existing code) and running `certify_page` also
-regenerates every stamp and makes the page `fresh`; stale or mismatched old
-stamp entries never block re-certification. Deleting an anchor file makes the
-page `stale`, and re-certifying while that anchor is still missing fails with
-exit 1 until the anchor is restored or the page's `anchors` line is edited to
-existing code. Demoting with `onto certify <page> --draft` removes the stamps
-and the gate no longer protects the page (state `draft`).
+findings, joined by `; `. Usage read/write failures are warnings, never
+exceptions: `cannot read .onto/usage.json: <reason>`, `corrupt .onto/usage.json:
+treated as empty`, `cannot write .onto/usage.json: <reason>`.
 
 ## Lint rules (M1–M2)
 

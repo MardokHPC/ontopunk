@@ -142,6 +142,21 @@ def parse_page(rel_path, domain, slug, data):
     return page
 
 
+def render_page(entries, body_bytes):
+    """Render ordered header entries and exact LF-normalized body bytes."""
+    lines = ["---"]
+    for key, value in entries:
+        if "\n" in key or "\r" in key or "\n" in value or "\r" in value:
+            raise ValueError("header entries must be single-line")
+        if value == "":
+            lines.append(key + ":")
+        else:
+            lines.append("%s: %s" % (key, value))
+    lines.append("---")
+    header = ("\n".join(lines) + "\n").encode("utf-8")
+    return header + anchors.normalize_lf(body_bytes)
+
+
 def parse_domain_doc(rel_path, domain, data):
     """Parse ``memory/<domain>/_domain.md`` into a DomainDoc."""
     doc = model.DomainDoc(domain, rel_path)

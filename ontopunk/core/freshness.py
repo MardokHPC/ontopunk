@@ -25,11 +25,11 @@ def compute_state(page, snapshot):
     return model.STATE_FRESH, []
 
 
-def missing_reasons(page, snapshot):
-    """Missing anchor paths and symbols in anchor order (deduplicated paths)."""
+def missing_reasons_for_anchors(anchor_list, snapshot):
+    """Missing anchor paths and symbols for an anchor list (deduplicated paths)."""
     reasons = []
     missing_paths = set()
-    for anchor in page.anchors:
+    for anchor in anchor_list:
         data = snapshot.read(anchor.path)
         if data is None:
             if anchor.path not in missing_paths:
@@ -41,6 +41,11 @@ def missing_reasons(page, snapshot):
         ):
             reasons.append("symbol-missing %s" % anchor.text)
     return reasons
+
+
+def missing_reasons(page, snapshot):
+    """Missing anchor paths and symbols in anchor order (deduplicated paths)."""
+    return missing_reasons_for_anchors(page.anchors, snapshot)
 
 
 def unresolved_anchor_reasons(page, snapshot):

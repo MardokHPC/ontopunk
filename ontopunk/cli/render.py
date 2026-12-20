@@ -142,6 +142,48 @@ def render_domain(payload):
     return "\n".join(lines) + "\n"
 
 
+def render_note(payload):
+    lines = [
+        "%s note %s" % ("created" if payload["created"] else "existing", payload["id"]),
+        "text: " + payload["text"],
+    ]
+    if payload["domain"] is not None:
+        lines.append("domain: " + payload["domain"])
+    if payload["page"] is not None:
+        lines.append("page: " + payload["page"])
+    if payload["anchors"]:
+        lines.append("anchors: " + ", ".join(payload["anchors"]))
+    if payload["sources"]:
+        lines.append("sources: " + ", ".join(payload["sources"]))
+    commit = payload["created_commit"]
+    lines.append("commit: " + (commit if commit is not None else "uncommitted"))
+    return "\n".join(lines) + "\n"
+
+
+def render_certify(payload):
+    lines = [
+        "%s page %s (%s, %s) at %s"
+        % (
+            payload["action"],
+            payload["page"],
+            payload["status"],
+            payload["state"],
+            payload["path"],
+        )
+    ]
+    if payload["candidate_id"] is not None:
+        lines.append("candidate: " + payload["candidate_id"])
+    if payload["certified_commit"] is not None:
+        lines.append("certified_commit: " + payload["certified_commit"])
+    return "\n".join(lines) + "\n"
+
+
+def render_discard(payload):
+    if payload["newly_dismissed"]:
+        return "dismissed %s candidate %s\n" % (payload["kind"], payload["id"])
+    return "candidate %s already dismissed\n" % payload["id"]
+
+
 def render_check(payload):
     lines = []
     if payload["ok"]:

@@ -82,18 +82,24 @@ class MemoryScan:
         self.issues = []
 
 
-def load_memory(root):
-    """Load memory/ from the working tree; raise OntoError(2) when it is missing."""
+def require_project(root):
+    """Return the resolved project path; raise OntoError(2) if root or memory/ is missing."""
     root_path = Path(root).resolve()
     if not root_path.is_dir():
         raise model.OntoError(
             model.CATEGORY_CANNOT_JUDGE, "project directory not found", model.EXIT_CANNOT_JUDGE
         )
-    memory_dir = root_path / "memory"
-    if not memory_dir.is_dir():
+    if not (root_path / "memory").is_dir():
         raise model.OntoError(
             model.CATEGORY_CANNOT_JUDGE, "memory/ not found (run onto init)", model.EXIT_CANNOT_JUDGE
         )
+    return root_path
+
+
+def load_memory(root):
+    """Load memory/ from the working tree; raise OntoError(2) when it is missing."""
+    root_path = require_project(root)
+    memory_dir = root_path / "memory"
     snapshot = WorktreeSnapshot(root_path)
     scan = MemoryScan(root_path, snapshot)
     try:
@@ -221,6 +227,28 @@ def _ensure_gitignore(path):
         return "updated"
     path.write_bytes(b".onto/\n")
     return "created"
+
+
+def write_atomic(path, data, label):
+    """Write bytes atomically through a sibling temp file and os.replace."""
+    path = Path(path)
+    temp = path.with_name(path.name + ".tmp")
+    try:
+        if not path.parent.is_dir():
+            path.parent.mkdir(parents=True)
+        temp.write_bytes(data)
+        os.replace(str(temp), str(path))
+    except OSError as exc:
+        try:
+            if temp.exists():
+                temp.unlink()
+        except OSError:
+            pass
+        raise model.OntoError(
+            model.CATEGORY_CANNOT_JUDGE,
+            "cannot write %s: %s" % (label, exc.strerror or "I/O error"),
+            model.EXIT_CANNOT_JUDGE,
+        )
 
 
 def pending_candidates(root):

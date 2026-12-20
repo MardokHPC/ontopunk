@@ -12,6 +12,9 @@ SCHEMA_REVIEW = "ontopunk.review/1"
 SCHEMA_DOMAINS = "ontopunk.domains/1"
 SCHEMA_DOMAIN = "ontopunk.domain/1"
 SCHEMA_CHECK = "ontopunk.check/1"
+SCHEMA_NOTE = "ontopunk.note/1"
+SCHEMA_CERTIFY = "ontopunk.certify/1"
+SCHEMA_DISCARD = "ontopunk.discard/1"
 SCHEMA_ERROR = "ontopunk.error/1"
 
 
@@ -53,6 +56,43 @@ def check(ok, snapshot, committed, violations, warnings, lint):
         "violations": violations,
         "warnings": warnings,
         "lint": lint,
+    }
+
+
+def note(note_id, text, domain, page, anchors, sources, created_commit, created):
+    return {
+        "schema": SCHEMA_NOTE,
+        "id": note_id,
+        "kind": "note",
+        "text": text,
+        "domain": domain,
+        "page": page,
+        "anchors": list(anchors),
+        "sources": list(sources),
+        "created_commit": created_commit,
+        "created": bool(created),
+    }
+
+
+def certify(action, page, path, status, state, candidate_id, certified_commit):
+    return {
+        "schema": SCHEMA_CERTIFY,
+        "action": action,
+        "page": page,
+        "path": path,
+        "status": status,
+        "state": state,
+        "candidate_id": candidate_id,
+        "certified_commit": certified_commit,
+    }
+
+
+def discard(candidate_id, kind, newly_dismissed):
+    return {
+        "schema": SCHEMA_DISCARD,
+        "id": candidate_id,
+        "kind": kind,
+        "newly_dismissed": bool(newly_dismissed),
     }
 
 

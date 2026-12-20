@@ -2,7 +2,19 @@
 
 from __future__ import annotations
 
-from . import checks, freshness, jsonfmt, model, store
+import os
+
+from . import (
+    candidates,
+    checks,
+    freshness,
+    gitscan,
+    jsonfmt,
+    model,
+    store,
+)
+from . import anchors as anchor_lib
+from . import format as fmt
 
 
 def init(root, domain=None):
@@ -67,6 +79,549 @@ def check(root, staged=False):
             model.EXIT_CANNOT_JUDGE,
         )
     return checks.check_worktree(root)
+
+
+def note(root, text, domain=None, page=None, anchors=(), sources=()):
+    """Append a normalized note candidate to .onto/notes.jsonl (idempotent per commit)."""
+    root_path = store.require_project(root)
+    if not isinstance(text, str):
+        _invalid("note text must be a string")
+    normalized = candidates.normalize_text(text)
+    if not (1 <= len(normalized) <= candidates.MAX_NOTE_TEXT):
+        _invalid(
+            "note text must be 1..%d characters after whitespace normalization"
+            % candidates.MAX_NOTE_TEXT
+        )
+    if _has_control(normalized):
+        _invalid("note text must not contain control characters")
+    domain_value = _validate_domain(domain)
+    page_value = _normalize_note_page(page, domain_value)
+    if page_value is not None and domain_value is None:
+        domain_value = page_value.split("/", 1)[0]
+    anchor_list = _validate_anchors(anchors if anchors is not None else ())
+    source_list = _validate_sources(sources if sources is not None else ())
+    head = gitscan.head_commit(root_path)
+    record_id = candidates.note_id(head, normalized)
+    records = candidates.read_notes(str(root_path))
+    for record in records:
+        if record.get("id") == record_id:
+            return _note_payload_from_record(record, created=False)
+    record = {"id": record_id, "kind": "note", "text": normalized}
+    if domain_value is not None:
+        record["domain"] = domain_value
+    if page_value is not None:
+        record["page"] = page_value
+    if anchor_list:
+        record["anchors"] = [anchor.text for anchor in anchor_list]
+    if source_list:
+        record["sources"] = source_list
+    record["created_commit"] = head
+    records.append(record)
+    candidates.write_notes(str(root_path), records)
+    return jsonfmt.note(
+        record_id,
+        normalized,
+        domain_value,
+        page_value,
+        [anchor.text for anchor in anchor_list],
+        source_list,
+        head,
+        True,
+    )
+
+
+def certify_candidate(
+    root,
+    candidate_id,
+    owner,
+    domain=None,
+    page=None,
+    title=None,
+    anchors=(),
+    draft=False,
+):
+    """Create memory/<domain>/<slug>.md from a candidate and mark it promoted."""
+    root_path = store.require_project(root)
+    owner_value = _validate_owner(owner, required=True)
+    domain_arg = _validate_domain(domain)
+    title_arg = _validate_title(title)
+    if page is not None and (not isinstance(page, str) or not model.is_valid_name(page)):
+        _invalid("invalid page name: %s" % page)
+    anchors_input = [] if anchors is None else list(anchors)
+    override_anchors = _validate_anchors(anchors_input) if anchors_input else None
+    decisions = candidates.load_decisions(str(root_path))
+    if isinstance(candidate_id, str) and candidate_id in decisions["promoted"]:
+        _invalid(
+            "candidate already promoted: %s -> %s"
+            % (candidate_id, decisions["promoted"][candidate_id])
+        )
+    if isinstance(candidate_id, str) and candidate_id in decisions["dismissed"]:
+        _invalid("candidate is dismissed: %s" % candidate_id)
+    all_candidates = candidates.load_candidates(str(root_path))
+    found = all_candidates.get(candidate_id) if isinstance(candidate_id, str) else None
+    if found is None:
+        _invalid("unknown candidate: %s" % candidate_id)
+    kind, record = found
+    candidate = _extract_candidate(kind, record, candidate_id)
+    slug = page if page is not None else candidate_id
+    if not model.is_valid_name(slug):
+        _invalid("invalid page name: %s" % slug)
+    resolved_domain = domain_arg
+    if resolved_domain is None:
+        raw_domain = record.get("domain")
+        if isinstance(raw_domain, str) and raw_domain != "":
+            if not model.is_valid_name(raw_domain):
+                _invalid("invalid domain name: %s" % raw_domain)
+            resolved_domain = raw_domain
+    if resolved_domain is None:
+        _invalid("domain is required (use --domain)")
+    page_title = (
+        title_arg
+        if title_arg is not None
+        else candidates.default_title(candidate["text"])
+    )
+    anchor_list = (
+        override_anchors if override_anchors is not None else candidate["stored_anchors"]
+    )
+    page_id = "%s/%s" % (resolved_domain, slug)
+    rel_path = "memory/%s/%s.md" % (resolved_domain, slug)
+    page_path = root_path.joinpath(*rel_path.split("/"))
+    if os.path.lexists(str(page_path)):
+        raise model.OntoError(
+            model.CATEGORY_VIOLATION,
+            "page already exists: %s" % rel_path,
+            model.EXIT_VIOLATION,
+        )
+    body_bytes = _candidate_body(candidate["text"], candidate["source_label"]).encode(
+        "utf-8"
+    )
+    entries = [
+        ("title", page_title),
+        ("owner", owner_value),
+        ("status", model.STATUS_DRAFT if draft else model.STATUS_CERTIFIED),
+        ("anchors", ", ".join(anchor.text for anchor in anchor_list)),
+    ]
+    if candidate["header_sources"]:
+        entries.append(("sources", ", ".join(candidate["header_sources"])))
+    certified_commit = None
+    if not draft:
+        if not anchor_list:
+            _validation_failed("certified page requires at least one anchor")
+        snapshot = store.WorktreeSnapshot(root_path)
+        missing = freshness.missing_reasons_for_anchors(anchor_list, snapshot)
+        if missing:
+            _validation_failed(missing)
+        stamps = []
+        for anchor in anchor_list:
+            file_data = snapshot.read(anchor.path)
+            stamps.append("%s=%s" % (anchor.text, anchor_lib.hash_bytes(file_data)))
+        entries.append(("certified_anchors", ", ".join(stamps)))
+        entries.append(("certified_body", anchor_lib.hash_bytes(body_bytes)))
+        certified_commit = gitscan.short_commit(root_path)
+        if certified_commit is not None:
+            entries.append(("certified_commit", certified_commit))
+    data = fmt.render_page(entries, body_bytes)
+    issues, _parsed = _parse_and_lint(rel_path, resolved_domain, slug, data)
+    if issues:
+        _validation_failed([issue.as_text() for issue in issues])
+    store.write_atomic(page_path, data, rel_path)
+    decisions["promoted"][candidate_id] = page_id
+    try:
+        candidates.write_decisions(str(root_path), decisions)
+    except Exception:
+        try:
+            os.remove(str(page_path))
+        except OSError:
+            pass
+        raise
+    return jsonfmt.certify(
+        "created",
+        page_id,
+        rel_path,
+        model.STATUS_DRAFT if draft else model.STATUS_CERTIFIED,
+        model.STATE_DRAFT if draft else model.STATE_FRESH,
+        candidate_id,
+        certified_commit,
+    )
+
+
+def certify_page(root, page_id, owner=None):
+    """Validate a page, stamp fresh hashes and write the canonical certified header."""
+    root_path = store.require_project(root)
+    owner_value = _validate_owner(owner, required=False)
+    rel_path, domain, slug, data = _locate_existing_page(root_path, page_id)
+    page = fmt.parse_page(rel_path, domain, slug, data)
+    existing_issues = checks.structural_page_issues(page)
+    if existing_issues:
+        _validation_failed([issue.as_text() for issue in existing_issues])
+    final_owner = owner_value if owner_value is not None else page.owner
+    anchor_list = page.anchors
+    if not anchor_list:
+        _validation_failed("certified page requires at least one anchor")
+    snapshot = store.WorktreeSnapshot(root_path)
+    missing = freshness.missing_reasons_for_anchors(anchor_list, snapshot)
+    if missing:
+        _validation_failed(missing)
+    stamps = []
+    for anchor in anchor_list:
+        file_data = snapshot.read(anchor.path)
+        stamps.append("%s=%s" % (anchor.text, anchor_lib.hash_bytes(file_data)))
+    commit = gitscan.short_commit(root_path)
+    entries = [
+        ("title", page.raw.get("title", "")),
+        ("owner", final_owner if final_owner is not None else ""),
+        ("status", model.STATUS_CERTIFIED),
+        ("anchors", ", ".join(anchor.text for anchor in anchor_list)),
+    ]
+    if page.sources:
+        entries.append(("sources", ", ".join(page.sources)))
+    entries.append(("certified_anchors", ", ".join(stamps)))
+    entries.append(("certified_body", anchor_lib.hash_bytes(page.body_bytes)))
+    if commit is not None:
+        entries.append(("certified_commit", commit))
+    new_data = fmt.render_page(entries, page.body_bytes)
+    issues, _parsed = _parse_and_lint(rel_path, domain, slug, new_data)
+    if issues:
+        _validation_failed([issue.as_text() for issue in issues])
+    store.write_atomic(root_path.joinpath(*rel_path.split("/")), new_data, rel_path)
+    return jsonfmt.certify(
+        "certified",
+        "%s/%s" % (domain, slug),
+        rel_path,
+        model.STATUS_CERTIFIED,
+        model.STATE_FRESH,
+        None,
+        commit,
+    )
+
+
+def demote_page(root, page_id):
+    """Demote a page to draft, removing certified_anchors, certified_body and certified_commit."""
+    root_path = store.require_project(root)
+    rel_path, domain, slug, data = _locate_existing_page(root_path, page_id)
+    page = fmt.parse_page(rel_path, domain, slug, data)
+    existing_issues = checks.structural_page_issues(page)
+    if existing_issues:
+        _validation_failed([issue.as_text() for issue in existing_issues])
+    entries = [
+        ("title", page.raw.get("title", "")),
+        ("owner", page.raw.get("owner", "")),
+        ("status", model.STATUS_DRAFT),
+        ("anchors", ", ".join(page.anchor_items)),
+    ]
+    if page.sources:
+        entries.append(("sources", ", ".join(page.sources)))
+    new_data = fmt.render_page(entries, page.body_bytes)
+    issues, _parsed = _parse_and_lint(rel_path, domain, slug, new_data)
+    if issues:
+        _validation_failed([issue.as_text() for issue in issues])
+    store.write_atomic(root_path.joinpath(*rel_path.split("/")), new_data, rel_path)
+    return jsonfmt.certify(
+        "demoted",
+        "%s/%s" % (domain, slug),
+        rel_path,
+        model.STATUS_DRAFT,
+        model.STATE_DRAFT,
+        None,
+        None,
+    )
+
+
+def discard(root, candidate_id):
+    """Dismiss a candidate id in .onto/decisions.json (idempotent if already dismissed)."""
+    root_path = store.require_project(root)
+    decisions = candidates.load_decisions(str(root_path))
+    if isinstance(candidate_id, str) and candidate_id in decisions["promoted"]:
+        _invalid(
+            "candidate already promoted: %s -> %s"
+            % (candidate_id, decisions["promoted"][candidate_id])
+        )
+    all_candidates = candidates.load_candidates(str(root_path))
+    found = all_candidates.get(candidate_id) if isinstance(candidate_id, str) else None
+    if found is None:
+        _invalid("unknown candidate: %s" % candidate_id)
+    kind, _record = found
+    if candidate_id in decisions["dismissed"]:
+        return jsonfmt.discard(candidate_id, kind, False)
+    decisions["dismissed"].append(candidate_id)
+    candidates.write_decisions(str(root_path), decisions)
+    return jsonfmt.discard(candidate_id, kind, True)
+
+
+def _invalid(message):
+    raise model.OntoError(
+        model.CATEGORY_CANNOT_JUDGE, message, model.EXIT_CANNOT_JUDGE
+    )
+
+
+def _validation_failed(details):
+    text = details if isinstance(details, str) else "; ".join(details)
+    raise model.OntoError(
+        model.CATEGORY_VIOLATION, "validation failed: %s" % text, model.EXIT_VIOLATION
+    )
+
+
+def _has_control(text):
+    return any(ord(char) < 32 or ord(char) == 127 for char in text)
+
+
+def _validate_owner(owner, required=False):
+    if owner is None:
+        if required:
+            _invalid("owner is required (use --owner)")
+        return None
+    if not isinstance(owner, str):
+        _invalid("invalid owner: %r" % (owner,))
+    text = owner.strip()
+    if text == "":
+        if required:
+            _invalid("owner is required (use --owner)")
+        _invalid("invalid owner: %s" % owner)
+    if _has_control(text):
+        _invalid("invalid owner: %s" % owner)
+    return text
+
+
+def _validate_title(title):
+    if title is None:
+        return None
+    if not isinstance(title, str):
+        _invalid("invalid title: %r" % (title,))
+    text = title.strip()
+    if text == "" or _has_control(text):
+        _invalid("invalid title: %s" % title)
+    return text
+
+
+def _validate_domain(domain):
+    if domain is None:
+        return None
+    if not model.is_valid_name(domain):
+        _invalid("invalid domain name: %s" % domain)
+    return domain
+
+
+def _validate_anchors(anchors_input):
+    result = []
+    seen = set()
+    for item in anchors_input:
+        if not isinstance(item, str):
+            _invalid("invalid anchor: %r" % (item,))
+        text = item.strip()
+        if text == "" or "," in text:
+            _invalid("invalid anchor: %s" % item)
+        try:
+            parsed = anchor_lib.parse_anchor(text)
+        except ValueError as exc:
+            _invalid("invalid anchor: %s (%s)" % (text, exc))
+        if text in seen:
+            continue
+        seen.add(text)
+        result.append(parsed)
+    return result
+
+
+def _validate_sources(sources_input):
+    result = []
+    seen = set()
+    for item in sources_input:
+        if not isinstance(item, str):
+            _invalid("invalid source: %r" % (item,))
+        text = item.strip()
+        if text == "" or "," in text or _has_control(text):
+            _invalid("invalid source: %s" % item)
+        if text in seen:
+            continue
+        seen.add(text)
+        result.append(text)
+    return result
+
+
+def _normalize_note_page(page, domain):
+    if page is None:
+        return None
+    if not isinstance(page, str):
+        _invalid("invalid page target: %r" % (page,))
+    value = page.strip()
+    if value == "":
+        _invalid("invalid page target: %s" % page)
+    if "/" in value:
+        parts = value.split("/")
+        if (
+            len(parts) != 2
+            or not model.is_valid_name(parts[0])
+            or not model.is_valid_name(parts[1])
+        ):
+            _invalid("invalid page target: %s" % page)
+        if domain is not None and domain != parts[0]:
+            _invalid("page domain does not match domain: %s" % page)
+        return parts[0] + "/" + parts[1]
+    if not model.is_valid_name(value):
+        _invalid("invalid page target: %s" % page)
+    if domain is None:
+        _invalid("page requires a domain: %s" % page)
+    return domain + "/" + value
+
+
+def _note_payload_from_record(record, created):
+    record_id = record.get("id")
+    text_value = record.get("text") if isinstance(record.get("text"), str) else ""
+    domain_value = record.get("domain")
+    if not isinstance(domain_value, str) or domain_value == "":
+        domain_value = None
+    page_value = record.get("page")
+    if not isinstance(page_value, str) or page_value == "":
+        page_value = None
+    anchors_value = record.get("anchors")
+    if not isinstance(anchors_value, list):
+        anchors_value = []
+    anchors_clean = [item for item in anchors_value if isinstance(item, str)]
+    sources_value = record.get("sources")
+    if not isinstance(sources_value, list):
+        sources_value = []
+    sources_clean = [item for item in sources_value if isinstance(item, str)]
+    commit_value = record.get("created_commit")
+    if not isinstance(commit_value, str) or commit_value == "":
+        commit_value = None
+    return jsonfmt.note(
+        record_id,
+        text_value,
+        domain_value,
+        page_value,
+        anchors_clean,
+        sources_clean,
+        commit_value,
+        created,
+    )
+
+
+def _extract_candidate(kind, record, candidate_id):
+    bad = "invalid candidate record: %s" % candidate_id
+    text = record.get("text")
+    if not isinstance(text, str):
+        _invalid(bad)
+    normalized = candidates.normalize_text(text)
+    if not normalized:
+        _invalid(bad)
+    if kind == "note":
+        if _has_control(normalized):
+            _invalid(bad)
+        raw_anchors = record.get("anchors", [])
+        if raw_anchors is None:
+            raw_anchors = []
+        if not isinstance(raw_anchors, list) or not all(
+            isinstance(item, str) for item in raw_anchors
+        ):
+            _invalid(bad)
+        try:
+            stored_anchors = _validate_anchors(raw_anchors)
+        except model.OntoError:
+            _invalid(bad)
+        raw_sources = record.get("sources", [])
+        if raw_sources is None:
+            raw_sources = []
+        if not isinstance(raw_sources, list) or not all(
+            isinstance(item, str) for item in raw_sources
+        ):
+            _invalid(bad)
+        try:
+            stored_sources = _validate_sources(raw_sources)
+        except model.OntoError:
+            _invalid(bad)
+        created_commit = record.get("created_commit")
+        if created_commit == "":
+            created_commit = None
+        if created_commit is not None and (
+            not isinstance(created_commit, str) or _has_control(created_commit)
+        ):
+            _invalid(bad)
+        if stored_sources:
+            source_label = ", ".join(stored_sources)
+        elif created_commit:
+            source_label = "commit " + created_commit
+        else:
+            source_label = "uncommitted"
+        return {
+            "kind": "note",
+            "text": normalized,
+            "stored_anchors": stored_anchors,
+            "header_sources": stored_sources,
+            "source_label": source_label,
+        }
+    source_ref = record.get("source_ref")
+    if not isinstance(source_ref, str):
+        _invalid(bad)
+    source_ref = source_ref.strip()
+    if source_ref == "" or "," in source_ref or _has_control(source_ref):
+        _invalid(bad)
+    return {
+        "kind": "snippet",
+        "text": normalized,
+        "stored_anchors": [],
+        "header_sources": [source_ref],
+        "source_label": source_ref,
+    }
+
+
+def _candidate_body(text, source_label):
+    return (
+        "## Facts\n"
+        "- %s (%s)\n"
+        "## Decisions\n"
+        "None.\n"
+        "## Invariants and traps\n"
+        "None.\n"
+        "## Open questions\n"
+        "None.\n"
+    ) % (text, source_label)
+
+
+def _parse_and_lint(rel_path, domain, slug, data):
+    parsed = fmt.parse_page(rel_path, domain, slug, data)
+    return checks.lint_page(parsed), parsed
+
+
+def _resolve_page_target(target):
+    if not isinstance(target, str):
+        return None
+    value = target.strip()
+    if value.startswith("memory/"):
+        parts = value.split("/")
+        if len(parts) == 3 and parts[0] == "memory" and parts[2].endswith(".md"):
+            domain = parts[1]
+            slug = parts[2][:-3]
+            if model.is_valid_name(domain) and model.is_valid_name(slug):
+                return domain, slug
+        return None
+    if "/" in value:
+        parts = value.split("/")
+        if (
+            len(parts) == 2
+            and model.is_valid_name(parts[0])
+            and model.is_valid_name(parts[1])
+        ):
+            return parts[0], parts[1]
+    return None
+
+
+def _locate_existing_page(root_path, target):
+    resolved = _resolve_page_target(target)
+    if resolved is None:
+        _invalid("unknown page: %s" % target)
+    domain, slug = resolved
+    rel_path = "memory/%s/%s.md" % (domain, slug)
+    path = root_path.joinpath(*rel_path.split("/"))
+    if not path.is_file():
+        _invalid("unknown page: %s" % target)
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise model.OntoError(
+            model.CATEGORY_CANNOT_JUDGE,
+            "cannot read %s: %s" % (rel_path, exc.strerror or "I/O error"),
+            model.EXIT_CANNOT_JUDGE,
+        )
+    return rel_path, domain, slug, data
 
 
 def _analyze_pages(scan):

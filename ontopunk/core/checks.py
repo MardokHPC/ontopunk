@@ -21,6 +21,16 @@ def lint_memory(scan):
     return [unique[key] for key in sorted(unique.keys())]
 
 
+def lint_page(page):
+    """Return sorted, de-duplicated structural lint findings for one parsed page."""
+    issues = list(page.format_issues)
+    issues.extend(_page_issues(page))
+    unique = {}
+    for issue in issues:
+        unique[issue.key()] = issue
+    return [unique[key] for key in sorted(unique.keys())]
+
+
 def check_worktree(root):
     """Run the full working-tree check and return the ontopunk.check/1 envelope."""
     scan = store.load_memory(root)
@@ -64,7 +74,7 @@ def _domain_issues(document):
     return issues
 
 
-def _page_issues(page):
+def _structural_page_findings(page):
     issues = []
     if not page.has_header:
         return issues
@@ -97,6 +107,40 @@ def _page_issues(page):
             )
         if duplicate:
             issues.append(model.Issue(path, anchors_line, "duplicate anchor: %s" % item))
+    return issues
+
+
+REGENERATED_STAMP_FORMAT_MESSAGES = {
+    "empty value for key: certified_body",
+    "empty value for key: certified_commit",
+    "empty item in certified_anchors",
+}
+
+
+def structural_page_issues(page):
+    """Header grammar, required keys, status validity and anchor syntax findings.
+
+    Stamp-line format findings are skipped: certify and demote rewrite or drop
+    certified_anchors, certified_body and certified_commit.
+    """
+    issues = [
+        issue
+        for issue in page.format_issues
+        if issue.message not in REGENERATED_STAMP_FORMAT_MESSAGES
+    ]
+    issues.extend(_structural_page_findings(page))
+    unique = {}
+    for issue in issues:
+        unique[issue.key()] = issue
+    return [unique[key] for key in sorted(unique.keys())]
+
+
+def _page_issues(page):
+    issues = _structural_page_findings(page)
+    if not page.has_header:
+        return issues
+    path = page.path
+    status = page.status
     if status == model.STATUS_DRAFT:
         for key in model.STAMP_KEYS:
             if key in page.key_lines:

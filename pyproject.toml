@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ontopunk"
+version = "0.1.0"
+description = "Local plain-text memory scaffold for repositories worked on by coding agents"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "MardokHPC" }]
+dependencies = []
+
+[project.scripts]
+onto = "ontopunk.cli.main:main"
+
+[tool.setuptools.packages.find]
+include = ["ontopunk*"]

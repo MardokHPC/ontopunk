@@ -19,3 +19,4 @@ Rules for this folder:
 | 05 | [Contract v4](05-contract-v4.md) | Answers confirmed; M9 UI replaced by a Tauri + React + React Flow desktop app |
 | 06 | [One day, four contract versions](06-contract-decisions.md) | Version history v1 to v4, owner answers, four adversarial reviews, zero code |
 | 07 | [M1: first code, first commits](07-m1-core.md) | Core and CLI landed, review bug fixed, 176 tests, four commits through the hook |
+| 08 | [M2: candidates and certification](08-m2-candidates.md) | note, certify, discard; write loop closed; review blocker fixed; 241 tests |

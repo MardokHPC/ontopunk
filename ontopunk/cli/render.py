@@ -184,6 +184,181 @@ def render_discard(payload):
     return "candidate %s already dismissed\n" % payload["id"]
 
 
+def render_search(payload):
+    counts = payload["counts"]
+    lines = [
+        "query: %s" % payload["query"],
+        "results: %d of %d matched (pages %d, candidates %d)"
+        % (len(payload["results"]), counts["total"], counts["pages"], counts["candidates"]),
+    ]
+    if not payload["results"]:
+        lines.append("(none)")
+    for result in payload["results"]:
+        lines.append(
+            "%s %s — %s [%s, %s] score %d"
+            % (
+                result["kind"],
+                result["id"],
+                result["title"],
+                _or_dash(result["status"]),
+                result["state"],
+                result["score"],
+            )
+        )
+        for reason in result["reasons"]:
+            lines.append("  - " + reason)
+    return "\n".join(lines) + "\n"
+
+
+def render_feedback(payload):
+    counters = payload["counters"]
+    line = "feedback: %s for %s [%s] (included %d, helpful %d, unhelpful %d)" % (
+        payload["kind"],
+        payload["target"],
+        payload["target_kind"],
+        counters["included"],
+        counters["helpful"],
+        counters["unhelpful"],
+    )
+    if not payload["written"]:
+        line += " [not saved]"
+    return line + "\n"
+
+
+def render_page(payload):
+    header = payload["header"]
+    lines = [
+        "page: %s — %s [%s, %s]"
+        % (
+            payload["id"],
+            _or_dash(header["title"]),
+            _or_dash(header["status"]),
+            payload["state"],
+        ),
+        "path: " + payload["path"],
+        "owner: " + _or_dash(header["owner"]),
+        "anchors: " + (", ".join(header["anchors"]) if header["anchors"] else "none"),
+    ]
+    if header["sources"]:
+        lines.append("sources: " + ", ".join(header["sources"]))
+    if header["certified_anchors"]:
+        lines.append("certified_anchors: " + ", ".join(header["certified_anchors"]))
+    if header["certified_body"] is not None:
+        lines.append("certified_body: " + header["certified_body"])
+    if header["certified_commit"] is not None:
+        lines.append("certified_commit: " + header["certified_commit"])
+    for reason in payload["reasons"]:
+        lines.append("reason: " + reason)
+    if not payload["sections"]:
+        lines.append("sections: (none)")
+    else:
+        lines.append("sections:")
+        for section in payload["sections"]:
+            label = (
+                section["heading"] if section["heading"] is not None else "(preamble)"
+            )
+            lines.append("  %s (line %d)" % (label, section["line"]))
+            for item in section["lines"]:
+                lines.append("    %d: %s" % (item["line"], item["text"]))
+    if not payload["anchors"]:
+        lines.append("anchor details: (none)")
+    else:
+        lines.append("anchor details:")
+        for anchor in payload["anchors"]:
+            lines.append(
+                "  %s [%s]%s"
+                % (
+                    anchor["anchor"],
+                    anchor["state"],
+                    "" if anchor["exists"] else " (missing file)",
+                )
+            )
+            for reason in anchor["reasons"]:
+                lines.append("    - " + reason)
+            view = anchor["anchor_view"]
+            if view["kind"] == "none":
+                lines.append("    view: none")
+            else:
+                lines.append("    view (%s):" % view["kind"])
+                for view_line in (view["text"] or "").split("\n"):
+                    lines.append("      " + view_line)
+    if payload["lint"]:
+        lines.append("lint:")
+        lines.extend(_lint_lines(payload["lint"]))
+    else:
+        lines.append("lint: clean")
+    return "\n".join(lines) + "\n"
+
+
+def render_candidates(payload):
+    counts = payload["counts"]
+    lines = [
+        "candidates: %d (pending %d, promoted %d, dismissed %d)"
+        % (counts["total"], counts["pending"], counts["promoted"], counts["dismissed"])
+    ]
+    if not payload["candidates"]:
+        lines.append("(none)")
+    for candidate in payload["candidates"]:
+        lines.append(
+            "%s %s [%s, %s] %s (%s)"
+            % (
+                candidate["kind"],
+                candidate["id"],
+                candidate["status"],
+                candidate["state"],
+                candidate["text"],
+                candidate["source"],
+            )
+        )
+        for reason in candidate["reasons"]:
+            lines.append("  - " + reason)
+    return "\n".join(lines) + "\n"
+
+
+def render_graph(payload):
+    nodes = payload["nodes"]
+    edges = payload["edges"]
+    domain_nodes = [node for node in nodes if node["type"] == "domain"]
+    page_nodes = [node for node in nodes if node["type"] == "page"]
+    anchor_nodes = [node for node in nodes if node["type"] == "anchor"]
+    lines = [
+        "graph: %d domains, %d pages, %d anchors, %d edges"
+        % (len(domain_nodes), len(page_nodes), len(anchor_nodes), len(edges)),
+        "filter: "
+        + (
+            payload["domain_filter"]
+            if payload["domain_filter"] is not None
+            else "(none)"
+        ),
+    ]
+    for node in nodes:
+        if node["type"] == "domain":
+            lines.append(
+                "domain %s | steward: %s | scope: %s"
+                % (node["name"], _or_dash(node["steward"]), _or_dash(node["scope"]))
+            )
+        elif node["type"] == "page":
+            lines.append(
+                "page %s — %s [%s, %s]"
+                % (
+                    node["page"],
+                    _or_dash(node["title"]),
+                    _or_dash(node["status"]),
+                    node["state"],
+                )
+            )
+        else:
+            lines.append(
+                "anchor %s [%s]"
+                % (node["anchor"], "missing" if node["missing"] else "ok")
+            )
+    for edge in edges:
+        lines.append(
+            "edge %s -> %s (%s)" % (edge["source"], edge["target"], edge["kind"])
+        )
+    return "\n".join(lines) + "\n"
+
+
 def render_check(payload):
     lines = []
     if payload["ok"]:

@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import os
 
-from . import (
-    candidates,
-    checks,
-    freshness,
-    gitscan,
-    jsonfmt,
-    model,
-    store,
-)
+from . import candidates, checks, freshness, gitscan, jsonfmt, model, ranking, store
 from . import anchors as anchor_lib
+from . import brief as brief_mod
 from . import format as fmt
+from . import graph as graph_mod
+from . import usage as usage_lib
+
+SEARCH_STATUS_VALUES = ("certified", "draft", "pending")
+SEARCH_KIND_VALUES = ("page", "candidate")
+CANDIDATE_STATUS_VALUES = ("pending", "promoted", "dismissed")
+FEEDBACK_KINDS = ("helpful", "unhelpful")
 
 
 def init(root, domain=None):
@@ -346,6 +346,398 @@ def discard(root, candidate_id):
     decisions["dismissed"].append(candidate_id)
     candidates.write_decisions(str(root_path), decisions)
     return jsonfmt.discard(candidate_id, kind, True)
+
+
+def brief(root, task=None, domain=None, max_chars=6000):
+    """Assemble the ontopunk.brief/1 payload; pure, never writes local state."""
+    root_path = store.require_project(root)
+    if task is not None and not isinstance(task, str):
+        _invalid("task must be a string")
+    task_value = None
+    if isinstance(task, str) and task.strip():
+        task_value = " ".join(task.split())
+    domain_value = _validate_domain(domain)
+    if not isinstance(max_chars, int) or isinstance(max_chars, bool) or max_chars < 1:
+        _invalid("max_chars must be a positive integer")
+    scan = store.load_memory(root_path)
+    lint = checks.lint_memory(scan)
+    rows, _counts, _domain_counts = _analyze_pages(scan)
+    views = candidates.candidate_views(str(root_path), scan.snapshot)
+    usage, usage_warning = usage_lib.load_usage(root_path)
+    usage_counts = usage_lib.canonical_usage(usage)["counts"]
+    warnings = [usage_warning] if usage_warning else []
+    tokens = ranking.distinct_tokens(task_value) if task_value is not None else []
+    query_norm = ranking.normalize_phrase(task_value) if task_value is not None else ""
+    return brief_mod.build_brief(
+        task_value,
+        domain_value,
+        max_chars,
+        rows,
+        views,
+        usage_counts,
+        warnings,
+        len(lint),
+        tokens,
+        query_norm,
+    )
+
+
+def record_brief(root, ids):
+    """Increment included counts for ids in .onto/usage.json; the only included writer."""
+    root_path = store.require_project(root)
+    if isinstance(ids, (str, bytes)):
+        _invalid("ids must be a sequence of ids")
+    try:
+        raw_ids = list(ids)
+    except TypeError:
+        _invalid("ids must be a sequence of ids")
+    unique = []
+    seen = set()
+    for item in raw_ids:
+        if not isinstance(item, str) or item == "":
+            _invalid("invalid usage id: %r" % (item,))
+        if item not in seen:
+            seen.add(item)
+            unique.append(item)
+    unique.sort()
+    loaded, read_warning = usage_lib.load_usage(root_path)
+    current = usage_lib.canonical_usage(loaded)
+    warnings = [read_warning] if read_warning else []
+    if not unique:
+        return jsonfmt.usage(
+            [], False, "; ".join(warnings) or None, current["counts"]
+        )
+    updated = usage_lib.increment_included(current, unique)
+    try:
+        usage_lib.write_usage(root_path, updated)
+    except model.OntoError as exc:
+        warnings.append(exc.message)
+        return jsonfmt.usage(
+            unique, False, "; ".join(warnings), current["counts"]
+        )
+    return jsonfmt.usage(
+        unique, True, "; ".join(warnings) or None, updated["counts"]
+    )
+
+
+def search(root, query, domain=None, status=None, kind=None, limit=20):
+    """Rank pages and candidates for a query; read-only."""
+    root_path = store.require_project(root)
+    if not isinstance(query, str) or query.strip() == "":
+        _invalid("search query must not be empty")
+    domain_value = _validate_domain(domain)
+    if status is not None and status not in SEARCH_STATUS_VALUES:
+        _invalid("invalid status filter: %s" % status)
+    if kind is not None and kind not in SEARCH_KIND_VALUES:
+        _invalid("invalid kind: %s" % kind)
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+        _invalid("limit must be a positive integer")
+    scan = store.load_memory(root_path)
+    rows, _counts, _domain_counts = _analyze_pages(scan)
+    views = candidates.candidate_views(str(root_path), scan.snapshot)
+    usage, usage_warning = usage_lib.load_usage(root_path)
+    usage_counts = usage_lib.canonical_usage(usage)["counts"]
+    warnings = [usage_warning] if usage_warning else []
+    tokens = ranking.distinct_tokens(query)
+    query_norm = ranking.normalize_phrase(query)
+    matched = []
+    matched_page_ids = set()
+    matched_domains = set()
+    for page, state, reasons in rows:
+        if domain_value is not None and page.domain != domain_value:
+            continue
+        if status is not None and (
+            status == "pending" or page.status != status
+        ):
+            continue
+        score, components = ranking.page_relevance(
+            page.title,
+            page.id,
+            page.domain,
+            page.slug,
+            page.body,
+            [anchor.path for anchor in page.anchors],
+            tokens,
+            query_norm,
+        )
+        if score == 0:
+            continue
+        matched_page_ids.add(page.id)
+        matched_domains.add(page.domain)
+        if kind is not None and kind != "page":
+            continue
+        counters = _usage_counters(usage_counts, page.id)
+        helpful_net = counters["helpful"] - counters["unhelpful"]
+        result = {
+            "kind": "page",
+            "id": page.id,
+            "title": page.title if page.title is not None else page.id,
+            "status": page.status,
+            "state": state,
+            "domain": page.domain,
+            "path": page.path,
+            "source": page.path,
+            "score": score,
+            "components": components,
+            "tier": 2 if page.status == model.STATUS_CERTIFIED else 1,
+            "freshness": _page_freshness_value(state),
+            "helpful_net": helpful_net,
+            "included": counters["included"],
+            "reasons": list(reasons),
+            "unverified": False,
+        }
+        key = ranking.result_key(
+            score,
+            result["tier"],
+            result["freshness"],
+            helpful_net,
+            counters["included"],
+            page.id,
+        )
+        matched.append((key, "page", result))
+    if kind is None or kind == "candidate":
+        for view in views:
+            if view["status"] != "pending":
+                continue
+            if domain_value is not None and view["domain"] != domain_value:
+                continue
+            if status is not None and status != "pending":
+                continue
+            score, components = ranking.candidate_relevance(
+                view["kind"],
+                view["text"],
+                view.get("term"),
+                view.get("source_path"),
+                view.get("page"),
+                view.get("domain"),
+                tokens,
+                matched_page_ids,
+                matched_domains,
+            )
+            if score == 0:
+                continue
+            counters = _usage_counters(usage_counts, view["id"])
+            helpful_net = counters["helpful"] - counters["unhelpful"]
+            result = {
+                "kind": "candidate",
+                "id": view["id"],
+                "title": view["title"],
+                "status": "pending",
+                "state": view["state"],
+                "domain": view["domain"],
+                "path": None,
+                "source": view["source"],
+                "score": score,
+                "components": components,
+                "tier": 0,
+                "freshness": view["freshness"],
+                "helpful_net": helpful_net,
+                "included": counters["included"],
+                "reasons": list(view["reasons"]),
+                "unverified": True,
+            }
+            key = ranking.result_key(
+                score,
+                0,
+                view["freshness"],
+                helpful_net,
+                counters["included"],
+                view["id"],
+            )
+            matched.append((key, "candidate", result))
+    matched.sort(key=lambda entry: entry[0])
+    page_count = sum(1 for _key, entry_kind, _result in matched if entry_kind == "page")
+    candidate_count = sum(
+        1 for _key, entry_kind, _result in matched if entry_kind == "candidate"
+    )
+    results = [entry[2] for entry in matched[:limit]]
+    return jsonfmt.search(
+        query,
+        tokens,
+        domain_value,
+        status,
+        kind,
+        limit,
+        {
+            "pages": page_count,
+            "candidates": candidate_count,
+            "total": page_count + candidate_count,
+        },
+        results,
+        warnings,
+    )
+
+
+def feedback(root, target, kind):
+    """Increment helpful or unhelpful for a page id or candidate id in usage.json."""
+    root_path = store.require_project(root)
+    if kind not in FEEDBACK_KINDS:
+        _invalid("invalid feedback kind: %s" % kind)
+    if not isinstance(target, str) or target == "":
+        _invalid("unknown target: %s" % target)
+    scan = store.load_memory(root_path)
+    target_kind = None
+    for page in scan.pages:
+        if page.id == target:
+            target_kind = "page"
+            break
+    if target_kind is None:
+        if target in candidates.load_candidates(str(root_path)):
+            target_kind = "candidate"
+    if target_kind is None:
+        _invalid("unknown target: %s" % target)
+    loaded, read_warning = usage_lib.load_usage(root_path)
+    current = usage_lib.canonical_usage(loaded)
+    warnings = [read_warning] if read_warning else []
+    old_counters = usage_lib.counters_for(current, target)
+    updated = usage_lib.increment_counter(current, target, kind)
+    new_counters = usage_lib.counters_for(updated, target)
+    try:
+        usage_lib.write_usage(root_path, updated)
+    except model.OntoError as exc:
+        warnings.append(exc.message)
+        return jsonfmt.feedback(
+            target, target_kind, kind, False, "; ".join(warnings), old_counters
+        )
+    return jsonfmt.feedback(
+        target, target_kind, kind, True, "; ".join(warnings) or None, new_counters
+    )
+
+
+def page_detail(root, page_id):
+    """Return the ontopunk.page/1 payload for one page; read-only."""
+    root_path = store.require_project(root)
+    rel_path, domain, slug, data = _locate_existing_page(root_path, page_id)
+    page = fmt.parse_page(rel_path, domain, slug, data)
+    snapshot = store.WorktreeSnapshot(root_path)
+    state, reasons = freshness.compute_state(page, snapshot)
+    lint = checks.lint_page(page)
+    header = {
+        "title": page.title,
+        "owner": page.owner,
+        "status": page.status,
+        "anchors": list(page.anchor_items),
+        "sources": list(page.sources),
+        "certified_anchors": list(page.certified_anchors_items),
+        "certified_body": page.certified_body,
+        "certified_commit": page.certified_commit,
+    }
+    sections = fmt.parse_sections(page)
+    views = {}
+    anchors_out = []
+    for anchor in page.anchors:
+        if anchor.path not in views:
+            views[anchor.path] = gitscan.anchor_view(root_path, anchor.path)
+        view = views[anchor.path]
+        file_data = snapshot.read(anchor.path)
+        exists = file_data is not None
+        anchor_reasons = []
+        if file_data is None:
+            anchor_state = "missing"
+            anchor_reasons = ["anchor-missing %s" % anchor.path]
+        elif anchor.symbol is not None and not anchor_lib.symbol_resolves(
+            anchor.path, file_data, anchor.symbol
+        ):
+            anchor_state = "missing"
+            anchor_reasons = ["symbol-missing %s" % anchor.text]
+        elif page.status != model.STATUS_CERTIFIED:
+            anchor_state = "draft"
+        elif page.certified_anchors_map.get(anchor.text) == anchor_lib.hash_bytes(
+            file_data
+        ):
+            anchor_state = "fresh"
+        else:
+            anchor_state = "changed"
+            anchor_reasons = ["anchor-changed %s" % anchor.text]
+        anchors_out.append(
+            {
+                "anchor": anchor.text,
+                "path": anchor.path,
+                "symbol": anchor.symbol,
+                "state": anchor_state,
+                "exists": exists,
+                "reasons": anchor_reasons,
+                "anchor_view": {"kind": view["kind"], "text": view["text"]},
+            }
+        )
+    return jsonfmt.page(
+        page.id,
+        domain,
+        slug,
+        rel_path,
+        state,
+        list(reasons),
+        header,
+        sections,
+        anchors_out,
+        [issue.as_dict() for issue in lint],
+    )
+
+
+def list_candidates(root, status=None):
+    """Return the ontopunk.candidates/1 payload with per-candidate status."""
+    root_path = store.require_project(root)
+    if status is not None and status not in CANDIDATE_STATUS_VALUES:
+        _invalid("invalid candidate status: %s" % status)
+    views = candidates.candidate_views(str(root_path))
+    counts = {"pending": 0, "promoted": 0, "dismissed": 0, "total": len(views)}
+    for view in views:
+        counts[view["status"]] += 1
+    items = []
+    for view in views:
+        if status is not None and view["status"] != status:
+            continue
+        items.append(
+            {
+                "id": view["id"],
+                "kind": view["kind"],
+                "status": view["status"],
+                "state": view["state"],
+                "reasons": list(view["reasons"]),
+                "text": view["text"],
+                "title": view["title"],
+                "source": view["source"],
+                "sources": list(view["sources"]),
+                "domain": view["domain"],
+                "page": view["page"],
+                "promoted_page": view["promoted_page"],
+                "anchors": list(view["anchors"]),
+                "created_commit": view["created_commit"],
+                "term": view["term"],
+                "source_kind": view["source_kind"],
+                "source_path": view["source_path"],
+                "source_ref": view["source_ref"],
+            }
+        )
+    return jsonfmt.candidates(status, counts, items)
+
+
+def graph(root, domain=None):
+    """Return the ontopunk.graph/1 payload for the memory map; read-only."""
+    root_path = store.require_project(root)
+    domain_value = _validate_domain(domain)
+    scan = store.load_memory(root_path)
+    rows, _counts, _domain_counts = _analyze_pages(scan)
+    return graph_mod.build_graph(scan, rows, domain_value)
+
+
+def _page_freshness_value(state):
+    if state == model.STATE_FRESH:
+        return 2
+    if state == model.STATE_STALE:
+        return 0
+    return 1
+
+
+def _usage_counters(usage_counts, target):
+    entry = usage_counts.get(target)
+    if not isinstance(entry, dict):
+        return {"included": 0, "helpful": 0, "unhelpful": 0}
+    return {
+        "included": int(entry.get("included", 0)),
+        "helpful": int(entry.get("helpful", 0)),
+        "unhelpful": int(entry.get("unhelpful", 0)),
+    }
 
 
 def _invalid(message):

@@ -157,6 +157,45 @@ def render_page(entries, body_bytes):
     return header + anchors.normalize_lf(body_bytes)
 
 
+def parse_sections(page):
+    """Split a page body into sections with absolute 1-based line numbers.
+
+    Canonical ``## <name>`` heading lines start a section; other non-blank
+    lines before the first heading form a preamble section with name/heading
+    null. Blank lines are skipped; line text is right-stripped.
+    """
+    heading_map = {}
+    for name in model.HEADINGS:
+        heading_map["## " + name] = name
+    sections = []
+    current = None
+    for offset, raw in enumerate(page.body.split("\n")):
+        text = raw.rstrip()
+        if text.strip() == "":
+            continue
+        line_no = page.body_line + offset
+        name = heading_map.get(text)
+        if name is not None:
+            current = {
+                "name": name,
+                "heading": text,
+                "line": line_no,
+                "lines": [],
+            }
+            sections.append(current)
+            continue
+        if current is None:
+            current = {
+                "name": None,
+                "heading": None,
+                "line": line_no,
+                "lines": [],
+            }
+            sections.append(current)
+        current["lines"].append({"line": line_no, "text": text})
+    return sections
+
+
 def parse_domain_doc(rel_path, domain, data):
     """Parse ``memory/<domain>/_domain.md`` into a DomainDoc."""
     doc = model.DomainDoc(domain, rel_path)

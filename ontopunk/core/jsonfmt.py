@@ -12,6 +12,13 @@ SCHEMA_REVIEW = "ontopunk.review/1"
 SCHEMA_DOMAINS = "ontopunk.domains/1"
 SCHEMA_DOMAIN = "ontopunk.domain/1"
 SCHEMA_CHECK = "ontopunk.check/1"
+SCHEMA_PAGE = "ontopunk.page/1"
+SCHEMA_CANDIDATES = "ontopunk.candidates/1"
+SCHEMA_GRAPH = "ontopunk.graph/1"
+SCHEMA_BRIEF = "ontopunk.brief/1"
+SCHEMA_SEARCH = "ontopunk.search/1"
+SCHEMA_FEEDBACK = "ontopunk.feedback/1"
+SCHEMA_USAGE = "ontopunk.usage/1"
 SCHEMA_NOTE = "ontopunk.note/1"
 SCHEMA_CERTIFY = "ontopunk.certify/1"
 SCHEMA_DISCARD = "ontopunk.discard/1"
@@ -93,6 +100,92 @@ def discard(candidate_id, kind, newly_dismissed):
         "id": candidate_id,
         "kind": kind,
         "newly_dismissed": bool(newly_dismissed),
+    }
+
+
+def page(page_id, domain, slug, path, state, reasons, header, sections, anchors, lint):
+    return {
+        "schema": SCHEMA_PAGE,
+        "id": page_id,
+        "domain": domain,
+        "slug": slug,
+        "path": path,
+        "state": state,
+        "reasons": list(reasons),
+        "header": header,
+        "sections": sections,
+        "anchors": anchors,
+        "lint": lint,
+    }
+
+
+def candidates(status_filter, counts, items):
+    return {
+        "schema": SCHEMA_CANDIDATES,
+        "status_filter": status_filter,
+        "counts": counts,
+        "candidates": items,
+    }
+
+
+def graph(domain_filter, nodes, edges):
+    return {
+        "schema": SCHEMA_GRAPH,
+        "domain_filter": domain_filter,
+        "nodes": nodes,
+        "edges": edges,
+    }
+
+
+def brief(task, domain, max_chars, counts, markdown, items, omitted, warnings, lint_errors):
+    return {
+        "schema": SCHEMA_BRIEF,
+        "task": task,
+        "domain": domain,
+        "max_chars": max_chars,
+        "counts": counts,
+        "markdown": markdown,
+        "items": items,
+        "omitted": omitted,
+        "warnings": list(warnings),
+        "lint_errors": lint_errors,
+    }
+
+
+def search(query, tokens, domain, status, kind, limit, counts, results, warnings):
+    return {
+        "schema": SCHEMA_SEARCH,
+        "query": query,
+        "tokens": list(tokens),
+        "domain": domain,
+        "status": status,
+        "kind": kind,
+        "limit": limit,
+        "counts": counts,
+        "results": results,
+        "warnings": list(warnings),
+    }
+
+
+def feedback(target, target_kind, kind, written, warning, counters):
+    return {
+        "schema": SCHEMA_FEEDBACK,
+        "target": target,
+        "target_kind": target_kind,
+        "kind": kind,
+        "written": bool(written),
+        "warning": warning,
+        "counters": counters,
+    }
+
+
+def usage(ids, written, warning, counts):
+    return {
+        "schema": SCHEMA_USAGE,
+        "ids": list(ids),
+        "written": bool(written),
+        "warning": warning,
+        "counts": counts,
     }
 
 

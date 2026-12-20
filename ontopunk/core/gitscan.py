@@ -1,4 +1,4 @@
-"""Read-only git queries: HEAD sha for informational commit stamps."""
+"""Read-only git queries: HEAD sha, anchor views and repository top-level checks."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import subprocess
 HEAD_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 
 
-def _git_output(root, args):
+def _git_stdout(root, args):
     try:
         proc = subprocess.run(
             ["git", "-C", str(root)] + list(args),
@@ -21,7 +21,14 @@ def _git_output(root, args):
         return None
     if proc.returncode != 0:
         return None
-    return proc.stdout.decode("utf-8", "replace").strip()
+    return proc.stdout
+
+
+def _git_output(root, args):
+    data = _git_stdout(root, args)
+    if data is None:
+        return None
+    return data.decode("utf-8", "replace").strip()
 
 
 def _same_path(left, right):
@@ -33,10 +40,14 @@ def _same_path(left, right):
     return os.path.normcase(first) == os.path.normcase(second)
 
 
+def _is_git_root(root):
+    toplevel = _git_output(root, ["rev-parse", "--show-toplevel"])
+    return bool(toplevel) and _same_path(toplevel, root)
+
+
 def head_commit(root):
     """Return the full 40-hex HEAD sha when root is the git top level, else None."""
-    toplevel = _git_output(root, ["rev-parse", "--show-toplevel"])
-    if not toplevel or not _same_path(toplevel, root):
+    if not _is_git_root(root):
         return None
     sha = _git_output(root, ["rev-parse", "--verify", "HEAD"])
     if not sha or HEAD_PATTERN.match(sha) is None:
@@ -48,3 +59,30 @@ def short_commit(root):
     """Return the first 7 hex of HEAD, or None."""
     head = head_commit(root)
     return head[:7] if head is not None else None
+
+
+def anchor_view(root, rel_path):
+    """Return the anchor panel view for one repo-relative path.
+
+    ``{"kind": "diff", "text": ...}`` when ``git diff HEAD -- <path>`` is not
+    empty, else ``{"kind": "commit", "text": "<short-sha> <subject>"}`` from
+    the last commit touching the path, else ``{"kind": "none", "text": null}``
+    (non-git root, subdirectory, untracked path, or git failure).
+    """
+    if not _is_git_root(root):
+        return {"kind": "none", "text": None}
+    diff_data = _git_stdout(root, ["diff", "--no-color", "HEAD", "--", rel_path])
+    if diff_data is not None:
+        diff = (
+            diff_data.decode("utf-8", "replace")
+            .replace("\r\n", "\n")
+            .rstrip("\n")
+        )
+        if diff:
+            return {"kind": "diff", "text": diff}
+    summary = _git_output(
+        root, ["log", "-1", "--format=%h %s", "--", rel_path]
+    )
+    if summary:
+        return {"kind": "commit", "text": summary}
+    return {"kind": "none", "text": None}

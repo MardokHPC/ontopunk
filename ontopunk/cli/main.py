@@ -55,6 +55,51 @@ def build_parser():
     p_check = commands.add_parser("check", help="lint memory and check certified page freshness")
     p_check.add_argument("--json", action="store_true", help="print the JSON envelope")
 
+    p_brief = commands.add_parser("brief", help="assemble a cited, budgeted memory brief")
+    p_brief.add_argument("--task", metavar="TASK", help="task text to rank memory against")
+    p_brief.add_argument("--domain", metavar="DOMAIN", help="restrict to one domain")
+    p_brief.add_argument(
+        "--max-chars", type=int, default=6000, metavar="N",
+        help="Markdown budget in characters (default 6000)",
+    )
+    p_brief.add_argument("--json", action="store_true", help="print the JSON envelope")
+    p_brief.add_argument(
+        "--no-usage", action="store_true",
+        help="do not record included items in .onto/usage.json",
+    )
+
+    p_search = commands.add_parser("search", help="rank pages and candidates for a query")
+    p_search.add_argument("query", metavar="QUERY", help="search query")
+    p_search.add_argument("--domain", metavar="DOMAIN", help="restrict to one domain")
+    p_search.add_argument(
+        "--status", metavar="STATUS",
+        help="filter result status: certified, draft or pending",
+    )
+    p_search.add_argument("--kind", metavar="KIND", help="filter result kind: page or candidate")
+    p_search.add_argument(
+        "--limit", type=int, default=20, metavar="N", help="maximum results (default 20)"
+    )
+    p_search.add_argument("--json", action="store_true", help="print the JSON envelope")
+
+    p_feedback = commands.add_parser("feedback", help="record helpful or unhelpful feedback")
+    p_feedback.add_argument("target", metavar="TARGET", help="page id or candidate id")
+    p_feedback.add_argument("kind", metavar="KIND", help="helpful or unhelpful")
+    p_feedback.add_argument("--json", action="store_true", help="print the JSON envelope")
+
+    p_page = commands.add_parser("page", help="show one page: header, sections, anchors, view")
+    p_page.add_argument("page_id", metavar="PAGE_ID", help="page id <domain>/<slug>")
+    p_page.add_argument("--json", action="store_true", help="print the JSON envelope")
+
+    p_candidates = commands.add_parser("candidates", help="list candidates by decision status")
+    p_candidates.add_argument(
+        "--status", metavar="STATUS", help="filter status: pending, promoted or dismissed"
+    )
+    p_candidates.add_argument("--json", action="store_true", help="print the JSON envelope")
+
+    p_graph = commands.add_parser("graph", help="domains -> pages -> anchors graph payload")
+    p_graph.add_argument("--domain", metavar="DOMAIN", help="restrict to one domain")
+    p_graph.add_argument("--json", action="store_true", help="print the JSON envelope")
+
     p_note = commands.add_parser("note", help="append a note candidate to .onto/notes.jsonl")
     p_note.add_argument("text", metavar="TEXT", help="note text (whitespace collapsed, 1..1000 chars)")
     p_note.add_argument("--domain", metavar="NAME", help="domain hint for the note")
@@ -172,6 +217,84 @@ def _dispatch(args):
             return 0
         sys.stderr.write(_check_failure_summary(payload))
         return 1
+    if command == "brief":
+        payload = service.brief(
+            root, task=args.task, domain=args.domain, max_chars=args.max_chars
+        )
+        warnings = []
+        for warning in payload.get("warnings", []):
+            if warning and warning not in warnings:
+                warnings.append(warning)
+        if not args.no_usage:
+            recorded = service.record_brief(
+                root, [item["id"] for item in payload["items"]]
+            )
+            warning = recorded.get("warning")
+            if warning:
+                combined_prefix = "; ".join(warnings) + "; "
+                if warning.startswith(combined_prefix):
+                    warnings = [warning]
+                elif warning not in warnings:
+                    warnings.append(warning)
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            sys.stdout.write(payload["markdown"])
+        for warning in warnings:
+            sys.stderr.write("onto: warning: %s\n" % warning)
+        if payload.get("lint_errors", 0) > 0:
+            sys.stderr.write(
+                "onto: brief: %d lint error(s) in memory (run onto check)\n"
+                % payload["lint_errors"]
+            )
+            return 1
+        return 0
+    if command == "search":
+        payload = service.search(
+            root,
+            args.query,
+            domain=args.domain,
+            status=args.status,
+            kind=args.kind,
+            limit=args.limit,
+        )
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            sys.stdout.write(render.render_search(payload))
+        for warning in payload.get("warnings", []):
+            sys.stderr.write("onto: warning: %s\n" % warning)
+        return 0
+    if command == "feedback":
+        payload = service.feedback(root, args.target, args.kind)
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            sys.stdout.write(render.render_feedback(payload))
+        if payload.get("warning"):
+            sys.stderr.write("onto: warning: %s\n" % payload["warning"])
+        return 0
+    if command == "page":
+        payload = service.page_detail(root, args.page_id)
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            sys.stdout.write(render.render_page(payload))
+        return 0
+    if command == "candidates":
+        payload = service.list_candidates(root, args.status)
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            sys.stdout.write(render.render_candidates(payload))
+        return 0
+    if command == "graph":
+        payload = service.graph(root, args.domain)
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            sys.stdout.write(render.render_graph(payload))
+        return 0
     if command == "note":
         payload = service.note(
             root,

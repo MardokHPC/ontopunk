@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import support
 
+from ontopunk.cli import main as cli_main
 from ontopunk.core import service, store
 
 MINI = str(support.ROOT / "examples" / "mini")
@@ -17,11 +22,19 @@ def assert_no_cr(testcase, text):
     testcase.assertNotIn("\r", text)
 
 
+def run_ui_main(args):
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        code = cli_main.main(args)
+    return code, stdout.getvalue(), stderr.getvalue()
+
+
 class HelpAndUsageTests(unittest.TestCase):
     def test_version(self):
         result = support.run_cli(["--version"], support.ROOT)
         self.assertEqual(result.code, 0)
-        self.assertEqual(result.out, "onto 0.1.0\n")
+        self.assertEqual(result.out, "onto 1.0.0\n")
         self.assertEqual(result.err, "")
 
     def test_top_level_help(self):
@@ -110,13 +123,136 @@ class HelpAndUsageTests(unittest.TestCase):
                 self.assertTrue(result.err.strip())
                 assert_no_cr(self, result.err)
 
-    def test_ui_reserved_exits_2(self):
-        for args in (["ui"], ["ui", "--repo", "."], ["ui", "--repo", MINI]):
-            with self.subTest(args=args):
-                result = support.run_cli(args, MINI)
-                self.assertEqual(result.code, 2)
-                self.assertEqual(result.out, "")
-                self.assertEqual(result.err, "onto: ui is available from M9\n")
+    def test_ui_launches_detached_without_output(self):
+        fake_bin = os.path.join(support.make_temp_dir(self), "ontopunk-desktop")
+        with mock.patch.object(service, "resolve_ui_binary", return_value=fake_bin):
+            with mock.patch.object(service.subprocess, "Popen") as popen:
+                code, out, err = run_ui_main(["ui"])
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "")
+        popen.assert_called_once()
+        argv, kwargs = popen.call_args
+        self.assertEqual(argv[0], [fake_bin])
+        self.assertIs(kwargs.get("shell"), False)
+        self.assertEqual(kwargs.get("stdin"), service.subprocess.DEVNULL)
+        self.assertEqual(kwargs.get("stdout"), service.subprocess.DEVNULL)
+        self.assertEqual(kwargs.get("stderr"), service.subprocess.DEVNULL)
+
+    def test_ui_passes_repo_as_absolute_resolved_path(self):
+        parent = support.make_temp_dir(self)
+        repo = os.path.join(parent, "repo")
+        os.makedirs(repo)
+        fake_bin = os.path.join(parent, "ontopunk-desktop")
+        expected_repo = os.path.realpath(os.path.abspath(repo))
+        with mock.patch.object(service, "resolve_ui_binary", return_value=fake_bin):
+            with mock.patch.object(service.subprocess, "Popen") as popen:
+                code, out, err = run_ui_main(["ui", "--repo", repo])
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "")
+        argv, _kwargs = popen.call_args
+        self.assertEqual(argv[0], [fake_bin, "--repo", expected_repo])
+
+    def test_ui_invalid_repo_exits_2_without_spawning(self):
+        parent = support.make_temp_dir(self)
+        missing = os.path.join(parent, "missing")
+        not_dir = os.path.join(parent, "file.txt")
+        support.write_file(parent, "file.txt", "x\n")
+        for bad in (missing, not_dir):
+            with self.subTest(bad=bad):
+                with mock.patch.object(service, "resolve_ui_binary") as resolver:
+                    with mock.patch.object(service.subprocess, "Popen") as popen:
+                        code, out, err = run_ui_main(["ui", "--repo", bad])
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertIn("onto: repository path is not a directory: ", err)
+                resolver.assert_not_called()
+                popen.assert_not_called()
+
+    def test_ui_not_found_exits_2_with_build_instructions(self):
+        parent = support.make_temp_dir(self)
+        missing_bin = os.path.join(parent, "missing-desktop")
+        empty_root = Path(parent) / "empty-package-root"
+        empty_root.mkdir()
+        with mock.patch.dict(os.environ, {"ONTOPUNK_UI_BIN": missing_bin}):
+            with mock.patch.object(service, "UI_PACKAGE_ROOT", empty_root):
+                with mock.patch.object(service.shutil, "which", return_value=None):
+                    with mock.patch.object(service.subprocess, "Popen") as popen:
+                        code, out, err = run_ui_main(["ui"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("onto: desktop app binary not found", err)
+        self.assertIn("npm ci", err)
+        self.assertIn("npm run tauri build -- --no-bundle", err)
+        self.assertIn("ONTOPUNK_UI_BIN", err)
+        popen.assert_not_called()
+
+    def test_ui_spawn_failure_exits_2(self):
+        with mock.patch.object(service, "resolve_ui_binary", return_value="fake-bin"):
+            with mock.patch.object(
+                service.subprocess, "Popen", side_effect=OSError(2, "No such file")
+            ):
+                code, out, err = run_ui_main(["ui"])
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("onto: cannot launch desktop app: ", err)
+
+    def test_resolve_ui_binary_order(self):
+        temp = Path(support.make_temp_dir(self))
+        env_bin = temp / "env-desktop"
+        env_bin.write_bytes(b"x")
+        path_bin = str(temp / "path-desktop")
+        package_root = temp / "package"
+        build_bin = (
+            package_root
+            / "ui"
+            / "src-tauri"
+            / "target"
+            / "release"
+            / service.UI_BIN_NAME
+        )
+        build_bin.parent.mkdir(parents=True)
+        build_bin.write_bytes(b"x")
+        queried = []
+
+        def which(name):
+            queried.append(name)
+            return path_bin
+
+        self.assertEqual(
+            service.resolve_ui_binary(
+                package_root=package_root,
+                env={"ONTOPUNK_UI_BIN": str(env_bin)},
+                which=which,
+            ),
+            str(env_bin),
+        )
+        self.assertEqual(queried, [])
+        self.assertEqual(
+            service.resolve_ui_binary(
+                package_root=package_root,
+                env={"ONTOPUNK_UI_BIN": str(temp / "missing-desktop")},
+                which=which,
+            ),
+            path_bin,
+        )
+        self.assertEqual(queried, ["ontopunk-desktop"])
+        self.assertEqual(
+            service.resolve_ui_binary(
+                package_root=package_root,
+                env={},
+                which=lambda name: None,
+            ),
+            str(build_bin),
+        )
+        self.assertIsNone(
+            service.resolve_ui_binary(
+                package_root=temp / "empty-package-root",
+                env={},
+                which=lambda name: None,
+            )
+        )
 
 
 class ExamplesMiniCliTests(unittest.TestCase):
@@ -585,7 +721,7 @@ class DomainAndWorkingDirectoryTests(unittest.TestCase):
         empty = support.make_temp_dir(self)
         version = support.run_cli(["--version"], empty)
         self.assertEqual(version.code, 0)
-        self.assertEqual(version.out, "onto 0.1.0\n")
+        self.assertEqual(version.out, "onto 1.0.0\n")
         missing = support.run_cli(["check"], empty)
         self.assertEqual(missing.code, 2)
         self.assertIn("memory/ not found", missing.err)

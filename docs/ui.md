@@ -1,10 +1,11 @@
-# ontopunk desktop app — M9 design (not built yet)
+# ontopunk desktop app — M8 (built)
 
-**Status: design only.** This file is the M9 design for `v1.1.0`, written in
-M6. Nothing under `ui/` exists yet; `onto ui` is a reserved command that exits
-2 with `onto: ui is available from M9`. The app starts only after M8
-(`v1.0.0`), and a failed M9 does not invalidate `v1.0.0`. Where this document
-says "will", it is a binding plan for M9, not a description of current code.
+**Status: built in M8; release `v1.0.0` prepared, not yet tagged.** The app
+lives in `ui/` (Tauri 2 + React + TypeScript + React Flow) and
+`onto ui [--repo PATH]` launches it. Version `1.0.0` files are prepared; the
+tag `v1.0.0` and the release are published only with the owner's explicit go
+and green CI on that commit. This repository has no remote yet and CI has
+never run. Owner visual sign-off is still pending.
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
@@ -13,57 +14,178 @@ not a second implementation of any rule: the Rust bridge spawns the installed
 documented in [docs/contracts.md](contracts.md). The app never writes project
 files itself; every mutation goes through the same CLI commands and service
 functions described in [docs/format.md](format.md) and
-[docs/freshness.md](freshness.md).
+[docs/freshness.md](freshness.md). The sections below record the design; the
+"As built" section records what shipped in M8.
 
-## Planned layout and toolchains
+## As built (M8)
+
+### Repository layout
 
 ```text
 ui/
-├── package.json  package-lock.json  tsconfig*.json  vite.config.ts  index.html
+├── package.json  package-lock.json  tsconfig*.json  vite.config.ts  index.html  .gitignore
 ├── src/
-│   ├── main.tsx  App.tsx  routes.tsx
-│   ├── views/       Dashboard, Pages, PageDetail, Review, Brief, Search, Graph
-│   ├── components/  state badges, forms, anchor panel, graph legend
-│   ├── graph/       buildGraph.ts (payload -> nodes/edges), layout.ts
-│   ├── lib/         bridge.ts (Tauri invoke), envelope types/guards, formatters
-│   ├── styles/      tokens.css, app.css (light/dark, contrast-checked palette)
-│   └── fixtures/    JSON envelopes exported from core for tests
+│   ├── main.tsx  App.tsx  client.tsx  routes.tsx  routes.test.ts
+│   ├── views/       Dashboard, Pages, PageDetail, Review, Brief, Search, Graph, Setup (+ views.test.tsx)
+│   ├── components/  AnchorPanel, ConfirmDialog, CopyButton, EmptyState, ErrorPanel, GraphLegend,
+│   │                Header, LintFindings, LoadingState, PageTable, StateBadge, StateShape
+│   ├── graph/       buildGraph.ts, layout.ts (+ buildGraph.test.ts, layout.test.ts)
+│   ├── lib/         bridge.ts, envelopes.ts, filters.ts, format.ts, forms.ts, results.ts, shapes.ts (+ tests)
+│   ├── styles/      tokens.css, app.css, tokens.test.ts (contrast ledger)
+│   └── fixtures/    16 committed JSON envelopes (mini-*, bench-*, error-exit1/2)
 └── src-tauri/
     ├── Cargo.toml  Cargo.lock  rust-toolchain.toml  tauri.conf.json  build.rs
-    ├── capabilities/default.json
+    ├── capabilities/default.json        # core:default only, main window
     ├── src/main.rs  src/lib.rs  src/onto.rs
-    └── tests/         allowlist, argv building, envelope and exit-code mapping
+    ├── tests/onto_bridge.rs  tests/fixtures/onto_stub.py
+    ├── icons/icon.ico  gen/schemas/
+    └── target/ (ignored)
 ```
 
-Planned versions (exact patches pinned at M9 install and committed):
-Tauri `2.13.x` (Rust MSRV 1.92.0), `@tauri-apps/cli` and `@tauri-apps/api` 2.x
-matching Tauri 2.13.x, React `19.3.x`, `@xyflow/react` `13.1.x`, Vite `8.4.x`,
-Vitest `5.1.x`, TypeScript `5.9.x`. Toolchains: Node `26.x` LTS + npm, and one
-exact Rust version `>= 1.92.0` in `rust-toolchain.toml` (never a floating
-`stable`). Committed lockfiles: `ui/package-lock.json`,
-`ui/src-tauri/Cargo.lock`. Platform requirements: Windows 10+ (MSVC Build
-Tools, WebView2), macOS 10.15+ (Xcode CLI, WKWebView), Linux with
-`webkit2gtk-4.1` (`libsoup3`, glibc >= 2.35: Ubuntu 22.04+, Debian 12+).
-Builds are unsigned and require no installer; bundles are cut.
+`ui/node_modules/`, `ui/dist/` and `ui/src-tauri/target/` are ignored.
+`tests/export_ui_fixtures.py` regenerates the committed fixtures from
+`examples/mini` and `examples/bench-repo`; `tests/test_ui_fixtures.py` fails if
+they drift.
 
-`onto ui [--repo PATH]` becomes the launcher for the installed app in M9 (or
-exits 2 with instructions when the app is not installed).
+### Stack and toolchains (exact pins)
+
+- Frontend: React `19.3.1`, React DOM `19.3.1`, TypeScript `5.9.3`, Vite
+  `8.4.4`, `@xyflow/react` `13.1.0`, Vitest `5.1.2`,
+  `@vitejs/plugin-react` `6.3.1`, `@tauri-apps/api` `2.13.0`,
+  `@tauri-apps/cli` `2.13.1`. Node `26.x` LTS + npm
+  (`engines.node` `>=26 <27`).
+- Rust shell: Tauri `2.13.1`, `tauri-build` `2.8.1`, `serde` `1.0.230`,
+  `serde_json` `1.0.157`; toolchain pinned to Rust `1.99.0` in
+  `ui/src-tauri/rust-toolchain.toml` (never a floating `stable`).
+- Lockfiles committed: `ui/package-lock.json`, `ui/src-tauri/Cargo.lock`.
+- The window is titled `ontopunk` (1280x860, minimum 480x560); the bundle is
+  inactive (`bundle.active: false`), so `tauri build` produces the unsigned
+  executable without installers.
+- Platform requirements: Windows 10+ (MSVC Build Tools, WebView2), macOS
+  10.15+ (Xcode CLI, WKWebView), Linux with `webkit2gtk-4.1` (`libsoup3`,
+  glibc >= 2.35: Ubuntu 22.04+, Debian 12+). Only Windows has been exercised
+  locally; the CI `ui` job targets `ubuntu-22.04`.
+
+### Design system: "Brass Gate"
+
+- One stylesheet system with CSS custom properties in
+  `ui/src/styles/tokens.css` (color, spacing 4/8/12/16/24/32/48, radius
+  4/8/10/999, type scale, shadows, focus width); `ui/src/styles/app.css` holds
+  the component styles.
+- The palette is aligned with the site at https://mardokhpc.github.io/. Dark
+  tokens: `#0B0F14` background, `#141B23` panel, `#C8923A` brass, `#E8B25A`
+  brass-hi, `#F5A524` amber, `#2F9E9A` patina, `#E8E2D4` bone, `#FF5A4E` red,
+  `#7BD389` ok. A light companion palette is the default `:root`; the dark
+  palette applies under `prefers-color-scheme: dark`.
+- System fonts only: display serif stack (Bodoni 72 / Bodoni MT / Didot /
+  Georgia / Times New Roman), `system-ui` sans stack, `ui-monospace` mono
+  stack; no downloaded fonts.
+- State is never colour alone: every state shows text and a shape
+  (`StateShape.tsx`): `fresh` circle, `needs-review` diamond, `stale`
+  triangle, `draft` hollow square, missing anchor cross, plus text labels.
+- Contrast ledger: `ui/src/styles/tokens.test.ts` parses both themes and
+  asserts foreground-on-panel ratios against a ledger, all >= 4.5:1 (for
+  example bone 13.43 dark / 15.28 light, brass 6.3 / 5.36, amber 8.5 / 5.4,
+  patina 5.35 / 5.94, red 5.64 / 6.16, ok 9.52 / 6.15). Light brass is below
+  4.5:1 on the iron background, so brass-hi is used there; state fg/bg pairs,
+  command and diff colors, and focus styles are checked too.
+- Visible focus styles, keyboard-operable forms, single column under 720 px,
+  explicit empty states and error panels, and a header naming the repository
+  and the memory state.
+
+### Bridge and security as implemented
+
+- Exactly two Tauri commands in `ui/src-tauri/src/lib.rs`:
+  `onto_call(method, params, repo)` and `onto_ping(options?)`; the webview can
+  call nothing else (`capabilities/default.json` lists only `core:default`
+  for the main window).
+- `onto_call` maps a fixed 15-method allowlist to fixed argv templates:
+  read `review`, `page`, `candidates`, `graph`, `domains`, `domain`,
+  `brief_preview`, `search`, `check`; write `certify_candidate`,
+  `certify_page`, `demote_page`, `discard`, `feedback`, `brief_mark_used`.
+  Every field is validated server-side (ids and slugs `^[a-z0-9][a-z0-9-]*$`;
+  owner 1..80 characters safe role token; title <= 200, task <= 2000,
+  query <= 500, anchor <= 300; `max_chars` <= 1,000,000; search limit <= 200;
+  `repo` an existing directory). No raw argv or shell string crosses the
+  bridge.
+- Spawn: `std::process::Command` (no shell), `cwd` = repository root; stdout
+  and stderr are drained on two reader threads while the parent polls
+  `try_wait()` and kills the child after 60 s (probe timeout 10 s); stdout
+  must be one JSON object whose schema matches the method's expected envelope.
+  Result: `{ok, exit_code, schema, payload, stderr}`.
+- Exit mapping: exit 0 renders the payload; exit 1 shows lint/violations in
+  place (never silently retried); exit 2, non-JSON output, missing envelope or
+  spawn failure shows a blocking error panel with stderr and a "check CLI"
+  hint; `ontopunk.error/1` messages are shown as text.
+- CLI resolution order: `onto_bin` setting -> `ONTO_BIN` environment variable
+  -> `onto` on `PATH` -> `python -m ontopunk` (`python`, then `python3`). No
+  Python is bundled. `onto_ping` runs `onto --version` and reports which
+  candidate answered; if none does, the Setup view opens with install
+  instructions and an `onto_bin` field. The only persisted settings are the
+  last repository path and `onto_bin`, in `settings.json` in the OS app config
+  directory (never in the repository).
+- Security: CSP exactly
+  `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'ipc: http://ipc.localhost'; frame-ancestors 'none'; base-uri 'none'`;
+  no HTTP listener, port, remote URL, CDN, font, analytics or update endpoint;
+  no network client crate, no `fetch`, `XMLHttpRequest`, `WebSocket`,
+  `EventSource` or `sendBeacon`; no `dangerouslySetInnerHTML`; all display
+  strings are text; release builds load bundled assets. `tests/check_repo.py`
+  scans `ui/src/` and `ui/src-tauri/src/` for those forbidden patterns and
+  requires both lockfiles and `rust-toolchain.toml`.
+- Builds are unsigned with no bundles, no auto-update, no accounts, no
+  multi-user and no remote access.
+
+### Verification (measured)
+
+- Core: 476 `unittest` tests OK (Python 3.14.8); `tests/test_ui_fixtures.py`
+  proves the 16 committed fixtures match regenerated core envelopes.
+- Frontend (`cd ui`): `npm test` (Vitest) 141 tests in 10 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 51.58 kB,
+  JS 570.88 kB (179.53 kB gzip).
+- Rust (`cd ui`): `cargo test --manifest-path src-tauri/Cargo.toml` 27 tests OK
+  (8 unit + 19 integration); `cargo check --manifest-path
+  src-tauri/Cargo.toml` OK; `npm run tauri build -- --no-bundle` OK (unsigned
+  executable about 3.39 MB).
+- CI: the `ui` job in `.github/workflows/ci.yml` (ubuntu-22.04, Node 26,
+  pinned Rust, `webkit2gtk-4.1` and Tauri build packages) runs `npm ci`,
+  `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
+  `cargo check` and `npm run tauri build -- --no-bundle`; a commented
+  `ui-bundle` job records the unsigned bundle targets cut from `v1.0.0`. The
+  workflow has never run on GitHub (no remote).
+- Owner visual sign-off: **pending**.
+
+### Screenshots
+
+Captured from the running app on Windows (in `showcase/screenshots/`):
+
+| view | screenshot |
+|---|---|
+| Dashboard | [15-desktop-dashboard.png](../showcase/screenshots/15-desktop-dashboard.png) |
+| Pages & domains | [15-desktop-pages.png](../showcase/screenshots/15-desktop-pages.png) |
+| Page detail | [15-desktop-page-detail.png](../showcase/screenshots/15-desktop-page-detail.png) |
+| Review queue | [15-desktop-review.png](../showcase/screenshots/15-desktop-review.png) |
+| Discard confirmation | [15-desktop-discard-confirm.png](../showcase/screenshots/15-desktop-discard-confirm.png) |
+| Brief builder | [15-desktop-brief.png](../showcase/screenshots/15-desktop-brief.png) |
+| Search | [15-desktop-search.png](../showcase/screenshots/15-desktop-search.png) |
+| Memory map | [15-desktop-graph.png](../showcase/screenshots/15-desktop-graph.png) |
+| Setup / Repository & CLI | [15-desktop-setup.png](../showcase/screenshots/15-desktop-setup.png) |
 
 ## Views
 
-The app is a single window with these views. All data comes from CLI `--json`
-envelopes; a refresh re-runs the commands on demand (there is no file watcher).
+The app is a single window with these views, all built. All data comes from
+CLI `--json` envelopes; a refresh re-runs the commands on demand (there is no
+file watcher).
 
 | view | envelope / bridge method | what it shows and does |
 |---|---|---|
 | Dashboard | `review` (`ontopunk.review/1`) | Counts by state and domain; `stale` and `needs-review` pages first, with their reasons; pending candidate count; quick links to pages, review queue, brief and graph |
 | Pages / Domains | `domains`, `domain` (`ontopunk.domains/1`, `ontopunk.domain/1`) | Domains with steward, scope and counts; pages filtered by domain and state; state badges (`fresh`, `needs-review`, `stale`, `draft`) with text labels and shapes besides colour |
 | Page detail | `page` (`ontopunk.page/1`) | Header metadata; the four sections with `path:line` citations; anchor panel with per-anchor state, reasons and `git diff HEAD -- <path>` (or the last-commit summary when clean); actions re-certify, demote to draft, feedback helpful/unhelpful |
-| Review queue | `candidates` (`ontopunk.candidates/1`) | Pending notes and snippets with source ref; preview of the page a promotion would create; promote form (owner, domain, slug, title, anchors, certified-or-draft mode) calling the `certify_candidate` bridge method (`onto certify <candidate-id> ...`); discard button; lists of needs-review and stale pages |
+| Review queue | `candidates` (`ontopunk.candidates/1`) | Pending notes and snippets with source ref; preview of the page a promotion would create; promote form (owner, domain, slug, title, anchors, certified-or-draft mode) calling the `certify_candidate` bridge method (`onto certify <candidate-id> ...`); discard button with confirmation; lists of needs-review and stale pages |
 | Brief builder | `brief_preview`, `brief_mark_used` (`ontopunk.brief/1`) | Task, domain, max-chars inputs; preview calls `brief_preview` (`onto brief ... --no-usage --json`) and never writes usage; "mark used" calls `brief_mark_used` (`onto brief ... --json`); copy button; omitted list; lint errors shown as an error state |
 | Search | `search` (`ontopunk.search/1`) | Query with domain, status, kind and limit filters; ranked results with score, state, tier and unverified label; click opens the page |
 | Memory map | `graph` (`ontopunk.graph/1`) | The React Flow graph described below |
-| Setup panel | `onto_ping` | Shown when no CLI candidate answers `onto --version`: exact install commands and an `onto_bin` path field; the app installs and downloads nothing |
+| Setup / Repository & CLI | `onto_ping` | Repository path and `onto_bin` fields, CLI probe result (`onto --version`), install instructions when no CLI candidate answers; the app installs and downloads nothing |
 
 There is no prose editor and no page deletion: pages are edited in the user's
 editor and re-certified from the page detail or with the CLI. The review queue
@@ -82,7 +204,7 @@ nodes (path, symbol, `missing`).
     `draft`; amber for `needs-review`; red for `stale`. The label includes the
     title and the state text.
   - **Anchor nodes**: monospace file path and optional `#symbol`; missing
-    anchors are drawn struck-through red.
+    anchors are drawn struck-through red with a cross.
   - **Edges**: domain -> page is membership (thin neutral); page -> anchor is
     solid grey when fresh, amber dashed when `needs-review`, red dashed when
     `stale` or the anchor is missing.
@@ -91,9 +213,9 @@ nodes (path, symbol, `missing`).
   anchor nodes by full anchor text, e.g. one `src/refunds.py` node used by two
   pages).
 - **States**: page state is shown by colour, shape and text; missing anchors
-  by strike-through and text; the legend repeats state text and shapes.
+  by strike-through, cross and text; the legend repeats state text and shapes.
 - **Deterministic layout**: `ui/src/graph/layout.ts` computes a left-to-right
-  layered layout with three columns (domains, pages, anchors), sorted by id,
+  layered layout with three columns (domains, pages, anchors), ordered by id,
   stable across runs; no external layout library.
 - **Controls**: legend with state text and shapes; filter by domain and state;
   zoom, pan and minimap from React Flow built-ins; click a page node opens its
@@ -109,7 +231,7 @@ The Rust layer exposes exactly two Tauri commands:
 - `onto_call(method, params, repo)` — run one allowlisted CLI method against a
   repository.
 - `onto_ping()` — runs `onto --version` to confirm the CLI and Python are
-  available.
+  available (and saves an optional `repo`/`onto_bin` settings update).
 
 `method` is one of a fixed allowlist, each mapped to a fixed argv template with
 validated scalar fields:
@@ -160,8 +282,31 @@ Resolution order:
 No Python is bundled in the app. If no candidate answers `onto --version`, the
 app opens the setup panel with the exact install commands and a path field;
 nothing is installed or downloaded by the app. The last repository path and
-`onto_bin` are the only values persisted, in the OS app config directory,
-never in the repository.
+`onto_bin` are the only values persisted, in `settings.json` in the OS app
+config directory, never in the repository. The app also accepts
+`--repo <path>` (or `--repo=<path>`) as a startup argument; a valid path is
+persisted like a Save from Setup.
+
+## Launcher (`onto ui`)
+
+`onto ui [--repo PATH]` launches the desktop app detached (no shell, stdio
+detached; Windows `DETACHED_PROCESS` + `CREATE_NEW_PROCESS_GROUP`, POSIX
+`start_new_session`) and exits 0 with no output on success. Binary resolution
+order:
+
+1. `ONTOPUNK_UI_BIN` when it names an existing file;
+2. `ontopunk-desktop` (`.exe` on Windows) on `PATH`;
+3. the repository build
+   `ui/src-tauri/target/release/ontopunk-desktop(.exe)` relative to the
+   ontopunk package root.
+
+With `--repo PATH`, `PATH` must be an existing directory; it is resolved to an
+absolute path and passed as `--repo <path>`. Without `--repo`, no repository
+argument is passed. If the binary is not found, the command exits 2 with build
+instructions (`npm ci` then `npm run tauri build -- --no-bundle` from `ui/`, or
+set `ONTOPUNK_UI_BIN`); an invalid `--repo` or spawn failure also exits 2 with
+stderr `onto: <message>` and empty stdout. `--json` is not accepted. The full
+contract is in [docs/contracts.md](contracts.md) under `onto ui`.
 
 ## App security
 
@@ -183,7 +328,8 @@ never in the repository.
 
 ## Design bar
 
-The M9 acceptance bar (checked in the real window by the user):
+The M8 acceptance bar (implemented; visual sign-off pending in the real
+window):
 
 - One stylesheet system with CSS custom properties (color, spacing, radius,
   type scale); light and dark themes via `prefers-color-scheme`; system font
@@ -199,10 +345,10 @@ The M9 acceptance bar (checked in the real window by the user):
   swallowed error).
 - A header naming the repository and the memory state.
 
-M9 is accepted visually by the user in a real window; screenshots go to
-`showcase/` and are added to this document when the app exists.
+Owner visual sign-off is pending; the screenshots above are in `showcase/` and
+linked from this document.
 
-## Declared cuts (M9)
+## Declared cuts (M8)
 
 - No prose editor in the app; pages are edited in the user's editor.
 - No page deletion.
@@ -211,22 +357,31 @@ M9 is accepted visually by the user in a real window; screenshots go to
 - No accounts, multi-user, remote access, file watcher, plugins, HTTP server,
   bundled Python or telemetry.
 - Unsigned builds; no installers, code signing, notarization or auto-update
-  required.
+  required (`bundle.active` is false; the bundle job is commented out).
 - No diff against certified bytes: only hashes are stored, so the anchor panel
   shows the current git diff or last commit ([docs/freshness.md](freshness.md)).
-- No ESLint in `v1.1.0`; TypeScript strict via `tsc -b` keeps the UI
+- No ESLint in `v1.0.0`; TypeScript strict via `tsc -b` keeps the UI
   dependencies minimal.
 
-## Verification plan (M9)
+## Verification
 
-- `npm test` (Vitest), `npm run typecheck` (`tsc -b`), `npm run build` (Vite),
-  `cargo test`, `cargo check` and `tauri build --no-bundle` green in a CI `ui`
-  job on `ubuntu-22.04` with Node 26, pinned Rust and `webkit2gtk-4.1` dev
-  packages.
-- `tests/test_ui_fixtures.py` regenerates the committed `ui/src/fixtures/`
-  envelopes from core and fails if they drift.
-- A Windows development-machine build runs every view; the user signs off
-  visually.
-- `docs/ui.md` is updated with screenshots, README gains screenshots,
-  `CHANGELOG.md` gains `1.1.0`, and tag `v1.1.0` is created only with the
-  user's go after green CI on that commit.
+Measured on the Windows development machine:
+
+- Core: 476 `unittest` tests OK (Python 3.14.8);
+  `tests/test_ui_fixtures.py` regenerates the committed fixtures and fails on
+  drift.
+- Frontend: `npm test` (Vitest) 141 tests in 10 files OK; `npm run typecheck`
+  (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 51.58 kB, JS 570.88 kB /
+  179.53 kB gzip).
+- Rust: `cargo test --manifest-path src-tauri/Cargo.toml` 27 tests OK (8 unit
+  + 19 integration); `cargo check --manifest-path src-tauri/Cargo.toml` OK;
+  `npm run tauri build -- --no-bundle` OK (unsigned executable about 3.39 MB).
+- CI: the `ui` job in `.github/workflows/ci.yml` runs `npm ci`,
+  `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
+  `cargo check` and `npm run tauri build -- --no-bundle` on `ubuntu-22.04`
+  with Node 26, the pinned Rust toolchain and `webkit2gtk-4.1` build
+  packages; a commented `ui-bundle` job records the unsigned bundle targets
+  cut from `v1.0.0`. The workflow has never run on GitHub (no remote).
+- Release: version `1.0.0` files are prepared; the tag `v1.0.0` and the
+  release are published only with the owner's explicit go and green CI on
+  that commit. Not yet done.

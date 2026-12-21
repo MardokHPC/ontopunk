@@ -149,7 +149,7 @@ def build_parser():
     p_discard.add_argument("candidate_id", metavar="CANDIDATE_ID", help="candidate id")
     p_discard.add_argument("--json", action="store_true", help="print the JSON envelope")
 
-    p_ui = commands.add_parser("ui", help="launch the desktop app (available from M9)")
+    p_ui = commands.add_parser("ui", help="launch the desktop app")
     p_ui.add_argument("--repo", metavar="PATH", help="repository folder to open")
     return parser
 
@@ -202,8 +202,8 @@ def _certify_dispatch(root, args):
 def _dispatch(args):
     command = args.command
     if command == "ui":
-        sys.stderr.write("onto: ui is available from M9\n")
-        return 2
+        service.launch_ui(repo=args.repo)
+        return 0
     root = os.getcwd()
     if command == "init":
         result = service.init(root, domain=args.domain)

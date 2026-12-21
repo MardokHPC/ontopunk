@@ -169,6 +169,119 @@ class MarkdownLinkTests(unittest.TestCase):
         self.assertEqual(check_repo.check_markdown_links(root), [])
 
 
+class UiChecksTests(unittest.TestCase):
+    def make_ui_tree(self):
+        root = support.make_temp_dir(self)
+        support.write_file(root, "ui/package-lock.json", "{}\n")
+        support.write_file(root, "ui/src-tauri/Cargo.lock", "# lock\n")
+        support.write_file(
+            root,
+            "ui/src-tauri/rust-toolchain.toml",
+            '[toolchain]\nchannel = "1.99.0"\nprofile = "minimal"\n',
+        )
+        support.write_file(
+            root,
+            "ui/src/App.tsx",
+            "export function App() { return <main>ok</main>; }\n",
+        )
+        support.write_file(root, "ui/src/styles/app.css", ".app { color: black; }\n")
+        support.write_file(root, "ui/src-tauri/src/main.rs", "fn main() {}\n")
+        return root
+
+    def test_clean_ui_tree_passes(self):
+        root = self.make_ui_tree()
+        self.assertEqual(check_repo.check_ui(root), [])
+        self.assertEqual(check_repo.check_ui_required_files(root), [])
+        self.assertEqual(check_repo.check_ui_sources(root), [])
+
+    def test_missing_ui_tree_is_ignored(self):
+        root = support.make_temp_dir(self)
+        self.assertEqual(check_repo.check_ui(root), [])
+
+    def test_ui_source_patterns_detected(self):
+        cases = (
+            ("ui/src/App.tsx", 'const url = "http://example.com";\n', "remote-url"),
+            ("ui/src/App.tsx", 'const url = "https://example.com";\n', "remote-url"),
+            (
+                "ui/src/App.tsx",
+                'const x = <div dangerouslySetInnerHTML={{__html: "x"}} />;\n',
+                "dangerouslySetInnerHTML",
+            ),
+            ("ui/src/lib/net.ts", "const req = new XMLHttpRequest();\n", "XMLHttpRequest"),
+            ("ui/src/lib/net.ts", "const ws = new WebSocket(url);\n", "WebSocket"),
+            ("ui/src/lib/net.ts", "const es = new EventSource(url);\n", "EventSource"),
+            ("ui/src/lib/net.ts", "navigator.sendBeacon(url, data);\n", "sendBeacon"),
+            ("ui/src/lib/net.ts", "const r = await fetch(url);\n", "fetch("),
+            (
+                "ui/src-tauri/src/onto.rs",
+                'let url = "https://example.com";\n',
+                "remote-url",
+            ),
+            (
+                "ui/src/styles/app.css",
+                '@import "https://example.com/x.css";\n',
+                "remote-url",
+            ),
+        )
+        for rel, content, label in cases:
+            with self.subTest(rel=rel, label=label):
+                root = self.make_ui_tree()
+                support.write_file(root, rel, content)
+                problems = check_repo.check_ui(root)
+                self.assertTrue(
+                    any(
+                        rel in problem
+                        and ":1:" in problem
+                        and "forbidden UI pattern: " + label in problem
+                        for problem in problems
+                    ),
+                    problems,
+                )
+
+    def test_clean_ui_text_does_not_trigger(self):
+        root = self.make_ui_tree()
+        support.write_file(
+            root,
+            "ui/src/lib/plain.ts",
+            'export const label = "plain text";\n'
+            "export function helper(value: number): number { return value + 1; }\n",
+        )
+        support.write_file(
+            root,
+            "ui/src-tauri/src/plain.rs",
+            "pub fn helper(value: u32) -> u32 { value + 1 }\n",
+        )
+        self.assertEqual(check_repo.check_ui(root), [])
+
+    def test_missing_ui_required_files_reported(self):
+        for rel in check_repo.UI_REQUIRED_FILES:
+            with self.subTest(rel=rel):
+                root = self.make_ui_tree()
+                os.remove(os.path.join(root, *rel.split("/")))
+                problems = check_repo.check_ui(root)
+                self.assertTrue(
+                    any(
+                        rel in problem and "missing UI required file" in problem
+                        for problem in problems
+                    ),
+                    problems,
+                )
+
+    def test_run_all_includes_ui_checks(self):
+        root = self.make_ui_tree()
+        init_git_repo(self, root)
+        support.write_file(
+            root,
+            "ui/src/App.tsx",
+            'export const url = "https://example.com";\n',
+        )
+        problems, notes = check_repo.run_all(root)
+        self.assertTrue(
+            any("ui/src/App.tsx" in problem and "remote-url" in problem for problem in problems),
+            problems,
+        )
+
+
 def git_env(case):
     config_dir = support.make_temp_dir(case)
     support.write_file(config_dir, "empty.gitconfig", "")

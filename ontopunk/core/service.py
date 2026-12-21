@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
+from pathlib import Path
 
 from . import candidates, checks, freshness, gitscan, jsonfmt, model, ranking, store
 from . import anchors as anchor_lib
@@ -16,6 +19,14 @@ SEARCH_STATUS_VALUES = ("certified", "draft", "pending")
 SEARCH_KIND_VALUES = ("page", "candidate")
 CANDIDATE_STATUS_VALUES = ("pending", "promoted", "dismissed")
 FEEDBACK_KINDS = ("helpful", "unhelpful")
+
+UI_BIN_ENV = "ONTOPUNK_UI_BIN"
+UI_BIN_NAME = "ontopunk-desktop.exe" if os.name == "nt" else "ontopunk-desktop"
+UI_PACKAGE_ROOT = Path(__file__).resolve().parents[2]
+UI_NOT_FOUND_MESSAGE = (
+    "desktop app binary not found; build it from ui/ with `npm ci` then "
+    "`npm run tauri build -- --no-bundle`, or set ONTOPUNK_UI_BIN to the binary path"
+)
 
 
 def init(root, domain=None):
@@ -76,6 +87,70 @@ def check(root, staged=False):
     if staged:
         return checks.check_index(root)
     return checks.check_worktree(root)
+
+
+def resolve_ui_binary(package_root=None, env=None, which=None):
+    """Resolve the desktop binary: ONTOPUNK_UI_BIN, PATH, then repo build."""
+    env_map = os.environ if env is None else env
+    which_func = shutil.which if which is None else which
+    configured = env_map.get(UI_BIN_ENV)
+    if configured and os.path.isfile(configured):
+        return configured
+    on_path = which_func("ontopunk-desktop")
+    if on_path:
+        return on_path
+    root = Path(package_root) if package_root is not None else UI_PACKAGE_ROOT
+    candidate = root.joinpath(
+        "ui", "src-tauri", "target", "release", UI_BIN_NAME
+    )
+    if candidate.is_file():
+        return str(candidate)
+    return None
+
+
+def launch_ui(repo=None, package_root=None):
+    """Launch the desktop app detached; return {'binary': ..., 'repo': ...}."""
+    resolved_repo = None
+    if repo is not None:
+        if not isinstance(repo, str) or repo == "" or not os.path.isdir(repo):
+            raise model.OntoError(
+                model.CATEGORY_CANNOT_JUDGE,
+                "repository path is not a directory: %s" % repo,
+                model.EXIT_CANNOT_JUDGE,
+            )
+        resolved_repo = os.path.realpath(os.path.abspath(repo))
+    binary = resolve_ui_binary(package_root=package_root)
+    if binary is None:
+        raise model.OntoError(
+            model.CATEGORY_CANNOT_JUDGE,
+            UI_NOT_FOUND_MESSAGE,
+            model.EXIT_CANNOT_JUDGE,
+        )
+    argv = [binary]
+    if resolved_repo is not None:
+        argv.extend(["--repo", resolved_repo])
+    kwargs = {
+        "shell": False,
+        "close_fds": True,
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+    if os.name == "nt":
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0)
+        flags |= getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        kwargs["creationflags"] = flags
+    else:
+        kwargs["start_new_session"] = True
+    try:
+        subprocess.Popen(argv, **kwargs)
+    except OSError as exc:
+        raise model.OntoError(
+            model.CATEGORY_CANNOT_JUDGE,
+            "cannot launch desktop app: %s" % (exc.strerror or "I/O error"),
+            model.EXIT_CANNOT_JUDGE,
+        )
+    return {"binary": binary, "repo": resolved_repo}
 
 
 def learn(root, history=200, include=(), exclude=()):

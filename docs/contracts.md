@@ -1,8 +1,8 @@
-# ontopunk contracts (M1–M5)
+# ontopunk contracts (M1–M8)
 
 This file is the source of truth for the current Python service API and JSON
 payloads (M1 read/check, M2 write loop, M3 ranking, brief, search, feedback,
-page/candidates/graph views, M4 learn, M5 commit gate). The M9 desktop app consumes the same `--json`
+page/candidates/graph views, M4 learn, M5 commit gate). The M8 desktop app consumes the same `--json`
 envelopes through the CLI; read models and write commands share these shapes.
 
 ## Versioning
@@ -27,7 +27,7 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 |---|---|
 | 0 | success; check passed (worktree or staged gate); brief assembled; learn rebuilt `.onto/learned/snippets.jsonl` |
 | 1 | violation: check failed (lint findings, certified page in `needs-review`/`stale` for full check, or staged gate violation), a write validation failure or existing page target, or `onto brief` on memory with structural lint errors (payload still printed) |
-| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input, corrupt local state on write, IO failure, staged check outside a git top-level repository or git failure, reserved `onto ui` |
+| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input, corrupt local state on write, IO failure, staged check outside a git top-level repository or git failure, `onto ui` launch failure (invalid `--repo`, missing binary, spawn error) |
 
 - Data goes to stdout; diagnostics go to stderr. Every non-zero exit writes a
   reason line to stderr (`onto: <message>`, a check summary, or the brief lint
@@ -60,15 +60,31 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   - `onto page <domain/slug> [--json]`
   - `onto candidates [--status pending|promoted|dismissed] [--json]`
   - `onto graph [--domain D] [--json]`
-  - reserved `onto ui [--repo PATH]`
+  - `onto ui [--repo PATH]`
 
   `onto domain` without a subcommand is `list`; `--json` may appear before or
-  after `list`/`show`. `onto ui` always exits 2 with stderr `onto: ui is
-  available from M9` until M9.
+  after `list`/`show`.
 - `--max-chars`, `--limit` and `--history` are parsed by argparse as integers:
   a non-integer value is a usage error (exit 2, argparse message on stderr,
   empty stdout); in-range validation (positive integer) is a service
   `OntoError` (exit 2, error envelope with `--json`).
+
+### `onto ui`
+
+`onto ui [--repo PATH]` launches the desktop app detached (no shell) and exits
+0 with no output on success. Binary resolution order:
+
+1. `ONTOPUNK_UI_BIN` when it names an existing file;
+2. `ontopunk-desktop` (`.exe` on Windows) on `PATH`;
+3. the repository build `ui/src-tauri/target/release/ontopunk-desktop(.exe)`
+   relative to the ontopunk package root.
+
+With `--repo PATH`, `PATH` must be an existing directory; it is resolved to an
+absolute path and passed as `--repo <path>`. Without `--repo`, no repository
+argument is passed. If the binary is not found, the command exits 2 with build
+instructions (`npm ci` then `npm run tauri build -- --no-bundle`, or set
+`ONTOPUNK_UI_BIN`); an invalid `--repo` or spawn failure also exits 2 with
+stderr `onto: <message>` and empty stdout. `--json` is not accepted.
 
 ### `onto learn`
 

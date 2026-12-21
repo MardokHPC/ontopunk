@@ -5,7 +5,9 @@ Runs standalone from any working directory: python tests/check_repo.py
 Compiles every Python source under ontopunk/, tests/ and examples/ with the
 Python 3.8 grammar, then scans tracked text files (git ls-files) for drive-letter
 paths, non-noreply email addresses, non-handle copyright holders and local Q
-layer paths, and verifies relative Markdown links in README.md and docs/.
+layer paths, verifies relative Markdown links in README.md and docs/, and checks
+the UI tree (forbidden remote/network patterns in ui/src and ui/src-tauri/src,
+plus required lockfiles and rust-toolchain.toml when ui/ exists).
 """
 
 from __future__ import annotations
@@ -34,6 +36,23 @@ DRIVE_PATTERN = re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z]:[/\\]")
 COPYRIGHT_PATTERN = re.compile(r"Copyright \(c\) \d{4} (.+)$")
 LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 SCHEME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+
+UI_SCAN_DIRS = ("ui/src", "ui/src-tauri/src")
+UI_SKIP_DIRS = {"node_modules", "target", "dist", ".git", "__pycache__"}
+UI_REQUIRED_FILES = (
+    "ui/package-lock.json",
+    "ui/src-tauri/Cargo.lock",
+    "ui/src-tauri/rust-toolchain.toml",
+)
+UI_FORBIDDEN_PATTERNS = (
+    ("remote-url", re.compile(r"https?://", re.IGNORECASE)),
+    ("dangerouslySetInnerHTML", re.compile(r"dangerouslySetInnerHTML")),
+    ("XMLHttpRequest", re.compile(r"\bXMLHttpRequest\b")),
+    ("WebSocket", re.compile(r"\bWebSocket\b")),
+    ("EventSource", re.compile(r"\bEventSource\b")),
+    ("sendBeacon", re.compile(r"\bsendBeacon\b")),
+    ("fetch(", re.compile(r"\bfetch\s*\(")),
+)
 
 
 def iter_python_sources(root):
@@ -167,6 +186,66 @@ def check_markdown_links(root):
     return problems
 
 
+def scan_ui_text(rel, text):
+    problems = []
+    for number, line in enumerate(text.split("\n"), 1):
+        for label, pattern in UI_FORBIDDEN_PATTERNS:
+            if pattern.search(line):
+                problems.append(
+                    "%s:%d: forbidden UI pattern: %s" % (rel, number, label)
+                )
+    return problems
+
+
+def iter_ui_text_files(root):
+    root_path = Path(root)
+    result = []
+    for rel_dir in UI_SCAN_DIRS:
+        base = root_path.joinpath(*rel_dir.split("/"))
+        if not base.is_dir():
+            continue
+        for dirpath, dirnames, filenames in os.walk(str(base)):
+            dirnames[:] = sorted(name for name in dirnames if name not in UI_SKIP_DIRS)
+            for name in sorted(filenames):
+                path = Path(dirpath) / name
+                result.append(path.relative_to(root_path).as_posix())
+    return sorted(result)
+
+
+def check_ui_required_files(root):
+    root_path = Path(root)
+    if not (root_path / "ui").is_dir():
+        return []
+    problems = []
+    for rel in UI_REQUIRED_FILES:
+        if not root_path.joinpath(*rel.split("/")).is_file():
+            problems.append("missing UI required file: %s" % rel)
+    return problems
+
+
+def check_ui_sources(root):
+    root_path = Path(root)
+    problems = []
+    for rel in iter_ui_text_files(root_path):
+        try:
+            data = root_path.joinpath(*rel.split("/")).read_bytes()
+        except OSError as exc:
+            problems.append("%s: cannot read UI source: %s" % (rel, exc))
+            continue
+        if b"\x00" in data[:8192]:
+            continue
+        text = data.decode("utf-8", "replace")
+        problems.extend(scan_ui_text(rel, text))
+    return problems
+
+
+def check_ui(root):
+    problems = []
+    problems.extend(check_ui_required_files(root))
+    problems.extend(check_ui_sources(root))
+    return problems
+
+
 def run_all(root):
     root_path = Path(root)
     problems = []
@@ -182,6 +261,8 @@ def run_all(root):
         for rel in tracked:
             try:
                 data = (root_path / rel).read_bytes()
+            except FileNotFoundError:
+                continue
             except OSError as exc:
                 problems.append("%s: cannot read tracked file: %s" % (rel, exc))
                 continue
@@ -191,6 +272,7 @@ def run_all(root):
                 continue
             problems.extend(scan_tracked_text(rel, text))
     problems.extend(check_markdown_links(root_path))
+    problems.extend(check_ui(root_path))
     return problems, notes
 
 

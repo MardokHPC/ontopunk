@@ -3,13 +3,14 @@
 All notable changes to ontopunk are documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic
-Versioning. The package version is `0.1.0` (unreleased). The owner decisions
-of 2026-12-21 (v4.12) amended the M7 kill criterion and swapped the milestone
-order: M8 is the desktop app plus the `v1.0.0` release, and `v1.1.0` is no
-longer planned. Release headings are added only when a milestone ships; no
-release is claimed before its tag.
+Versioning. Version `1.0.0` is prepared for release on 2026-12-21: the tag
+`v1.0.0` and the release are published only with the owner's explicit go and
+green CI on that commit (this repository has no remote yet and CI has never
+run).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-21
 
 ### Added
 
@@ -65,7 +66,8 @@ release is claimed before its tag.
   ubuntu-22.04 with Python 3.8).
 - Repository hygiene check `tests/check_repo.py` (Python 3.8 grammar guard,
   tracked-file scan for layer paths, machine paths and personal emails,
-  relative Markdown link check).
+  relative Markdown link check; M8 adds the UI source scan and lockfile
+  checks).
 - Benchmarks (M7): `tests/bench_gate.py` builds temporary repositories from
   `examples/bench-repo`, applies the 23 seeded staged diffs in
   `examples/bench-repo/bench/gate_cases.json` (13 anchor-touch, 6 benign,
@@ -90,9 +92,63 @@ release is claimed before its tag.
   re-certifying `memory/gate/commit-gate.md` and staging it (`check --staged`
   exit 0), then committed; a brief used in the task named `gate/commit-gate`
   and its needs-review warning.
+- Desktop app (M8): `ui/` — Tauri `2.13.1` + React `19.3.1` + TypeScript
+  `5.9.3` + Vite `8.4.4` + `@xyflow/react` `13.1.0` + Vitest `5.1.2`; Rust
+  pinned to `1.99.0` in `ui/src-tauri/rust-toolchain.toml`; committed
+  `ui/package-lock.json` and `ui/src-tauri/Cargo.lock`; unsigned executable
+  build with `npm run tauri build -- --no-bundle` (no installers or bundles).
+- Views (M8): Dashboard; Pages & domains; Page detail (sections with
+  `path:line` citations, anchor panel with diff or last commit, re-certify,
+  demote to draft, feedback); Review queue (promote form with page preview,
+  discard with confirmation); Brief builder (preview never records usage,
+  "mark used" records it); Search; Memory map (React Flow: domains -> pages ->
+  anchors, shared anchors merged, state colours and shapes, legend, filters,
+  zoom/pan/minimap, click a page opens its detail, click an anchor highlights
+  incident pages, read-only); Setup / Repository & CLI.
+- Bridge and security (M8): `onto_call(method, params, repo)` and
+  `onto_ping()` over a 15-method allowlist (read: `review`, `page`,
+  `candidates`, `graph`, `domains`, `domain`, `brief_preview`, `search`,
+  `check`; write: `certify_candidate`, `certify_page`, `demote_page`,
+  `discard`, `feedback`, `brief_mark_used`), field validation,
+  `std::process::Command` (no shell), `cwd` = repository root, 60 s timeout,
+  envelope parsing and exit 0/1/2 mapping; capabilities only `core:default`;
+  CSP self-only; no network client, remote URL, CDN, analytics or
+  `dangerouslySetInnerHTML`; CLI resolution `onto_bin` -> `ONTO_BIN` -> `onto`
+  on `PATH` -> `python -m ontopunk`; only the repository path and `onto_bin`
+  persisted in the OS app config directory; `--repo <path>` startup argument.
+- Launcher (M8): `onto ui [--repo PATH]` launches the desktop binary detached
+  (`ONTOPUNK_UI_BIN` -> `ontopunk-desktop` on `PATH` -> built
+  `ui/src-tauri/target/release/ontopunk-desktop(.exe)`); exit 0 on success,
+  exit 2 with build instructions when missing or on invalid `--repo`; `--json`
+  is not accepted.
+- Design system "Brass Gate" (M8): dark and light palettes via
+  `prefers-color-scheme`, CSS custom properties, system fonts only, state
+  shapes plus text, contrast ledger tested in `ui/src/styles/tokens.test.ts`
+  (>= 4.5:1), single column under 720 px.
+- UI fixtures and tests (M8): 16 committed envelopes in `ui/src/fixtures/`
+  checked by `tests/test_ui_fixtures.py`; 141 Vitest tests in 10 files; 27 Rust
+  tests (8 unit + 19 integration); `tsc -b`, Vite build (CSS 51.58 kB, JS
+  570.88 kB / 179.53 kB gzip), `cargo check` and
+  `npm run tauri build -- --no-bundle` (unsigned executable about 3.39 MB)
+  pass locally.
+- CI `ui` job (M8): `ubuntu-22.04` with Node 26, pinned Rust and
+  `webkit2gtk-4.1` build packages running `npm ci`, `npm run typecheck`,
+  `npm test`, `npm run build`, `cargo test`, `cargo check` and
+  `npm run tauri build -- --no-bundle`; commented `ui-bundle` job for unsigned
+  bundles cut from `v1.0.0`. The workflow has never run (no remote).
+- Screenshots (M8): `showcase/screenshots/15-desktop-*.png` (dashboard, pages,
+  page detail, review, discard confirmation, brief, search, memory map, setup);
+  owner visual sign-off pending.
 
 ### Changed
 
+- Version `1.0.0` (M8): core, CLI, UI package and Tauri versions set to
+  `1.0.0`; `docs/ui.md` updated from the M6 design to the as-built app; README
+  updated with the desktop build/run steps, screenshots, measured UI numbers
+  and limits; local version badge updated to `1.0.0`.
+- `onto ui` implemented (M8): the reserved command now launches the desktop
+  app (`--repo PATH` opens a repository) instead of exiting 2 with "available
+  from M9".
 - Kill criterion amended (owner decision v4.12, 2026-12-21): the agent A/B
   (leg (b): arm A >= 7/8 and strictly better than arm B) is not a release
   gate. The brief stays a product feature and the measured 8-task A/B result
@@ -102,16 +158,22 @@ release is claimed before its tag.
   evidence and passed: gate benchmark 23/23 (0 wrong blocks, 0 wrong allows)
   and real commit `fcc93b6` blocked by `onto check --staged` on
   `gate/commit-gate` and fixed by re-certifying. `tests/bench_agent_score.py`
-  now validates schema and consistency of `docs/bench/agent_ab.json` and exits
-  0 when the file is valid, reporting the A/B outcome without failing a build
-  on the threshold.
+  validates schema and consistency of `docs/bench/agent_ab.json` and exits 0
+  when the file is valid, reporting the A/B outcome without failing a build on
+  the threshold.
 - Milestone swap (owner decision v4.12, 2026-12-21): the human-interface
   milestone (Tauri + React + React Flow desktop app, formerly M9) replaces M8
   and releases as `v1.0.0`; the former standalone release milestone is absorbed
   into it. `v1.1.0` is no longer planned unless a new decision.
 
+### Fixed
+
+- M7 dogfooding fix: `fcc93b6` deduplicated git subprocess error handling in
+  `ontopunk/core/gitscan.py`; the commit was blocked by `onto check --staged`
+  on `gate/commit-gate` and fixed by re-certifying the page (also recorded
+  under Added).
+
 ### Planned
 
-- M8: human interface — the Tauri + React + React Flow desktop app — plus the
-  release of `v1.0.0` (absorbing the former release milestone); not started
-  yet. `v1.1.0` is not planned.
+- No next milestone is planned; `v1.1.0` is not planned. Tag `v1.0.0` and the
+  release are pending the owner's explicit go and green CI on that commit.

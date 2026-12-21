@@ -464,7 +464,9 @@ class AgentScoreTests(unittest.TestCase):
         mutations.append(("kill-rule-lie", bad))
 
         bad = copy.deepcopy(good)
-        bad["tasks"][0]["arm_b"]["answer"] = "see " + "C:" + "/Users/example/file.txt"
+        bad["tasks"][0]["arm_b"]["answer"] = (
+            "see " + "C:" + "/" + "Users/example/file.txt"
+        )
         mutations.append(("machine-path", bad))
 
         temp_dir = Path(support.make_temp_dir(self))

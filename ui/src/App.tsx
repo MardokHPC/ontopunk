@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { OntoClientContext, type OntoClient } from './client';
 import { Header } from './components/Header';
 import { LoadingState } from './components/LoadingState';
+import { ThemeToggle } from './components/ThemeToggle';
 import { createTauriBridge, type OntoBridge, type PingResult, type SettingsUpdate } from './lib/bridge';
 import { isReviewPayload, type ReviewPayload } from './lib/envelopes';
 import { basename } from './lib/format';
@@ -181,6 +182,9 @@ export default function App() {
             <span className="app-brand__name">ontopunk</span>
           </div>
           <span className="cli-badge">Setup · no repository connected yet</span>
+          <div className="app-actions">
+            <ThemeToggle />
+          </div>
         </header>
         <main className="app-main" id="main-content" tabIndex={-1}>
           <SetupPanel ping={ping} onSave={saveSettings} />

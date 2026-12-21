@@ -15,9 +15,9 @@ M8 (formerly M9 before the v4.12 milestone swap) builds the human interface for 
 
 ## How it was verified
 
-- `cd ui && npm test`: 141 Vitest tests (10 files) OK; `npm run typecheck` (`tsc -b`) OK; `npm run build` OK (CSS 51.58 kB, JS 570.88 kB / 179.53 kB gzip).
+- `cd ui && npm test`: 154 Vitest tests (11 files) OK; `npm run typecheck` (`tsc -b`) OK; `npm run build` OK (CSS 54.82 kB, JS 571.97 kB / 179.92 kB gzip).
 - `cargo test --manifest-path ui/src-tauri/Cargo.toml`: 27 tests (8 unit + 19 integration, stub CLI via `ONTO_BIN`) OK; `cargo check` clean; `npm run tauri build -- --no-bundle` OK -> `ui/src-tauri/target/release/ontopunk-desktop.exe` (~3.39 MB).
-- Core: 476 unittest tests OK on Python 3.14.8 (135.4 s) and 3.10.11 (122.1 s); compileall OK; check_repo ok; qp verify 0.
+- Core: 480 unittest tests OK on Python 3.14.8 (145.2 s) and 3.10.11 (127.9 s); compileall OK; check_repo ok; qp verify 0.
 - Local walk on Windows against this repo: launched the built app with `--repo`, visited every view, ran a brief preview, a search ("gate": 2 matches), the promote-form preview on a real note (written with `onto note` and dismissed through the confirm dialog), and the memory map with all domains, pages and anchors.
 - Independent review of `ui/`: PASS WITH FIXES (no blocker): comments translated to English, `minWidth` 760 -> 480 so the under-720 px layout is reachable, engines note, four build devDependencies confirmed in contract v4.13.
 

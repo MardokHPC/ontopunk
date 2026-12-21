@@ -1,6 +1,7 @@
 import type { ReviewPayload } from '../lib/envelopes';
 import { basename } from '../lib/format';
 import { NAV_ROUTES, routeHref, type Route } from '../routes';
+import { ThemeToggle } from './ThemeToggle';
 
 function ReadoutItem({
   label,
@@ -75,6 +76,7 @@ export function Header({
         </div>
         <div className="app-actions">
           {cliLabel !== null && <span className="cli-badge">{cliLabel}</span>}
+          <ThemeToggle />
           <button type="button" className="btn btn--small" onClick={onRefresh} disabled={busy}>
             {busy ? 'Refreshing...' : 'Refresh'}
           </button>

@@ -51,6 +51,7 @@ class RootFileTests(unittest.TestCase):
             "*.egg-info/",
             ".venv/",
             ".onto/",
+            ".env",
         ):
             self.assertIn(entry, lines)
         self.assertNotIn("memory/", lines)

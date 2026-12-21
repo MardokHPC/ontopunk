@@ -50,7 +50,7 @@ class TextScanTests(unittest.TestCase):
         self.assertEqual(check_repo.scan_tracked_text("README.md", allowed), [])
 
     def test_forbidden_text_kinds_and_line_numbers(self):
-        drive = "C" + ":/Users/someone"
+        drive = "C" + ":" + "/" + "Users/someone"
         drive_backslash = "D" + ":" + "\\" + "repo"
         email = "someone" + "@" + "example.com"
         copyright_line = "Copy" + "right (c) 2026 " + "Mallory"
@@ -88,6 +88,66 @@ class TextScanTests(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("copyright holder", problems[0])
 
+    def test_secret_like_patterns_detected(self):
+        github_token = "ghp_" + "A" * 24
+        openai_key = "sk-" + "B" * 24
+        aws_key = "AKIA" + "C" * 16
+        text = "\n".join(
+            [
+                "clean line",
+                "token " + github_token,
+                "key " + openai_key,
+                "aws " + aws_key,
+            ]
+        )
+        found = check_repo.scan_tracked_text("notes.txt", text)
+        self.assertEqual(len(found), 3, found)
+        self.assertIn("notes.txt:2: secret-like GitHub token pattern", found[0])
+        self.assertIn("notes.txt:3: secret-like OpenAI-style key pattern", found[1])
+        self.assertIn("notes.txt:4: secret-like AWS access key id pattern", found[2])
+        self.assertEqual(
+            check_repo.scan_tracked_text("notes.txt", "plain text, no secrets"), []
+        )
+
+    def test_private_key_armor_and_test_learn_allowlist(self):
+        armor = "-----BEGIN RSA " + "PRIVATE KEY-----"
+        block_armor = "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----"
+        self.assertEqual(
+            check_repo.scan_tracked_text("tests/test_learn.py", armor), []
+        )
+        self.assertEqual(
+            check_repo.scan_tracked_text("tests/test_learn.py", block_armor), []
+        )
+        for rel in ("notes.txt", "tests/test_check_repo.py"):
+            with self.subTest(rel=rel):
+                found = check_repo.scan_tracked_text(rel, armor)
+                self.assertTrue(
+                    any("private-key armor is not allowed" in item for item in found),
+                    found,
+                )
+
+    def test_unix_home_patterns_and_generic_fixture_allowlist(self):
+        users_path = "/" + "Users/someone/file.txt"
+        home_path = "/" + "home/someone/file.txt"
+        generic = "/" + "home/dev/repo"
+        found = check_repo.scan_tracked_text(
+            "notes.txt", "a " + users_path + "\nb " + home_path
+        )
+        self.assertEqual(len(found), 2, found)
+        self.assertIn("notes.txt:1: unix home path is not allowed", found[0])
+        self.assertIn(users_path, found[0])
+        self.assertIn("notes.txt:2: unix home path is not allowed", found[1])
+        self.assertIn(home_path, found[1])
+        self.assertEqual(
+            check_repo.scan_tracked_text(
+                "ui/src/lib/format.test.ts",
+                "expect(basename('" + generic + "')).toBe('repo');",
+            ),
+            [],
+        )
+        other = check_repo.scan_tracked_text("notes.txt", generic)
+        self.assertTrue(any("unix home path" in item for item in other), other)
+
 
 class TrackedNamesTests(unittest.TestCase):
     def test_layer_and_state_names_rejected(self):
@@ -108,6 +168,27 @@ class TrackedNamesTests(unittest.TestCase):
             with self.subTest(rel=rel):
                 problems = check_repo.check_tracked_names([rel])
                 self.assertEqual(len(problems), 1)
+                self.assertIn(rel, problems[0])
+
+    def test_ignorable_paths_rejected(self):
+        self.assertEqual(
+            check_repo.check_tracked_names(
+                ["README.md", "ontopunk/__init__.py", "ui/src/App.tsx"]
+            ),
+            [],
+        )
+        for rel in (
+            "module.pyc",
+            "pkg/__pycache__/module.py",
+            "ui/node_modules/react/index.js",
+            "ui/src-tauri/target/release/ontopunk-desktop.exe",
+            "dist/app.js",
+            ".env",
+            ".onto/usage.json",
+        ):
+            with self.subTest(rel=rel):
+                problems = check_repo.check_tracked_names([rel])
+                self.assertEqual(len(problems), 1, problems)
                 self.assertIn(rel, problems[0])
 
 

@@ -80,6 +80,9 @@ they drift.
 - System fonts only: display serif stack (Bodoni 72 / Bodoni MT / Didot /
   Georgia / Times New Roman), `system-ui` sans stack, `ui-monospace` mono
   stack; no downloaded fonts.
+- The header has a theme control (System / Light / Dark): the default follows
+  `prefers-color-scheme`, and a manual override is persisted in webview-local
+  storage.
 - State is never colour alone: every state shows text and a shape
   (`StateShape.tsx`): `fresh` circle, `needs-review` diamond, `stale`
   triangle, `draft` hollow square, missing anchor cross, plus text labels.
@@ -137,11 +140,11 @@ they drift.
 
 ### Verification (measured)
 
-- Core: 476 `unittest` tests OK (Python 3.14.8); `tests/test_ui_fixtures.py`
+- Core: 480 `unittest` tests OK (Python 3.14.8); `tests/test_ui_fixtures.py`
   proves the 16 committed fixtures match regenerated core envelopes.
-- Frontend (`cd ui`): `npm test` (Vitest) 141 tests in 10 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 51.58 kB,
-  JS 570.88 kB (179.53 kB gzip).
+- Frontend (`cd ui`): `npm test` (Vitest) 154 tests in 11 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 54.82 kB,
+  JS 571.97 kB (179.92 kB gzip).
 - Rust (`cd ui`): `cargo test --manifest-path src-tauri/Cargo.toml` 27 tests OK
   (8 unit + 19 integration); `cargo check --manifest-path
   src-tauri/Cargo.toml` OK; `npm run tauri build -- --no-bundle` OK (unsigned
@@ -334,8 +337,9 @@ The M8 acceptance bar (implemented; visual sign-off pending in the real
 window):
 
 - One stylesheet system with CSS custom properties (color, spacing, radius,
-  type scale); light and dark themes via `prefers-color-scheme`; system font
-  stack.
+  type scale); light and dark themes via `prefers-color-scheme`, with a header
+  theme control (System / Light / Dark; a manual override is persisted in
+  webview-local storage); system font stack.
 - Semantic state palette checked by a contrast script: body text contrast
   >= 4.5:1.
 - Every state is shown with text and a shape or icon besides colour
@@ -369,12 +373,12 @@ linked from this document.
 
 Measured on the Windows development machine:
 
-- Core: 476 `unittest` tests OK (Python 3.14.8);
+- Core: 480 `unittest` tests OK (Python 3.14.8);
   `tests/test_ui_fixtures.py` regenerates the committed fixtures and fails on
   drift.
-- Frontend: `npm test` (Vitest) 141 tests in 10 files OK; `npm run typecheck`
-  (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 51.58 kB, JS 570.88 kB /
-  179.53 kB gzip).
+- Frontend: `npm test` (Vitest) 154 tests in 11 files OK; `npm run typecheck`
+  (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 54.82 kB, JS 571.97 kB /
+  179.92 kB gzip).
 - Rust: `cargo test --manifest-path src-tauri/Cargo.toml` 27 tests OK (8 unit
   + 19 integration); `cargo check --manifest-path src-tauri/Cargo.toml` OK;
   `npm run tauri build -- --no-bundle` OK (unsigned executable about 3.39 MB).

@@ -1,5 +1,6 @@
-/* Design tokens "The Brass Gate": dark navy + brass/amber/patina, light + dark. */
-:root {
+/* Design tokens "The Brass Gate": one source for both palettes, switchable per theme. */
+:root,
+:root[data-theme="light"] {
   color-scheme: light dark;
 
   /* Type */
@@ -88,56 +89,144 @@
   --state-draft-line: #6E7A88;
 }
 
+/* Dark palette values grouped once: both dark switches below reference these. */
+:root {
+  --dark-bg: #0B0F14;
+  --dark-panel: #141B23;
+  --dark-panel-hi: #19212B;
+  --dark-iron: #1E252E;
+  --dark-iron-hi: #28313C;
+  --dark-line: #222B35;
+  --dark-border-strong: #66768A;
+  --dark-brass-border: rgba(200, 146, 58, 0.28);
+  --dark-brass: #C8923A;
+  --dark-brass-hi: #E8B25A;
+  --dark-amber: #F5A524;
+  --dark-patina: #2F9E9A;
+  --dark-bone: #E8E2D4;
+  --dark-text-soft: #C3CCD6;
+  --dark-text-bright: #D5DCE4;
+  --dark-muted: #9BA8B5;
+  --dark-red: #FF5A4E;
+  --dark-ok: #7BD389;
+  --dark-code-bg: #0B0F14;
+  --dark-code-fg: #E8E2D4;
+  --dark-cmd-bg: #070B10;
+  --dark-overlay: rgba(7, 11, 16, 0.72);
+  --dark-grid-line: rgba(200, 146, 58, 0.05);
+  --dark-glow: radial-gradient(900px 260px at 50% -60px, rgba(200, 146, 58, 0.14), transparent 70%);
+  --dark-focus: #F5A524;
+  --dark-scrim: rgba(7, 11, 16, 0.5);
+  --dark-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --dark-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --dark-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.7);
+  --dark-state-fresh-bg: #12292B;
+  --dark-state-fresh-fg: #6FD0CB;
+  --dark-state-fresh-line: #2F9E9A;
+  --dark-state-review-bg: #2B2417;
+  --dark-state-review-fg: #F5A524;
+  --dark-state-review-line: #F5A524;
+  --dark-state-stale-bg: #2C1A1B;
+  --dark-state-stale-fg: #FF8F85;
+  --dark-state-stale-line: #FF5A4E;
+  --dark-state-draft-bg: #1E252E;
+  --dark-state-draft-fg: #C3CCD6;
+  --dark-state-draft-line: #6B7A8A;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--dark-bg);
+  --panel: var(--dark-panel);
+  --panel-hi: var(--dark-panel-hi);
+  --iron: var(--dark-iron);
+  --iron-hi: var(--dark-iron-hi);
+  --line: var(--dark-line);
+  --border-strong: var(--dark-border-strong);
+  --brass-border: var(--dark-brass-border);
+  --brass: var(--dark-brass);
+  --brass-hi: var(--dark-brass-hi);
+  --amber: var(--dark-amber);
+  --patina: var(--dark-patina);
+  --bone: var(--dark-bone);
+  --text-soft: var(--dark-text-soft);
+  --text-bright: var(--dark-text-bright);
+  --muted: var(--dark-muted);
+  --red: var(--dark-red);
+  --ok: var(--dark-ok);
+  --code-bg: var(--dark-code-bg);
+  --code-fg: var(--dark-code-fg);
+  --cmd-bg: var(--dark-cmd-bg);
+  --overlay: var(--dark-overlay);
+  --grid-line: var(--dark-grid-line);
+  --glow: var(--dark-glow);
+  --focus: var(--dark-focus);
+  --scrim: var(--dark-scrim);
+  --shadow-sm: var(--dark-shadow-sm);
+  --shadow-md: var(--dark-shadow-md);
+  --shadow-lg: var(--dark-shadow-lg);
+  --state-fresh-bg: var(--dark-state-fresh-bg);
+  --state-fresh-fg: var(--dark-state-fresh-fg);
+  --state-fresh-line: var(--dark-state-fresh-line);
+  --state-review-bg: var(--dark-state-review-bg);
+  --state-review-fg: var(--dark-state-review-fg);
+  --state-review-line: var(--dark-state-review-line);
+  --state-stale-bg: var(--dark-state-stale-bg);
+  --state-stale-fg: var(--dark-state-stale-fg);
+  --state-stale-line: var(--dark-state-stale-line);
+  --state-draft-bg: var(--dark-state-draft-bg);
+  --state-draft-fg: var(--dark-state-draft-fg);
+  --state-draft-line: var(--dark-state-draft-line);
+}
+
+/* System theme: follows prefers-color-scheme only while no data-theme attribute is set. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0B0F14;
-    --panel: #141B23;
-    --panel-hi: #19212B;
-    --iron: #1E252E;
-    --iron-hi: #28313C;
-    --line: #222B35;
-    --border-strong: #66768A;
-    --brass-border: rgba(200, 146, 58, 0.28);
-    --brass: #C8923A;
-    --brass-hi: #E8B25A;
-    --amber: #F5A524;
-    --patina: #2F9E9A;
-    --bone: #E8E2D4;
-    --text-soft: #C3CCD6;
-    --text-bright: #D5DCE4;
-    --muted: #9BA8B5;
-    --red: #FF5A4E;
-    --ok: #7BD389;
-    --code-bg: #0B0F14;
-    --code-fg: #E8E2D4;
-    --cmd-bg: #070B10;
-    --cmd-fg: #E8E2D4;
-    --cmd-muted: #9BA8B5;
-    --diff-add-bg: #12291C;
-    --diff-add-fg: #8FE0A1;
-    --diff-del-bg: #2C1A1B;
-    --diff-del-fg: #FF8F85;
-    --overlay: rgba(7, 11, 16, 0.72);
-    --grid-line: rgba(200, 146, 58, 0.05);
-    --glow: radial-gradient(900px 260px at 50% -60px, rgba(200, 146, 58, 0.14), transparent 70%);
-    --focus: #F5A524;
-    --scrim: rgba(7, 11, 16, 0.5);
-
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55);
-    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.7);
-
-    --state-fresh-bg: #12292B;
-    --state-fresh-fg: #6FD0CB;
-    --state-fresh-line: #2F9E9A;
-    --state-review-bg: #2B2417;
-    --state-review-fg: #F5A524;
-    --state-review-line: #F5A524;
-    --state-stale-bg: #2C1A1B;
-    --state-stale-fg: #FF8F85;
-    --state-stale-line: #FF5A4E;
-    --state-draft-bg: #1E252E;
-    --state-draft-fg: #C3CCD6;
-    --state-draft-line: #6B7A8A;
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: var(--dark-bg);
+    --panel: var(--dark-panel);
+    --panel-hi: var(--dark-panel-hi);
+    --iron: var(--dark-iron);
+    --iron-hi: var(--dark-iron-hi);
+    --line: var(--dark-line);
+    --border-strong: var(--dark-border-strong);
+    --brass-border: var(--dark-brass-border);
+    --brass: var(--dark-brass);
+    --brass-hi: var(--dark-brass-hi);
+    --amber: var(--dark-amber);
+    --patina: var(--dark-patina);
+    --bone: var(--dark-bone);
+    --text-soft: var(--dark-text-soft);
+    --text-bright: var(--dark-text-bright);
+    --muted: var(--dark-muted);
+    --red: var(--dark-red);
+    --ok: var(--dark-ok);
+    --code-bg: var(--dark-code-bg);
+    --code-fg: var(--dark-code-fg);
+    --cmd-bg: var(--dark-cmd-bg);
+    --overlay: var(--dark-overlay);
+    --grid-line: var(--dark-grid-line);
+    --glow: var(--dark-glow);
+    --focus: var(--dark-focus);
+    --scrim: var(--dark-scrim);
+    --shadow-sm: var(--dark-shadow-sm);
+    --shadow-md: var(--dark-shadow-md);
+    --shadow-lg: var(--dark-shadow-lg);
+    --state-fresh-bg: var(--dark-state-fresh-bg);
+    --state-fresh-fg: var(--dark-state-fresh-fg);
+    --state-fresh-line: var(--dark-state-fresh-line);
+    --state-review-bg: var(--dark-state-review-bg);
+    --state-review-fg: var(--dark-state-review-fg);
+    --state-review-line: var(--dark-state-review-line);
+    --state-stale-bg: var(--dark-state-stale-bg);
+    --state-stale-fg: var(--dark-state-stale-fg);
+    --state-stale-line: var(--dark-state-stale-line);
+    --state-draft-bg: var(--dark-state-draft-bg);
+    --state-draft-fg: var(--dark-state-draft-fg);
+    --state-draft-line: var(--dark-state-draft-line);
   }
 }

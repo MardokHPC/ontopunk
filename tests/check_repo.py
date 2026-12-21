@@ -4,10 +4,17 @@
 Runs standalone from any working directory: python tests/check_repo.py
 Compiles every Python source under ontopunk/, tests/ and examples/ with the
 Python 3.8 grammar, then scans tracked text files (git ls-files) for drive-letter
-paths, non-noreply email addresses, non-handle copyright holders and local Q
-layer paths, verifies relative Markdown links in README.md and docs/, and checks
+paths, non-noreply email addresses, non-handle copyright holders, local Q
+layer paths, secret-like token shapes, PEM private-key armor and unix home
+paths, verifies relative Markdown links in README.md and docs/, and checks
 the UI tree (forbidden remote/network patterns in ui/src and ui/src-tauri/src,
 plus required lockfiles and rust-toolchain.toml when ui/ exists).
+
+Allowlists: tests/test_learn.py is exempt from the private-key armor check only
+because it holds deliberate extractor fixtures. The generic unix-home test
+fixture in ui/src/lib/format.test.ts is exempt from the unix-home check.
+Tracked ignorable paths (Python caches, node_modules, ui/src-tauri/target,
+dist, .onto, .env) are rejected by check_tracked_names.
 """
 
 from __future__ import annotations
@@ -36,6 +43,17 @@ DRIVE_PATTERN = re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z]:[/\\]")
 COPYRIGHT_PATTERN = re.compile(r"Copyright \(c\) \d{4} (.+)$")
 LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 SCHEME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+SECRET_PATTERNS = (
+    ("GitHub token", re.compile(r"ghp_[A-Za-z0-9]{20,}")),
+    ("OpenAI-style key", re.compile(r"sk-[A-Za-z0-9]{20,}")),
+    ("AWS access key id", re.compile(r"AKIA[0-9A-Z]{16}")),
+)
+PRIVATE_KEY_PATTERN = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----")
+PRIVATE_KEY_ALLOWED_FILES = {"tests/test_learn.py"}
+UNIX_HOME_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9._:-])/(?:Users|home)/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*"
+)
+UNIX_HOME_ALLOWED = {("ui/src/lib/format.test.ts", "/" "home/dev/repo")}
 
 UI_SCAN_DIRS = ("ui/src", "ui/src-tauri/src")
 UI_SKIP_DIRS = {"node_modules", "target", "dist", ".git", "__pycache__"}
@@ -117,12 +135,24 @@ def check_tracked_names(paths):
     problems = []
     for rel in paths:
         base = rel.rsplit("/", 1)[-1]
+        parts = rel.split("/")
         if rel in LAYER_NAMES or base in LAYER_NAMES:
             problems.append("tracked local-layer file: %s" % rel)
-        if rel == ".onto" or rel.startswith(".onto/"):
-            problems.append("tracked local state path: %s" % rel)
         if rel.startswith("Qbench/"):
             problems.append("tracked local-layer path: %s" % rel)
+        if rel.endswith((".pyc", ".pyo", ".pyz")) or "__pycache__" in parts:
+            problems.append("tracked Python cache path: %s" % rel)
+        elif (
+            "node_modules" in parts
+            or rel == "ui/src-tauri/target"
+            or rel.startswith("ui/src-tauri/target/")
+            or "dist" in parts
+        ):
+            problems.append("tracked ignored build/dependency path: %s" % rel)
+        elif rel == ".onto" or rel.startswith(".onto/"):
+            problems.append("tracked local state path: %s" % rel)
+        elif base == ".env":
+            problems.append("tracked env file: %s" % rel)
     return problems
 
 
@@ -141,6 +171,21 @@ def scan_tracked_text(rel, text):
         if match and match.group(1).strip() != PUBLIC_HANDLE:
             problems.append(
                 "%s:%d: copyright holder must be the public handle" % (rel, number)
+            )
+        for label, pattern in SECRET_PATTERNS:
+            if pattern.search(line):
+                problems.append(
+                    "%s:%d: secret-like %s pattern is not allowed"
+                    % (rel, number, label)
+                )
+        if PRIVATE_KEY_PATTERN.search(line) and rel not in PRIVATE_KEY_ALLOWED_FILES:
+            problems.append("%s:%d: private-key armor is not allowed" % (rel, number))
+        for match in UNIX_HOME_PATTERN.finditer(line):
+            if (rel, match.group(0)) in UNIX_HOME_ALLOWED:
+                continue
+            problems.append(
+                "%s:%d: unix home path is not allowed: %s"
+                % (rel, number, match.group(0))
             )
     return problems
 

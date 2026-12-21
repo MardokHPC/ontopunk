@@ -354,6 +354,10 @@ class AgentScoreTests(unittest.TestCase):
                 code, out, err = _run_main(bench_agent_score.main, [str(path)])
                 self.assertEqual(code, 0, msg=err)
                 self.assertIn("PASS", out)
+                self.assertIn(
+                    "old threshold (arm A >= 7/8 and arm A > arm B) met", out
+                )
+                self.assertIn("kill_rule_pass=true", out)
         path = temp_dir / "cli-good.json"
         _write_json(path, _agent_document(8, 2))
         proc = subprocess.run(
@@ -365,19 +369,41 @@ class AgentScoreTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, msg=proc.stdout.decode("utf-8", "replace"))
         self.assertIn("PASS", proc.stdout.decode("utf-8", "replace"))
 
-    def test_threshold_failures_exit_1(self):
+    def test_threshold_outcomes_reported_without_failing(self):
         temp_dir = Path(support.make_temp_dir(self))
         for arm_a, arm_b in ((6, 0), (5, 1), (7, 7), (8, 8)):
             with self.subTest(arm_a=arm_a, arm_b=arm_b):
                 document = _agent_document(arm_a, arm_b)
-                path = temp_dir / ("bad-threshold-%d-%d.json" % (arm_a, arm_b))
+                self.assertEqual(bench_agent_score.validate_document(document), [])
+                path = temp_dir / ("below-threshold-%d-%d.json" % (arm_a, arm_b))
                 _write_json(path, document)
-                ok, errors, _counts = bench_agent_score.score_path(path)
-                self.assertFalse(ok)
-                self.assertTrue(any("kill rule failed" in error for error in errors))
+                ok, errors, counts = bench_agent_score.score_path(path)
+                self.assertTrue(ok, msg=errors)
+                self.assertEqual(errors, [])
+                self.assertEqual(counts["arm_a_correct"], arm_a)
+                self.assertEqual(counts["arm_b_correct"], arm_b)
                 code, out, _err = _run_main(bench_agent_score.main, [str(path)])
-                self.assertEqual(code, 1)
-                self.assertIn("FAIL", out)
+                self.assertEqual(code, 0)
+                self.assertIn("PASS", out)
+                self.assertIn("arm A %d/8" % arm_a, out)
+                self.assertIn("arm B %d/8" % arm_b, out)
+                self.assertIn(
+                    "old threshold (arm A >= 7/8 and arm A > arm B) not met", out
+                )
+                self.assertIn("kill_rule_pass=false", out)
+
+    def test_committed_agent_ab_validates_and_reports_threshold(self):
+        path = support.ROOT / "docs" / "bench" / "agent_ab.json"
+        self.assertTrue(path.is_file())
+        ok, errors, counts = bench_agent_score.score_path(path)
+        self.assertTrue(ok, msg=errors)
+        self.assertEqual(counts["tasks_total"], 8)
+        code, out, err = _run_main(bench_agent_score.main, [str(path)])
+        self.assertEqual(code, 0, msg=err)
+        self.assertIn("PASS", out)
+        self.assertIn("arm A %d/8" % counts["arm_a_correct"], out)
+        self.assertIn("arm B %d/8" % counts["arm_b_correct"], out)
+        self.assertIn("old threshold", out)
 
     def test_invalid_documents_rejected(self):
         good = _agent_document(8, 0)

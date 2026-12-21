@@ -28,10 +28,12 @@ Schema ``ontopunk.agent_ab/1`` (extra keys are allowed)::
 Each arm stores the single raw answer for that task and the scored verdict
 ``correct`` as a boolean (two fresh sessions per task, one per arm: arm A
 begins with ``onto brief``, arm B gets no brief). The summary counts are
-derived from those booleans. Pass requires arm A >= 7/8 and arm A strictly
-greater than arm B; ``kill_rule_pass`` must be true exactly when both
-conditions hold. Exit 0 only on a valid passing file, 1 otherwise.
-Usage: ``python tests/bench_agent_score.py [PATH]``.
+derived from those booleans, and ``arm_a_at_least_7``,
+``arm_a_strictly_better`` and ``kill_rule_pass`` must match the old threshold
+(arm A >= 7/8 and arm A strictly greater than arm B). Per the owner decision
+(contract v4.12 §3.14) the threshold is reported, not enforced: exit 0 when
+the schema and consistency are valid, 1 only for read/JSON/schema/consistency
+errors. Usage: ``python tests/bench_agent_score.py [PATH]``.
 """
 
 from __future__ import annotations
@@ -179,12 +181,6 @@ def validate_document(document):
                 errors.append(
                     "summary.%s must be %s" % (key, "true" if expected_value else "false")
                 )
-        if not kill_rule_pass:
-            errors.append(
-                "kill rule failed: arm A %d/8, arm B %d/8 "
-                "(need arm A >= 7 and arm A > arm B)"
-                % (arm_a_correct, arm_b_correct)
-            )
     for text in _iter_strings(document):
         if (
             WINDOWS_DRIVE.search(text)
@@ -259,9 +255,19 @@ def main(argv=None):
     target = Path(args.path) if args.path else DEFAULT_PATH
     ok, errors, counts = score_path(target)
     if ok:
+        arm_a = counts["arm_a_correct"]
+        arm_b = counts["arm_b_correct"]
+        threshold_met = arm_a >= 7 and arm_a > arm_b
         print(
-            "bench_agent_score: PASS arm A %d/8, arm B %d/8 (kill rule pass)"
-            % (counts["arm_a_correct"], counts["arm_b_correct"])
+            "bench_agent_score: PASS schema and consistency valid; "
+            "arm A %d/8, arm B %d/8; old threshold (arm A >= 7/8 and arm A > arm B) %s "
+            "(kill_rule_pass=%s)"
+            % (
+                arm_a,
+                arm_b,
+                "met" if threshold_met else "not met",
+                "true" if threshold_met else "false",
+            )
         )
         return 0
     for error in errors:

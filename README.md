@@ -170,7 +170,7 @@ ontopunk/
 
 ## Development showcase
 
-The dated [development showcase](showcase/README.md) records the project loop as it happened — contract versions, milestone entries, the blocked commit and the desktop app screenshots. [showcase/USE-CASE.md](showcase/USE-CASE.md) collects three recorded moments for launch posts.
+The dated [development showcase](showcase/README.md) records the project loop as it happened — contract versions, milestone entries, the blocked commit and the desktop app screenshots.
 
 ## Roadmap
 

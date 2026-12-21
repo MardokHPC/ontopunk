@@ -121,14 +121,17 @@ run).
   `ui/src-tauri/target/release/ontopunk-desktop(.exe)`); exit 0 on success,
   exit 2 with build instructions when missing or on invalid `--repo`; `--json`
   is not accepted.
-- Design system "Brass Gate" (M8): dark and light palettes via
-  `prefers-color-scheme`, CSS custom properties, system fonts only, state
+- Design system "Brass Gate" (M8): dark and light palettes (default via
+  `prefers-color-scheme`), CSS custom properties, system fonts only, state
   shapes plus text, contrast ledger tested in `ui/src/styles/tokens.test.ts`
   (>= 4.5:1), single column under 720 px.
+- Theme control (M8): the header shows `THEME: SYSTEM -> LIGHT -> DARK`; the
+  choice forces the palette through `data-theme` on the root element and
+  persists in webview-local storage; `SYSTEM` follows `prefers-color-scheme`.
 - UI fixtures and tests (M8): 16 committed envelopes in `ui/src/fixtures/`
-  checked by `tests/test_ui_fixtures.py`; 141 Vitest tests in 10 files; 27 Rust
-  tests (8 unit + 19 integration); `tsc -b`, Vite build (CSS 51.58 kB, JS
-  570.88 kB / 179.53 kB gzip), `cargo check` and
+  checked by `tests/test_ui_fixtures.py`; 154 Vitest tests in 11 files; 27 Rust
+  tests (8 unit + 19 integration); `tsc -b`, Vite build (CSS 54.82 kB, JS
+  571.97 kB / 179.92 kB gzip), `cargo check` and
   `npm run tauri build -- --no-bundle` (unsigned executable about 3.39 MB)
   pass locally.
 - CI `ui` job (M8): `ubuntu-22.04` with Node 26, pinned Rust and
@@ -136,9 +139,11 @@ run).
   `npm test`, `npm run build`, `cargo test`, `cargo check` and
   `npm run tauri build -- --no-bundle`; commented `ui-bundle` job for unsigned
   bundles cut from `v1.0.0`. The workflow has never run (no remote).
-- Screenshots (M8): `showcase/screenshots/15-desktop-*.png` (dashboard, pages,
-  page detail, review, discard confirmation, brief, search, memory map, setup);
-  owner visual sign-off pending.
+- Screenshots (M8): 11 files in `showcase/screenshots/15-desktop-*.png` — 9
+  light (dashboard, pages, page detail, review, discard confirmation, brief,
+  search, memory map, setup) and 2 dark (dashboard, memory map), captured
+  against a neutral repository path with version 1.0.0; owner visual sign-off
+  pending.
 
 ### Changed
 

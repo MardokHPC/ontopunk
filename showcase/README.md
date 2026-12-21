@@ -4,8 +4,6 @@ ontopunk is built with [Q-PROTOKOL](https://github.com/MardokHPC/Q-PROTOKOL), a 
 
 This folder records the loop as it happens: dated notes from real sessions and captures of the moments where the protocol did something visible — a gate that passed, a commit that got blocked, a plan that got corrected, an owner decision recorded.
 
-Launch use-case: [USE-CASE.md](USE-CASE.md).
-
 Rules for this folder:
 
 - everything is in English and repository-safe: no machine paths, no personal data;

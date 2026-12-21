@@ -16,6 +16,7 @@ class CoreExportsTests(unittest.TestCase):
     def test_public_exports(self):
         for name in (
             "init",
+            "learn",
             "review",
             "domain_list",
             "domain_detail",
@@ -50,6 +51,7 @@ class CoreExportsTests(unittest.TestCase):
                 "feedback",
                 "graph",
                 "init",
+                "learn",
                 "list_candidates",
                 "note",
                 "page_detail",

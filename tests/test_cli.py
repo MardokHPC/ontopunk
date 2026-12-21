@@ -37,6 +37,7 @@ class HelpAndUsageTests(unittest.TestCase):
             "check",
             "brief",
             "search",
+            "learn",
             "feedback",
             "page",
             "candidates",
@@ -47,7 +48,6 @@ class HelpAndUsageTests(unittest.TestCase):
             "ui",
         ):
             self.assertIn(word, result.out)
-        self.assertNotIn("learn", result.out)
 
     def test_help_for_every_m1_command(self):
         for args in (
@@ -59,6 +59,7 @@ class HelpAndUsageTests(unittest.TestCase):
             ["check", "--help"],
             ["brief", "--help"],
             ["search", "--help"],
+            ["learn", "--help"],
             ["feedback", "--help"],
             ["page", "--help"],
             ["candidates", "--help"],
@@ -79,13 +80,14 @@ class HelpAndUsageTests(unittest.TestCase):
         cases = [
             [],
             ["bogus"],
-            ["learn"],
             ["note"],
             ["certify"],
             ["discard"],
             ["brief", "--max-chars", "abc"],
             ["search"],
             ["search", "query", "--limit", "x"],
+            ["learn", "--history", "abc"],
+            ["learn", "--include"],
             ["feedback"],
             ["feedback", "target"],
             ["page"],
@@ -252,6 +254,7 @@ class MissingMemoryTests(unittest.TestCase):
             ["domain", "list"],
             ["domain", "show", "billing"],
             ["check"],
+            ["learn"],
         ):
             with self.subTest(args=args):
                 result = support.run_cli(args, root)
@@ -270,6 +273,7 @@ class MissingMemoryTests(unittest.TestCase):
             ["domain", "list", "--json"],
             ["domain", "show", "billing", "--json"],
             ["check", "--json"],
+            ["learn", "--json"],
         ):
             with self.subTest(args=args):
                 result = support.run_cli(args, root)

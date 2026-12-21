@@ -32,6 +32,7 @@ CORE_MODULES = {
     "brief",
     "graph",
     "usage",
+    "learn",
 }
 FORBIDDEN_CORE_ROOTS = {
     "argparse",
@@ -458,6 +459,7 @@ class RuntimeArchitectureTests(unittest.TestCase):
             service.certify_candidate(root, second["id"], "team")
             service.certify_page(root, "d/" + second["id"])
             service.demote_page(root, "d/" + second["id"])
+            service.learn(root)
         self.assertEqual(stdout.getvalue(), "")
         self.assertEqual(stderr.getvalue(), "")
         self.assertNotEqual(before, support.snapshot_tree(root))
@@ -489,7 +491,8 @@ class RuntimeArchitectureTests(unittest.TestCase):
             "assert callable(core.feedback); "
             "assert callable(core.page_detail); "
             "assert callable(core.list_candidates); "
-            "assert callable(core.graph)" % str(support.ROOT)
+            "assert callable(core.graph); "
+            "assert callable(core.learn)" % str(support.ROOT)
         )
         proc = subprocess.run(
             [sys.executable, "-c", code],

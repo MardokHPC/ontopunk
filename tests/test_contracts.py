@@ -192,6 +192,24 @@ SEARCH_RESULT = {
     "reasons": [STR],
     "unverified": BOOL,
 }
+LEARN_SNIPPET = {
+    "id": STR,
+    "kind": ("const", "snippet"),
+    "source_kind": ENUM("doc", "comment", "commit"),
+    "source_path": STR,
+    "source_ref": STR,
+    "source_sha256": STR,
+    "source_time": INT,
+    "text": STR,
+    "term": STR,
+}
+LEARN_COUNTS = {
+    "total": INT,
+    "doc": INT,
+    "comment": INT,
+    "commit": INT,
+    "suppressed": INT,
+}
 
 SCHEMAS = {
     "ontopunk.review/1": {
@@ -321,6 +339,15 @@ SCHEMAS = {
         "warning": NULLABLE_STR,
         "counts": ("map", COUNTERS),
     },
+    "ontopunk.learn/1": {
+        "schema": ("const", "ontopunk.learn/1"),
+        "history": INT,
+        "include": [STR],
+        "exclude": [STR],
+        "path": ("const", ".onto/learned/snippets.jsonl"),
+        "counts": LEARN_COUNTS,
+        "snippets": [LEARN_SNIPPET],
+    },
     "ontopunk.error/1": {
         "schema": ("const", "ontopunk.error/1"),
         "category": ENUM("violation", "cannot-judge"),
@@ -442,6 +469,7 @@ class ContractRegistryTests(unittest.TestCase):
             jsonfmt.SCHEMA_SEARCH,
             jsonfmt.SCHEMA_FEEDBACK,
             jsonfmt.SCHEMA_USAGE,
+            jsonfmt.SCHEMA_LEARN,
             jsonfmt.SCHEMA_NOTE,
             jsonfmt.SCHEMA_CERTIFY,
             jsonfmt.SCHEMA_DISCARD,
@@ -464,6 +492,7 @@ class ContractRegistryTests(unittest.TestCase):
                 "ontopunk.search/1",
                 "ontopunk.feedback/1",
                 "ontopunk.usage/1",
+                "ontopunk.learn/1",
                 "ontopunk.note/1",
                 "ontopunk.certify/1",
                 "ontopunk.discard/1",
@@ -527,6 +556,12 @@ class ContractRegistryTests(unittest.TestCase):
         )
         self.assertEqual(
             jsonfmt.usage([], False, None, {})["schema"], "ontopunk.usage/1"
+        )
+        self.assertEqual(
+            jsonfmt.learn(200, [], [], ".onto/learned/snippets.jsonl", {}, [])[
+                "schema"
+            ],
+            "ontopunk.learn/1",
         )
         self.assertEqual(
             jsonfmt.error("violation", "x", 1)["schema"], "ontopunk.error/1"
@@ -690,6 +725,30 @@ class PayloadSchemaTests(unittest.TestCase):
         ):
             with self.subTest(schema=payload.get("schema")):
                 validate(payload, self)
+
+    def test_m4_learn_payloads_match_schema(self):
+        root = support.make_git_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "docs/guide.md": "- Retry: delays double per attempt.\n",
+                "src/a.py": "# Trap: never post twice\n",
+            },
+            message="Retry: initial commit",
+        )
+        payload = service.learn(root)
+        validate(payload, self)
+        self.assertEqual(payload["counts"]["doc"], 1)
+        self.assertEqual(payload["counts"]["comment"], 1)
+        self.assertEqual(payload["counts"]["commit"], 1)
+        self.assertEqual(payload["counts"]["total"], 3)
+        empty_root = support.make_temp_repo(
+            self, {"memory/README.md": "readme\n"}
+        )
+        empty = service.learn(empty_root)
+        validate(empty, self)
+        self.assertEqual(empty["snippets"], [])
+        self.assertEqual(empty["counts"]["total"], 0)
 
 
 class CliParityTests(unittest.TestCase):
@@ -987,6 +1046,86 @@ class CliParityTests(unittest.TestCase):
             support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
         )
 
+    def test_cli_json_equals_service_payload_for_learn(self):
+        parent = support.make_temp_dir(self)
+        service_root = support.make_git_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "docs/guide.md": "- Retry: delays double per attempt.\n",
+                "docs/other.md": "This must never happen.\n",
+                "src/a.py": "# Trap: never post twice\n",
+            },
+            message="Retry: initial commit",
+        )
+        cli_root = os.path.join(parent, "cli-learn-repo")
+        shutil.copytree(service_root, cli_root)
+        expected = service.learn(
+            service_root, history=2, include=("docs/**", "src/**")
+        )
+        validate(expected, self)
+        result = support.run_cli(
+            [
+                "learn",
+                "--history",
+                "2",
+                "--include",
+                "docs/**",
+                "--include",
+                "src/**",
+                "--json",
+            ],
+            cli_root,
+        )
+        self.assertEqual(result.code, 0, msg=result.err)
+        self.assertEqual(result.err, "")
+        self.assertEqual(json.loads(result.out), expected)
+        validate(json.loads(result.out), self)
+        self.assertEqual(
+            support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
+        )
+
+    def test_cli_learn_errors_and_argparse(self):
+        root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
+        cases = [
+            (
+                ["learn", "--history", "0", "--json"],
+                "history must be a positive integer",
+            ),
+            (
+                ["learn", "--include", "", "--json"],
+                "invalid include glob: ''",
+            ),
+            (
+                ["learn", "--exclude", "", "--json"],
+                "invalid exclude glob: ''",
+            ),
+        ]
+        for args, message in cases:
+            with self.subTest(args=args):
+                result = support.run_cli(args, root)
+                self.assertEqual(result.code, 2)
+                expected = {
+                    "schema": "ontopunk.error/1",
+                    "category": "cannot-judge",
+                    "message": message,
+                    "exit_code": 2,
+                }
+                self.assertEqual(json.loads(result.out), expected)
+                validate(expected, self)
+                self.assertEqual(result.err, "onto: %s\n" % message)
+        self.assertFalse(os.path.exists(os.path.join(root, ".onto")))
+        text = support.run_cli(["learn", "--history", "0"], root)
+        self.assertEqual(text.code, 2)
+        self.assertEqual(text.out, "")
+        self.assertEqual(
+            text.err, "onto: history must be a positive integer\n"
+        )
+        argparse = support.run_cli(["learn", "--history", "abc"], root)
+        self.assertEqual(argparse.code, 2)
+        self.assertEqual(argparse.out, "")
+        self.assertIn("invalid int value", argparse.err)
+
     def test_cli_brief_exit_1_and_m3_exit_2_error_envelopes(self):
         root = support.make_temp_repo(
             self,
@@ -1076,6 +1215,7 @@ class CliParityTests(unittest.TestCase):
             ["domain", "--json"],
             ["domain", "list", "--json"],
             ["check", "--json"],
+            ["learn", "--json"],
         ):
             with self.subTest(args=args):
                 result = support.run_cli(args, root)
@@ -1488,6 +1628,79 @@ class M3SchemaDriftTests(unittest.TestCase):
             self.mutate(self.usage, ("counts", ""), {"included": 0, "helpful": 0, "unhelpful": 0}),
             "map keys must be non-empty strings",
         )
+
+
+class M4SchemaDriftTests(unittest.TestCase):
+    def setUp(self):
+        self.root = support.make_git_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "docs/guide.md": "Retry: delays double per attempt.\n",
+                "src/a.py": "# Trap: never post twice\n",
+            },
+            message="Retry: initial commit",
+        )
+        self.payload = round_trip(service.learn(self.root))
+        validate(self.payload, self)
+        self.assertEqual(self.payload["counts"]["total"], 3)
+
+    def assert_fails(self, payload, fragment):
+        with self.assertRaises(SchemaError) as raised:
+            validate(payload, self)
+        self.assertIn(fragment, str(raised.exception))
+
+    def mutate(self, path, replacement):
+        mutated = copy.deepcopy(self.payload)
+        target = mutated
+        for key in path[:-1]:
+            target = target[key]
+        if replacement is None and path[-1] in target:
+            del target[path[-1]]
+        else:
+            target[path[-1]] = replacement
+        return mutated
+
+    def test_added_keys_pass(self):
+        mutated = copy.deepcopy(self.payload)
+        mutated["added_top"] = {"anything": True}
+        mutated["counts"]["added"] = 1
+        mutated["snippets"][0]["added"] = None
+        validate(mutated, self)
+
+    def test_missing_and_retyped_fields_fail_naming_field(self):
+        cases = [
+            (("history",), None, "payload.history"),
+            (("include",), None, "payload.include"),
+            (("exclude",), None, "payload.exclude"),
+            (("path",), None, "payload.path"),
+            (("counts",), None, "payload.counts"),
+            (("counts", "suppressed"), None, "payload.counts.suppressed"),
+            (("snippets",), None, "payload.snippets"),
+            (("snippets", 0, "id"), None, "payload.snippets[0].id"),
+            (("snippets", 0, "kind"), None, "payload.snippets[0].kind"),
+            (("snippets", 0, "source_kind"), None, "payload.snippets[0].source_kind"),
+            (("snippets", 0, "source_path"), None, "payload.snippets[0].source_path"),
+            (("snippets", 0, "source_ref"), None, "payload.snippets[0].source_ref"),
+            (("snippets", 0, "source_sha256"), None, "payload.snippets[0].source_sha256"),
+            (("snippets", 0, "source_time"), None, "payload.snippets[0].source_time"),
+            (("snippets", 0, "text"), None, "payload.snippets[0].text"),
+            (("snippets", 0, "term"), None, "payload.snippets[0].term"),
+            (("history",), "200", "payload.history"),
+            (("include",), "docs/**", "payload.include"),
+            (("exclude",), "tests/**", "payload.exclude"),
+            (("path",), ".onto/other.jsonl", "payload.path"),
+            (("counts", "total"), "3", "payload.counts.total"),
+            (("counts", "doc"), True, "payload.counts.doc"),
+            (("snippets", 0, "kind"), "note", "payload.snippets[0].kind"),
+            (("snippets", 0, "source_kind"), "other", "payload.snippets[0].source_kind"),
+            (("snippets", 0, "source_time"), "5", "payload.snippets[0].source_time"),
+            (("snippets", 0, "term"), 5, "payload.snippets[0].term"),
+            (("schema",), "ontopunk.learn/2", "payload.schema"),
+        ]
+        for path, replacement, fragment in cases:
+            with self.subTest(fragment=fragment):
+                self.assert_fails(self.mutate(path, replacement), fragment)
 
 
 if __name__ == "__main__":

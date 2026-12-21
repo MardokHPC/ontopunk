@@ -95,6 +95,7 @@ class RootFileTests(unittest.TestCase):
             "ontopunk.search/1",
             "ontopunk.feedback/1",
             "ontopunk.usage/1",
+            "ontopunk.learn/1",
             "ontopunk.error/1",
             "init(root, domain=None)",
             "review(root)",
@@ -113,6 +114,8 @@ class RootFileTests(unittest.TestCase):
             "record_brief(root, ids)",
             "search(root, query, domain=None, status=None, kind=None, limit=20)",
             "feedback(root, target, kind)",
+            "learn(root, history=200, include=(), exclude=())",
+            "onto learn",
             "onto brief",
             "onto search --status",
             "onto feedback <target>",
@@ -121,6 +124,34 @@ class RootFileTests(unittest.TestCase):
             "onto graph",
         ):
             self.assertIn(needle, text)
+
+    def test_learn_document(self):
+        learn_doc = self.read("docs/learn.md")
+        for needle in (
+            "snippet\\0<source_kind>\\0<source_path>\\0<source_ref>\\0<normalized_text>",
+            "`git ls-files -z`",
+            "`git ls-files -z --others --exclude-standard`",
+            "`^([A-Za-z0-9][A-Za-z0-9_-]*(?: [A-Za-z0-9][A-Za-z0-9_-]*){0,5}):\\s+(\\S.*)$`",
+            "at most 60 characters",
+            "only the first docstring of the file",
+            "emitted only when it matches",
+            "`^\\*\\*([^*]{1,60})\\*\\*\\s*-\\s*(\\S.*)$`",
+            "`\" must \"`",
+            "`\" never \"`",
+            "`\" invariant\"`",
+            "`\" trap\"`",
+            "`\" decision\"`",
+            "`\" because \"`",
+            "`\" -> \"`",
+            "`--include GLOB`",
+            "`--exclude GLOB`",
+            "-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----",
+            "1048576",
+            "2000",
+            "50",
+            "600",
+        ):
+            self.assertIn(needle, learn_doc)
 
     def test_examples_mini_layout(self):
         mini = support.ROOT / "examples" / "mini"

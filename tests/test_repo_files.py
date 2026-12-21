@@ -181,6 +181,73 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertTrue((mini / rel).is_file(), rel)
 
+    def test_m6_docs_and_packaging_presence(self):
+        readme = self.read("README.md")
+        badges = (
+            "python-3-8-plus.svg",
+            "dependencies-0.svg",
+            "no-network-in-checks.svg",
+            "mit.svg",
+            "version-0-1-0.svg",
+        )
+        for name in badges:
+            self.assertIn("assets/badges/" + name, readme)
+            self.assertTrue((support.ROOT / "assets" / "badges" / name).is_file(), name)
+        for needle in (
+            "## Honesty first",
+            "## What it is",
+            "## Quickstart",
+            "## Limits",
+            "## Quality",
+            "## Repository structure",
+            "## Roadmap",
+            "M9",
+            "v1.1.0",
+        ):
+            self.assertIn(needle, readme)
+        for rel in (
+            "docs/ui.md",
+            "docs/format.md",
+            "docs/freshness.md",
+            "docs/ranking.md",
+            "CONTRIBUTING.md",
+            "CHANGELOG.md",
+            "LICENSE",
+        ):
+            self.assertTrue((support.ROOT / rel).is_file(), rel)
+        ui = self.read("docs/ui.md")
+        for needle in ("design only", "CLI bridge", "App security", "Design bar"):
+            self.assertIn(needle, ui)
+        license_text = self.read("LICENSE")
+        self.assertIn("MIT License", license_text)
+        copyright_line = "Copyright (c) " + "2026 MardokHPC"
+        self.assertIn(copyright_line, license_text)
+        changelog = self.read("CHANGELOG.md")
+        for needle in ("# Changelog", "Keep a Changelog", "## [Unreleased]"):
+            self.assertIn(needle, changelog)
+        self.assertIn("# Contributing", self.read("CONTRIBUTING.md"))
+        for rel in ("docs/format.md", "docs/freshness.md", "docs/ranking.md"):
+            self.assertTrue(self.read(rel).strip(), rel)
+
+    def test_root_memory_and_bench_repo_layout(self):
+        for rel in (
+            "memory/README.md",
+            "memory/cli/_domain.md",
+            "memory/cli/exit-codes.md",
+            "memory/format/_domain.md",
+            "memory/format/page-format.md",
+            "memory/gate/_domain.md",
+            "memory/gate/commit-gate.md",
+            "memory/ranking/_domain.md",
+            "memory/ranking/relevance.md",
+            "examples/bench-repo/bench/tasks.md",
+            "examples/bench-repo/memory/billing/refunds.md",
+            "examples/bench-repo/memory/deploy/runbook.md",
+            "examples/bench-repo/memory/ingest/legacy.md",
+            "examples/bench-repo/src/deploy.py",
+        ):
+            self.assertTrue((support.ROOT / rel).is_file(), rel)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -132,6 +132,7 @@ class LintRuleTests(unittest.TestCase):
             "memory/README.md": "not a page\n",
             "memory/_domain.md": "anything\n",
             "memory/d/_draft.md": "anything\n",
+            "memory/Bad/_notes.md": "anything\n",
             "memory/d/sub/_domain.md": "anything\n",
             "memory/d/notes.txt": "anything\n",
             "memory/d/notes.MD": "anything\n",
@@ -139,6 +140,12 @@ class LintRuleTests(unittest.TestCase):
             "memory/.hidden/x.md": "anything\n",
         }
         self.assertEqual(lint_files(self, files), [])
+
+    def test_invalid_domain_domain_doc_is_lint(self):
+        self.assertEqual(
+            lint_files(self, {"memory/Bad/_domain.md": "anything\n"}),
+            [("memory/Bad/_domain.md", 1, "invalid domain name: Bad")],
+        )
 
     def test_missing_opening_and_closing(self):
         no_open = "title: x\nowner: t\nstatus: draft\nanchors:\n---\nbody\n"

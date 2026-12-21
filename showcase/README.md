@@ -22,3 +22,4 @@ Rules for this folder:
 | 08 | [M2: candidates and certification](08-m2-candidates.md) | note, certify, discard; write loop closed; review blocker fixed; 241 tests |
 | 09 | [M3: brief, search and read models](09-m3-brief-search.md) | Cited budgeted brief, search, feedback, page/candidates/graph; 353 tests |
 | 10 | [M4: learn](10-m4-learn.md) | doc/comment/commit extractors, deterministic snippets cache, PGP/binary/1 MiB limits; 400 tests |
+| 11 | [M5: commit gate](11-m5-gate.md) | `check --staged` on the git index, state-aware rules 1–4, `ontopunk.check/1`, `docs/gate.md`; 437 tests |

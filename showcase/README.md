@@ -26,3 +26,4 @@ Rules for this folder:
 | 12 | [M6: dogfood, docs and bench fixture](12-m6-dogfood.md) | Own certified `memory/`, README + badges + packaging, subsystem docs, `docs/ui.md`, bench-repo with 8 tasks; 449 tests |
 | 13 | [M7: benchmarks and the kill decision](13-m7-kill-decision.md) | 23/23 gate cases, A/B 8/8 vs 8/8, the gate blocked a real commit; kill criterion failed, no v1.0 |
 | 14 | [M7 follow-up: kill amended, desktop app is M8 / v1.0.0](14-kill-amended-m8-swap.md) | Owner decisions v4.12: brief stays a feature, A/B stays recorded data; M8 = desktop app + release v1.0.0 |
+| 15 | [M8: the desktop app and the 1.0.0 release prep](15-m8-desktop-app.md) | Tauri + React + React Flow app, Rust bridge, Brass Gate design, `onto ui`, version 1.0.0; 141 Vitest + 27 Rust tests; 9 screenshots |

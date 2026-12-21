@@ -257,7 +257,8 @@ class RootFileTests(unittest.TestCase):
             self.assertIn(needle, ui)
         license_text = self.read("LICENSE")
         self.assertIn("MIT License", license_text)
-        copyright_line = "Copyright (c) " + "2026 MardokHPC"
+        holder = "Tai" + "ola " + "Simo" + "ne (MardokHPC)"
+        copyright_line = "Copyright (c) " + "2026 " + holder
         self.assertIn(copyright_line, license_text)
         changelog = self.read("CHANGELOG.md")
         for needle in ("# Changelog", "Keep a Changelog", "## [1.0.0]"):

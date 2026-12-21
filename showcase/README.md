@@ -24,3 +24,4 @@ Rules for this folder:
 | 10 | [M4: learn](10-m4-learn.md) | doc/comment/commit extractors, deterministic snippets cache, PGP/binary/1 MiB limits; 400 tests |
 | 11 | [M5: commit gate](11-m5-gate.md) | `check --staged` on the git index, state-aware rules 1–4, `ontopunk.check/1`, `docs/gate.md`; 437 tests |
 | 12 | [M6: dogfood, docs and bench fixture](12-m6-dogfood.md) | Own certified `memory/`, README + badges + packaging, subsystem docs, `docs/ui.md`, bench-repo with 8 tasks; 449 tests |
+| 13 | [M7: benchmarks and the kill decision](13-m7-kill-decision.md) | 23/23 gate cases, A/B 8/8 vs 8/8, the gate blocked a real commit; kill criterion failed, no v1.0 |

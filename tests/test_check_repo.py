@@ -88,6 +88,14 @@ class TextScanTests(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("copyright holder", problems[0])
 
+    def test_legal_holder_allowed_only_in_license_file(self):
+        holder = "Tai" + "ola " + "Simo" + "ne (MardokHPC)"
+        line = "Copy" + "right (c) 2026 " + holder
+        self.assertEqual(check_repo.scan_tracked_text("LICENSE", line), [])
+        problems = check_repo.scan_tracked_text("README.md", line)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("copyright holder", problems[0])
+
     def test_secret_like_patterns_detected(self):
         github_token = "ghp_" + "A" * 24
         openai_key = "sk-" + "B" * 24

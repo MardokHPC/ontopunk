@@ -4,7 +4,8 @@
 Runs standalone from any working directory: python tests/check_repo.py
 Compiles every Python source under ontopunk/, tests/ and examples/ with the
 Python 3.8 grammar, then scans tracked text files (git ls-files) for drive-letter
-paths, non-noreply email addresses, non-handle copyright holders, local Q
+paths, non-noreply email addresses, copyright holders other than the public
+handle (a legal holder is allowed in LICENSE only), local Q
 layer paths, secret-like token shapes, PEM private-key armor and unix home
 paths, verifies relative Markdown links in README.md and docs/, and checks
 the UI tree (forbidden remote/network patterns in ui/src and ui/src-tauri/src,
@@ -37,6 +38,8 @@ LAYER_NAMES = {
     "QVERSION",
 }
 PUBLIC_HANDLE = "MardokHPC"
+LEGAL_HOLDER_FILE = "LICENSE"
+LEGAL_HOLDER_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .-]* \(MardokHPC\)$")
 NOREPLY_SUFFIX = "@users.noreply.github.com"
 EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 DRIVE_PATTERN = re.compile(r"(?<![A-Za-z0-9+.-])[A-Za-z]:[/\\]")
@@ -168,10 +171,13 @@ def scan_tracked_text(rel, text):
                     "%s:%d: non-noreply email address: %s" % (rel, number, email)
                 )
         match = COPYRIGHT_PATTERN.search(line)
-        if match and match.group(1).strip() != PUBLIC_HANDLE:
-            problems.append(
-                "%s:%d: copyright holder must be the public handle" % (rel, number)
-            )
+        if match:
+            holder = match.group(1).strip()
+            legal_ok = rel == LEGAL_HOLDER_FILE and LEGAL_HOLDER_PATTERN.match(holder)
+            if holder != PUBLIC_HANDLE and not legal_ok:
+                problems.append(
+                    "%s:%d: copyright holder must be the public handle" % (rel, number)
+                )
         for label, pattern in SECRET_PATTERNS:
             if pattern.search(line):
                 problems.append(

@@ -1,6 +1,6 @@
 # 15 — M8: the desktop app (Tauri + React + React Flow) and the 1.0.0 release prep
 
-Date: 2026-12-21. State: M8 desktop app built and verified locally; version 1.0.0 prepared; tag `v1.0.0` and release pending the owner's go and green CI; owner visual sign-off pending.
+Date: 2026-12-21. State: M8 desktop app built, verified locally and in CI; tag `v1.0.0` and GitHub release published with green CI (owner go and visual sign-off, 2026-12-21).
 
 M8 (formerly M9 before the v4.12 milestone swap) builds the human interface for the memory: a local desktop app that reads only the CLI's JSON envelopes.
 
@@ -41,4 +41,4 @@ Dark theme (the app follows `prefers-color-scheme`; captured with the Windows ap
 ## Commits and release state
 
 - Commits: `b8d9582` the desktop app (ui/); `c3b11ac` `onto ui`, UI hygiene checks, CI `ui` job, version 1.0.0 and docs.
-- Version files (core, UI manifests, local layer) are at 1.0.0 and CHANGELOG has `[1.0.0] - 2026-12-21`. The tag `v1.0.0` and the release happen only with the owner's explicit go and green CI on that commit; CI has still never run (no remote). Owner visual sign-off is pending.
+- Version files (core, UI manifests, local layer) are at 1.0.0 and CHANGELOG has `[1.0.0] - 2026-12-21`. The tag `v1.0.0` and the GitHub release were published on 2026-12-21 after green CI on the tagged commit; the owner visual sign-off was given the same day. CI runs on GitHub (first full run passed on 2026-12-21).

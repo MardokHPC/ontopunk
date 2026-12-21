@@ -1,11 +1,8 @@
 # ontopunk desktop app — M8 (built)
 
-**Status: built in M8; release `v1.0.0` prepared, not yet tagged.** The app
+**Status: built in M8 and released in `v1.0.0` (tag `v1.0.0`, GitHub release, green CI on the tagged commit; owner visual sign-off, 2026-12-21).** The app
 lives in `ui/` (Tauri 2 + React + TypeScript + React Flow) and
-`onto ui [--repo PATH]` launches it. Version `1.0.0` files are prepared; the
-tag `v1.0.0` and the release are published only with the owner's explicit go
-and green CI on that commit. This repository has no remote yet and CI has
-never run. Owner visual sign-off is still pending.
+`onto ui [--repo PATH]` launches it.
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
@@ -154,8 +151,8 @@ they drift.
   `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
   `cargo check` and `npm run tauri build -- --no-bundle`; a commented
   `ui-bundle` job records the unsigned bundle targets cut from `v1.0.0`. The
-  workflow has never run on GitHub (no remote).
-- Owner visual sign-off: **pending**.
+  workflow runs on GitHub; the first full run passed on 2026-12-21.
+- Owner visual sign-off: **given** (2026-12-21).
 
 ### Screenshots
 
@@ -333,8 +330,7 @@ contract is in [docs/contracts.md](contracts.md) under `onto ui`.
 
 ## Design bar
 
-The M8 acceptance bar (implemented; visual sign-off pending in the real
-window):
+The M8 acceptance bar (implemented; signed off by the owner on 2026-12-21):
 
 - One stylesheet system with CSS custom properties (color, spacing, radius,
   type scale); light and dark themes via `prefers-color-scheme`, with a header
@@ -351,7 +347,7 @@ window):
   swallowed error).
 - A header naming the repository and the memory state.
 
-Owner visual sign-off is pending; the screenshots above are in `showcase/` and
+Owner visual sign-off was given on 2026-12-21; the screenshots above are in `showcase/` and
 linked from this document.
 
 ## Declared cuts (M8)
@@ -387,7 +383,6 @@ Measured on the Windows development machine:
   `cargo check` and `npm run tauri build -- --no-bundle` on `ubuntu-22.04`
   with Node 26, the pinned Rust toolchain and `webkit2gtk-4.1` build
   packages; a commented `ui-bundle` job records the unsigned bundle targets
-  cut from `v1.0.0`. The workflow has never run on GitHub (no remote).
-- Release: version `1.0.0` files are prepared; the tag `v1.0.0` and the
-  release are published only with the owner's explicit go and green CI on
-  that commit. Not yet done.
+  cut from `v1.0.0`. The workflow runs on GitHub; the first full run passed on 2026-12-21.
+- Release: version `1.0.0`; tag `v1.0.0` and the GitHub release published on
+  2026-12-21 with green CI on the tagged commit.

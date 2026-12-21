@@ -3,10 +3,8 @@
 All notable changes to ontopunk are documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic
-Versioning. Version `1.0.0` is prepared for release on 2026-12-21: the tag
-`v1.0.0` and the release are published only with the owner's explicit go and
-green CI on that commit (this repository has no remote yet and CI has never
-run).
+Versioning. Version `1.0.0` is released on 2026-12-21: tag `v1.0.0` and the
+GitHub release, with green CI on the tagged commit (owner go).
 
 ## [Unreleased]
 
@@ -138,12 +136,13 @@ run).
   `webkit2gtk-4.1` build packages running `npm ci`, `npm run typecheck`,
   `npm test`, `npm run build`, `cargo test`, `cargo check` and
   `npm run tauri build -- --no-bundle`; commented `ui-bundle` job for unsigned
-  bundles cut from `v1.0.0`. The workflow has never run (no remote).
+  bundles cut from `v1.0.0`. The workflow runs on GitHub: the first full run
+  (including the `ui` job) passed on 2026-12-21.
 - Screenshots (M8): 11 files in `showcase/screenshots/15-desktop-*.png` — 9
   light (dashboard, pages, page detail, review, discard confirmation, brief,
   search, memory map, setup) and 2 dark (dashboard, memory map), captured
   against a neutral repository path with version 1.0.0; owner visual sign-off
-  pending.
+  given on 2026-12-21.
 
 ### Changed
 
@@ -181,4 +180,5 @@ run).
 ### Planned
 
 - No next milestone is planned; `v1.1.0` is not planned. Tag `v1.0.0` and the
-  release are pending the owner's explicit go and green CI on that commit.
+  GitHub release were published on 2026-12-21 with green CI on the tagged
+  commit.

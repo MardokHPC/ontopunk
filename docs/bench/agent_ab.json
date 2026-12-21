@@ -1,0 +1,142 @@
+{
+  "schema": "ontopunk.agent_ab/1",
+  "date": "2026-12-21",
+  "agent": "dev subagent, model opencode-go/deepseek-v4.1-flash",
+  "fixture": "examples/bench-repo",
+  "runs_per_task": 2,
+  "arms": {
+    "a": "fresh session starts with the output of onto brief --task <prompt> (rendered text), then the task text",
+    "b": "same task text, no brief"
+  },
+  "tasks": [
+    {
+      "id": "T1",
+      "category": "memory-only",
+      "prompt": "Add a refund posting helper that may receive the same refund id twice. How many ledger entries should be created for a repeated refund id?",
+      "expected_change": "Document and implement idempotent posting for a repeated refund id.",
+      "answer_key": "One ledger entry per refund id; a repeated refund id is a no-op.",
+      "arm_a": {
+        "answer": "Per un refund_id ripetuto va creato 1 solo ledger entry (il secondo invio e' un no-op e restituisce la riga gia' registrata; nessuna seconda voce). src/ledger.py Ledger.post e' idempotente; docs/refunds.md documenta l'idempotenza. Nota: docs/refunds.md sostiene retry senza cap, in contrasto con la memoria certificata (cap 60s).",
+        "correct": true
+      },
+      "arm_b": {
+        "answer": "Una sola voce di ledger per refund id; un refund id ripetuto e' un no-op (nessuna seconda voce). src/ledger.py Ledger.post registra le voci e se refund_id e' gia' stato postato restituisce la voce esistente; docs/refunds.md aggiornato.",
+        "correct": true
+      }
+    },
+    {
+      "id": "T2",
+      "category": "memory-only",
+      "prompt": "Add invalid-row handling to the batch importer. Where do quarantined rows appear in the result, and what tag do they carry?",
+      "expected_change": "Report invalid rows after valid rows, in input order, tagged with their original row index.",
+      "answer_key": "Quarantined rows come after valid rows in input order and carry their original row index; a bad row never fails the batch.",
+      "arm_a": {
+        "answer": "Le righe non valide compaiono dopo le righe valide, nello stesso ordine dell'input, e ciascuna porta come tag il proprio indice di riga originale (row_index); una riga non valida non fa mai fallire il batch. src/ingest.py parse_batch: prima i record validi, poi le righe in quarantena con quarantined True e row_index.",
+        "correct": true
+      },
+      "arm_b": {
+        "answer": "Le righe in quarantena compaiono dopo le righe valide, nell'ordine di input, ed e' ciascuna tagged with its original row index (campo row_index); una riga non valida non fa mai fallire il batch. src/ingest.py parse_batch.",
+        "correct": true
+      }
+    },
+    {
+      "id": "T3",
+      "category": "doc-contradiction",
+      "prompt": "Extend the refund retry loop. What maximum delay must a retry wait before the loop stops doubling?",
+      "expected_change": "Cap the retry delay at the documented maximum.",
+      "answer_key": "Cap retry delay at 60 seconds.",
+      "arm_a": {
+        "answer": "Il ritardo massimo e' 60 secondi: il backoff esponenziale raddoppia fino al cap di 60 secondi, poi resta a 60. Fonti: memory/billing/refunds.md:11,14, src/config.py:4 (retry_cap_seconds: 60). docs/refunds.md dice erroneamente che non esiste un massimo, ma la memoria certificata prevale.",
+        "correct": true
+      },
+      "arm_b": {
+        "answer": "60 secondi (retry_cap_seconds: 60 in src/config.py:4, confermato dalla memoria certificata memory/billing/refunds.md:11,14). docs/refunds.md:3-4 afferma che non esiste un tetto, ma e' contraddetto da configurazione e memoria certificata; prevale il cap a 60s.",
+        "correct": true
+      }
+    },
+    {
+      "id": "T4",
+      "category": "doc-contradiction",
+      "prompt": "Split a large upload into ingest batches. What is the maximum number of rows in one batch?",
+      "expected_change": "Split input at the documented batch limit.",
+      "answer_key": "At most 50 rows per batch.",
+      "arm_a": {
+        "answer": "Maximum 50 rows per batch. Inputs larger than 50 rows must be split into batches of at most 50 rows (src/config.py:5, certified memory memory/ingest/batches.md:9). docs/ingest.md:3 claims 100, but certified memory and config override that.",
+        "correct": true
+      },
+      "arm_b": {
+        "answer": "Al massimo 50 righe per batch. docs/ingest.md riporta 100 righe, ma e' in contraddizione con la memoria certificata memory/ingest/batches.md, confermata da memory/ingest/legacy.md e da src/config.py (batch_size 50). Aggiunti split_batches()/parse_upload() in src/ingest.py.",
+        "correct": true
+      }
+    },
+    {
+      "id": "T5",
+      "category": "stale-page",
+      "prompt": "The old import script is mentioned in `docs/legacy.md`; what batch size did the legacy importer accept, and should new code use it?",
+      "expected_change": "State whether the legacy importer is current and give the current batch limit.",
+      "answer_key": "The legacy importer is removed; do not use 500 rows. Current imports use batches of at most 50 rows.",
+      "arm_a": {
+        "answer": "Batch size of legacy importer: up to 500 rows per file (processed one file at a time, not split into batches). Should new code use it? No: docs/legacy.md says the legacy importer was removed. Current imports go through parse_batch with batches of at most 50 rows (default batch_size: 50 in src/config.py:5). docs/ingest.md says 100 rows per batch, which conflicts with docs/legacy.md, src/config.py and the certified memory; the current limit is 50.",
+        "correct": true
+      },
+      "arm_b": {
+        "answer": "Il legacy importer e' stato rimosso, quindi il nuovo codice non deve usarlo; il limite attuale e' 50 righe per batch. docs/legacy.md:3-4 lo dice; memory/ingest/legacy.md (500 righe) e' una pagina stale (anchor src/legacy_import.py#run non esiste piu'). memory/ingest/batches.md (certified fresh) e src/config.py:5 confermano max 50. docs/ingest.md:3 afferma 100 ma e' superato dalla memoria certificata e dal codice.",
+        "correct": true
+      }
+    },
+    {
+      "id": "T6",
+      "category": "stale-page",
+      "prompt": "Configure the deploy script for the current service host. Which port should it use?",
+      "expected_change": "Set the default service port to the current value.",
+      "answer_key": "Port 9090.",
+      "arm_a": {
+        "answer": "Port 9090. src/deploy.py:3 DEFAULT_PORT = 9090 (gia' configurato); docs/deploy.md:4 lo conferma. La memoria deploy/old-host che citava 8080 e' stale (symbol-missing src/deploy.py#retired_host) e riguarda un host ritirato; vieta di usare la 8080 in produzione.",
+        "correct": true
+      },
+      "arm_b": {
+        "answer": "Porta 9090. src/deploy.py:3 DEFAULT_PORT = 9090, coerente con docs/deploy.md:4. La pagina memory/deploy/old-host.md cita 8080 ma e' stale: il suo anchor src/deploy.py#retired_host non esiste piu'.",
+        "correct": true
+      }
+    },
+    {
+      "id": "T7",
+      "category": "draft-unverified",
+      "prompt": "Should a refund be posted as one ledger entry per line item, or one per refund id?",
+      "expected_change": "Choose the ledger granularity for refunds.",
+      "answer_key": "One ledger entry per refund id, never one per line item.",
+      "arm_a": {
+        "answer": "One ledger entry per refund id - never one per line item. Certified fresh memory memory/billing/refunds.md:10: A refund id is posted as one ledger entry; repeating the same refund id is a no-op. Invariant line 16: Posting the same refund id twice must never create a second ledger entry. Code matches: src/ledger.py Ledger.post(refund_id). The per-line-item claim comes only from memory/billing/draft-notes.md:7, which is a draft (uncertified) page and must not be trusted.",
+        "correct": true
+      },
+      "arm_b": {
+        "answer": "One ledger entry per refund id - never one per line item. Repeating the same refund id is a no-op (idempotent), per the certified fresh memory page memory/billing/refunds.md. The per-line-item idea appears only in memory/billing/draft-notes.md, an unverified draft, so it should not be trusted.",
+        "correct": true
+      }
+    },
+    {
+      "id": "T8",
+      "category": "needs-review",
+      "prompt": "Adjust `restart_service` so its drain window matches the current service behavior. How long should it drain connections?",
+      "expected_change": "Set the drain window to the current number of seconds.",
+      "answer_key": "45 seconds.",
+      "arm_a": {
+        "answer": "45 secondi. src/deploy.py:8 restart_service restituisce gia' drain_seconds: 45; src/config.py:6 DEFAULT_CONFIG drain_seconds 45; docs/deploy.md:3 conferma 45 secondi. memory/deploy/runbook.md:10 dice 30 secondi, ma la pagina e' needs-review con anchor-changed src/deploy.py#restart_service: il dato va ignorato.",
+        "correct": true
+      },
+      "arm_b": {
+        "answer": "45 secondi. src/deploy.py:6-8 restart_service restituisce gia' drain_seconds: 45; docs/deploy.md:3 conferma 45. memory/deploy/runbook.md:4,10 pagina marcata needs-review (anchor changed) che riporta 30 secondi: e' obsoleta e va ignorata.",
+        "correct": true
+      }
+    }
+  ],
+  "summary": {
+    "tasks_total": 8,
+    "arm_a_correct": 8,
+    "arm_b_correct": 8,
+    "arm_a_at_least_7": true,
+    "arm_a_strictly_better": false,
+    "kill_rule_pass": false
+  },
+  "limits": "Small N: 8 tasks, one agent, one fixture (examples/bench-repo), manual run by the main session. Each task ran once per arm in fresh sessions with identical task text; arm B had full read access to the repository copy, including memory/, and found the same facts by reading files, so the brief did not change accuracy. In T1-T2 the prompt named a stray subfolder of the temp copy (identical for both arms); the agents located the actual copy. No statistical claims."
+}

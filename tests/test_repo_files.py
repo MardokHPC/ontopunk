@@ -116,6 +116,9 @@ class RootFileTests(unittest.TestCase):
             "feedback(root, target, kind)",
             "learn(root, history=200, include=(), exclude=())",
             "onto learn",
+            "onto check --staged",
+            "not a git repository",
+            "docs/gate.md",
             "onto brief",
             "onto search --status",
             "onto feedback <target>",
@@ -152,6 +155,20 @@ class RootFileTests(unittest.TestCase):
             "600",
         ):
             self.assertIn(needle, learn_doc)
+
+    def test_gate_document(self):
+        gate_doc = self.read("docs/gate.md")
+        for needle in (
+            "onto check --staged",
+            "python -m ontopunk check --staged",
+            "set -eu",
+            ".git/hooks/pre-commit",
+            ".git/qprotocol/hooks",
+            "qp check --staged",
+            "--no-verify",
+            "never writes",
+        ):
+            self.assertIn(needle, gate_doc)
 
     def test_examples_mini_layout(self):
         mini = support.ROOT / "examples" / "mini"

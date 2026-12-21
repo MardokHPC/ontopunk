@@ -52,7 +52,11 @@ PAGE_SUMMARY = {
 }
 LINT_FINDING = {"path": STR, "line": INT, "message": STR}
 VIOLATION = {"page": STR, "rule": ENUM("needs-review", "stale"), "reasons": [STR]}
-WARNING = {"page": STR, "rule": ENUM("unresolved-anchor"), "reasons": [STR]}
+WARNING = {
+    "page": STR,
+    "rule": ENUM("unresolved-anchor", "needs-review", "stale"),
+    "reasons": [STR],
+}
 PENDING = {"notes": INT, "snippets": INT, "total": INT}
 COMPONENTS = {
     "phrase": INT,
@@ -240,7 +244,7 @@ SCHEMAS = {
     "ontopunk.check/1": {
         "schema": ("const", "ontopunk.check/1"),
         "ok": BOOL,
-        "snapshot": STR,
+        "snapshot": ENUM("worktree", "index"),
         "committed": BOOL,
         "violations": [VIOLATION],
         "warnings": [WARNING],
@@ -726,6 +730,42 @@ class PayloadSchemaTests(unittest.TestCase):
             with self.subTest(schema=payload.get("schema")):
                 validate(payload, self)
 
+    def test_m5_staged_check_payloads_match_schema(self):
+        root = support.make_git_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "src/a.py": "def f():\n    return 1\n",
+                "memory/d/p.md": support.certified_page(
+                    ["src/a.py#f"],
+                    {"src/a.py": "def f():\n    return 1\n"},
+                    title="P",
+                    owner="team",
+                ),
+            },
+        )
+        fresh = service.check(root, staged=True)
+        validate(fresh, self)
+        self.assertTrue(fresh["ok"])
+        self.assertEqual(fresh["snapshot"], "index")
+        self.assertTrue(fresh["committed"])
+        support.write_file(root, "src/a.py", "def f():\n    return 2\n")
+        support.git_run(["add", "src/a.py"], root, support.git_env(self))
+        violation = service.check(root, staged=True)
+        validate(violation, self)
+        self.assertFalse(violation["ok"])
+        self.assertEqual(violation["violations"][0]["rule"], "needs-review")
+        for rule in ("needs-review", "stale"):
+            synthetic = jsonfmt.check(
+                False,
+                "index",
+                True,
+                [{"page": "d/p", "rule": rule, "reasons": ["body-changed"]}],
+                [{"page": "d/q", "rule": rule, "reasons": ["anchor-missing src/x.py"]}],
+                [],
+            )
+            validate(synthetic, self)
+
     def test_m4_learn_payloads_match_schema(self):
         root = support.make_git_repo(
             self,
@@ -1085,6 +1125,38 @@ class CliParityTests(unittest.TestCase):
             support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
         )
 
+    def test_cli_json_equals_service_payload_for_staged_check(self):
+        root = support.make_git_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "src/a.py": "def f():\n    return 1\n",
+                "memory/d/p.md": support.certified_page(
+                    ["src/a.py#f"],
+                    {"src/a.py": "def f():\n    return 1\n"},
+                    title="P",
+                    owner="team",
+                ),
+            },
+        )
+        fresh = service.check(root, staged=True)
+        self.assert_cli_equals(
+            ["check", "--staged", "--json"], root, fresh, 0
+        )
+        support.write_file(root, "src/a.py", "def f():\n    return 2\n")
+        support.git_run(["add", "src/a.py"], root, support.git_env(self))
+        violation = service.check(root, staged=True)
+        self.assert_cli_equals(
+            ["check", "--staged", "--json"], root, violation, 1
+        )
+        self.assertEqual(
+            violation["violations"][0]["rule"], "needs-review"
+        )
+        self.assertEqual(
+            violation["violations"][0]["reasons"],
+            ["anchor-changed src/a.py#f"],
+        )
+
     def test_cli_learn_errors_and_argparse(self):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
         cases = [
@@ -1215,6 +1287,7 @@ class CliParityTests(unittest.TestCase):
             ["domain", "--json"],
             ["domain", "list", "--json"],
             ["check", "--json"],
+            ["check", "--staged", "--json"],
             ["learn", "--json"],
         ):
             with self.subTest(args=args):

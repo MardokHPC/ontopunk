@@ -93,7 +93,7 @@ class HelpAndUsageTests(unittest.TestCase):
             ["page"],
             ["candidates", "--status"],
             ["graph", "--domain"],
-            ["check", "--staged"],
+            ["check", "--bogus"],
             ["review", "--bogus"],
             ["domain", "bogus"],
             ["domain", "show"],

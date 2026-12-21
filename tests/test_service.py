@@ -548,13 +548,15 @@ class CheckAndReadSemanticsTests(unittest.TestCase):
                 raised.exception.message, "memory/ not found (run onto init)"
             )
 
-    def test_check_staged_raises_exit_2(self):
+    def test_check_staged_requires_memory(self):
         root = support.make_temp_dir(self)
         with self.assertRaises(model.OntoError) as raised:
             service.check(root, staged=True)
         self.assertEqual(raised.exception.category, "cannot-judge")
         self.assertEqual(raised.exception.exit_code, 2)
-        self.assertIn("available from M5", raised.exception.message)
+        self.assertEqual(
+            raised.exception.message, "memory/ not found (run onto init)"
+        )
 
     def test_empty_memory_passes(self):
         root = support.make_temp_dir(self)

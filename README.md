@@ -8,11 +8,11 @@ Local plain-text memory scaffold for repositories worked on by coding agents: tr
 
 | What you might assume | What is true now |
 |---|---|
-| It is a finished product | It is `0.1.0`, unreleased. M1–M6 are delivered: core and CLI, page format, anchors, freshness, candidates and certification, ranking, brief, search, feedback, learn, the commit gate, ontopunk's own memory, docs and packaging. M7 benchmarks are not run yet; the desktop app is not built. |
+| It is a finished product | It is `0.1.0`, unreleased. M1–M7 are delivered: core and CLI, page format, anchors, freshness, candidates and certification, ranking, brief, search, feedback, learn, the commit gate, ontopunk's own memory, docs, packaging, and the M7 benchmarks and dogfooding proof. The M7 kill criterion fired on the agent A/B (arm A 8/8 vs arm B 8/8): no v1.0 release, M8 and M9 are not started, and the repository stays as a Q-PROTOKOL showcase and research note. |
 | It beats existing tools on capability | No. Swimm (code-coupled docs with a verify gate) plus Letta or Claude Code auto memory already cover the pieces. The bet is packaging and workflow: one repo-local, zero-dependency tool with human-only certification, content-hash freshness and a commit gate, not a capability no one else has. |
-| The brief makes agents better | Not measured yet. The 8-task A/B on `examples/bench-repo` is M7, and no number is quoted until `docs/bench/` holds the raw results. If the M7 kill criterion fails, v1.0 is not released and the negative result is recorded in Limits. |
+| The brief makes agents better | Measured in M7: arm A 8/8 vs arm B 8/8 on 8 tasks, no measured advantage. The kill criterion (arm A >= 7/8 and strictly better than arm B) failed, so no v1.0 is released; the raw result is [docs/bench/agent_ab.json](docs/bench/agent_ab.json). |
 | There is a desktop app | Not yet. `onto ui` is reserved and exits 2 with `onto: ui is available from M9`. The Tauri + React + React Flow app is the M9 design in [docs/ui.md](docs/ui.md). |
-| CI is green | The workflow exists and has not run on GitHub (this repository has no remote yet); the same commands pass locally on Windows. |
+| CI is green | The workflow exists and has not run on GitHub (this repository has no remote yet). Locally the unittest suite and `tests/bench_gate.py` pass; `tests/bench_agent_score.py` exits 1 on the committed A/B because the kill-rule threshold is not met. |
 | Python 3.8 is tested | The source is guarded by a Python 3.8 grammar check in `tests/check_repo.py` and CI declares a 3.8 leg, but that leg has not run on GitHub and Python 3.8 is not installed on the development machine. |
 
 ## What it is
@@ -83,7 +83,7 @@ With the pre-commit delegate installed ([docs/gate.md](docs/gate.md)), every com
 - **Only hashes are stored, not snapshots.** The anchor panel shows the current `git diff HEAD -- <path>` or the last commit, not a diff against the certified bytes.
 - **Index and working tree differ.** `onto check --staged` judges the git index; `onto check` and the app show the working tree. `git commit --no-verify` bypasses the gate and is not logged. Installing the pre-commit delegate is a local human step; ontopunk never writes `.git/hooks` or `.git/qprotocol`.
 - **The learned layer is regex extraction, not understanding.** Snippets and notes are candidates, never facts, until a human certifies them. `included` counts what a brief printed and `feedback` what a human reported; nothing observes the model.
-- **No evidence yet that the brief helps an agent.** The 8-task A/B is M7. If the M7 kill criterion fails, no v1.0 is released and the negative result is recorded here.
+- **The brief did not show an advantage in the M7 A/B; the kill criterion fired.** 8 tasks on `examples/bench-repo`, one fresh session per arm per task: arm A (starts with `onto brief --task "<prompt>"`) 8/8, arm B (same task text, no brief) 8/8. Arm B had full read access to the repository copy, including `memory/`, and flagged stale, draft and needs-review pages itself. One agent (dev subagent, model `opencode-go/deepseek-v4.1-flash`), one fixture, one run per arm per task: small N, no statistical claims. Kill criterion (b) requires arm A >= 7/8 and strictly better than arm B; it failed, so no v1.0 is released, M8 is not started, and the repository stays as a Q-PROTOKOL showcase and research note; a reduced 0.x release would be a new explicit decision of the user. The gate benchmark passed 23/23 with 0 wrong blocks and 0 wrong allows, and the dogfood commit block was fixed: a real commit (`fcc93b6`, deduplicating git subprocess error handling in `ontopunk/core/gitscan.py`) was blocked by `onto check --staged` (`gate/commit-gate` needs-review, `anchor-changed ontopunk/core/gitscan.py#staged_changed_paths`), then re-certified and committed.
 - **Python 3.8 and other operating systems are not verified locally.** The 3.8 grammar check and the CI matrix exist; the CI workflow has never run on GitHub, and only Windows was exercised on the development machine.
 - **No desktop app yet.** `onto ui` exits 2 with `onto: ui is available from M9`; the app is designed in [docs/ui.md](docs/ui.md).
 - **`onto learn` is not a secret scanner.** It skips binary files, files over 1 MiB, `.env*`, secret-like paths and private-key blocks, but review what you commit.
@@ -95,12 +95,15 @@ With the pre-commit delegate installed ([docs/gate.md](docs/gate.md)), every com
 python -m compileall -q ontopunk tests
 python tests/check_repo.py
 python -m unittest discover -s tests -p "test_*.py"
+python tests/bench_gate.py
+python tests/bench_agent_score.py
 ```
 
 - **Tests:** stdlib `unittest`, offline and deterministic (no wall-clock, no unseeded randomness, no network). Contract tests lock every JSON envelope; architecture tests keep `core/` free of `cli/` and UI imports and keep `cli/` from writing project files.
 - **Hygiene:** `tests/check_repo.py` compiles every Python source under `ontopunk/`, `tests/` and `examples/` against the Python 3.8 grammar, checks tracked file names for local-layer names and `.onto/`/`Qbench/` paths, scans tracked text for drive-letter paths, non-noreply email addresses and copyright holders other than the public handle, and verifies that relative Markdown links in `README.md` and `docs/` resolve.
-- **CI:** `.github/workflows/ci.yml` defines a `check` job and a `test` matrix (ubuntu-latest, windows-latest and macos-latest on Python 3.12; ubuntu-22.04 on Python 3.8). The workflow has not run on GitHub yet; the same commands pass locally.
-- **No unmeasured numbers:** this README quotes no benchmark or test-count number. Measured numbers arrive with `docs/bench/` in M7; run the commands above for the current test count.
+- **CI:** `.github/workflows/ci.yml` defines a `check` job and a `test` matrix (ubuntu-latest, windows-latest and macos-latest on Python 3.12; ubuntu-22.04 on Python 3.8), and the `test` job runs the unittest suite, `python tests/bench_gate.py` and `python tests/bench_agent_score.py`. The workflow has not run on GitHub yet; locally the unittest suite and the gate benchmark pass, and the A/B score check exits 1 by design on the failed result.
+- **Measured numbers (M7, raw data in `docs/bench/`):** gate benchmark 23/23 matched (13 anchor-touch, 6 benign, 4 re-certify; 0 wrong blocks, 0 wrong allows) — [docs/bench/gate.json](docs/bench/gate.json). Brief benchmark: 8 tasks at `max_chars` 6000, rendered 1250..3151 chars, memory 351..1212 chars, 0 truncated, 0 omitted — [docs/bench/brief.json](docs/bench/brief.json). Agent A/B: arm A 8/8 vs arm B 8/8, threshold failed — [docs/bench/agent_ab.json](docs/bench/agent_ab.json).
+- **Bench commands:** `python tests/bench_gate.py` rebuilds the gate benchmark from `examples/bench-repo` in temporary repositories and passes (23/23 matched, exit 0); with `--brief` it also rebuilds `docs/bench/brief.json`. `python tests/bench_agent_score.py` validates `docs/bench/agent_ab.json` and exits 1 on the committed result because the kill-rule threshold is not met — the honest signal.
 
 ## Repository structure
 
@@ -110,18 +113,18 @@ ontopunk/
 ├── ontopunk/cli/           # thin argparse front end and text renderers
 ├── memory/                 # ontopunk's own tracked memory pages (dogfooding)
 ├── examples/mini/          # smallest copy-paste project with memory/ and code anchors
-├── examples/bench-repo/    # M7 benchmark fixture: tasks and answer key
-├── docs/                   # contracts.md, format.md, freshness.md, ranking.md, learn.md, gate.md, ui.md
+├── examples/bench-repo/    # M7 benchmark fixture: tasks, answer key and seeded gate cases (bench/gate_cases.json)
+├── docs/                   # contracts.md, format.md, freshness.md, ranking.md, learn.md, gate.md, ui.md; bench/ (gate.json, brief.json, agent_ab.json)
 ├── showcase/               # dated development showcase: README.md index, entries, screenshots
 ├── assets/badges/          # local static SVG badges used by this README
-├── tests/                  # unittest suite, contract and architecture tests, check_repo.py, fixtures
+├── tests/                  # unittest suite, contract and architecture tests, check_repo.py, bench_gate.py, bench_agent_score.py, fixtures
 ├── .github/workflows/ci.yml
 ├── pyproject.toml          # setuptools, requires-python >= 3.8, dependencies = [], script onto
 ├── README.md  CHANGELOG.md  CONTRIBUTING.md  LICENSE
 └── .gitignore .gitattributes
 ```
 
-- Docs: [contracts](docs/contracts.md) (service API and JSON payloads), [format](docs/format.md), [freshness](docs/freshness.md), [ranking](docs/ranking.md), [learn](docs/learn.md), [gate](docs/gate.md), [desktop app design](docs/ui.md).
+- Docs: [contracts](docs/contracts.md) (service API and JSON payloads), [format](docs/format.md), [freshness](docs/freshness.md), [ranking](docs/ranking.md), [learn](docs/learn.md), [gate](docs/gate.md), [desktop app design](docs/ui.md). M7 benchmarks: [gate.json](docs/bench/gate.json), [brief.json](docs/bench/brief.json), [agent_ab.json](docs/bench/agent_ab.json).
 - Example: [examples/mini/README.md](examples/mini/README.md). Memory format notes: [memory/README.md](memory/README.md). Development showcase: [showcase/README.md](showcase/README.md).
 - Packaging: [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [LICENSE](LICENSE) (MIT).
   Copyright (c) 2026 MardokHPC
@@ -129,4 +132,4 @@ ontopunk/
 
 ## Roadmap
 
-`0.1.0` is the current unreleased line (M1–M6). M7 adds benchmarks and the dogfooding proof in `docs/bench/` and applies the kill criterion; M8 tags `v1.0.0` (agent-facing product); M9 builds the Tauri + React + React Flow desktop app and ships `v1.1.0` (design: [docs/ui.md](docs/ui.md), not built yet). Tags and releases are published only with green CI on that commit and the user's go.
+`0.1.0` is the current unreleased line (M1–M7). M7 closed with the kill criterion fired on the agent A/B (arm A 8/8 vs arm B 8/8): no v1.0 release, M8 is not started, and the repository stays as a Q-PROTOKOL showcase and research note. A reduced 0.x release would be a new explicit decision of the user. M9 (Tauri + React + React Flow desktop app, `v1.1.0`) starts only after M8; its design is [docs/ui.md](docs/ui.md) and it is not built yet. Tags and releases are published only with green CI on that commit and the user's go.

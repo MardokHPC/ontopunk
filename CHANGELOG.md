@@ -3,10 +3,10 @@
 All notable changes to ontopunk are documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic
-Versioning. The package version is `0.1.0` (unreleased). Release headings for
-`1.0.0` (planned at M8, agent-facing product) and `1.1.0` (planned at M9,
-desktop app) are added when those milestones ship; no release is claimed
-before its tag.
+Versioning. The package version is `0.1.0` (unreleased). The M7 kill criterion
+fired, so no `1.0.0` release is planned; `1.1.0` (M9 desktop app) starts only
+after M8. Release headings are added only when a milestone ships; no release
+is claimed before its tag.
 
 ## [Unreleased]
 
@@ -65,10 +65,34 @@ before its tag.
 - Repository hygiene check `tests/check_repo.py` (Python 3.8 grammar guard,
   tracked-file scan for layer paths, machine paths and personal emails,
   relative Markdown link check).
+- Benchmarks (M7): `tests/bench_gate.py` builds temporary repositories from
+  `examples/bench-repo`, applies the 23 seeded staged diffs in
+  `examples/bench-repo/bench/gate_cases.json` (13 anchor-touch, 6 benign,
+  4 re-certify), runs the real CLI `check --staged` and writes
+  `docs/bench/gate.json`: 23/23 matched, 0 wrong blocks, 0 wrong allows.
+  With `--brief` it writes `docs/bench/brief.json`: 8 tasks at `max_chars`
+  6000, rendered 1250..3151 chars, memory 351..1212 chars, 0 truncated,
+  0 omitted. `tests/bench_agent_score.py` validates `docs/bench/agent_ab.json`
+  schema and thresholds (exit 0/1). The CI `test` job runs both scripts.
+- Agent A/B and failed kill criterion (M7): 8 tasks, one fresh session per arm
+  per task (16 sessions, same agent `dev subagent` and model
+  `opencode-go/deepseek-v4.1-flash`), arm A starting with
+  `onto brief --task "<prompt>"`, arm B with the same task text and no brief.
+  Result: arm A 8/8, arm B 8/8; the kill criterion (arm A >= 7/8 and strictly
+  better than arm B) failed. No `1.0.0` release; `tests/bench_agent_score.py`
+  exits 1 on the committed result. M8 is not started and the repository stays
+  as a Q-PROTOKOL showcase and research note; a reduced 0.x release would be a
+  new explicit decision of the user.
+- Dogfooding proof (M7): a real commit (`fcc93b6`, deduplicating git
+  subprocess error handling in `ontopunk/core/gitscan.py`) was blocked by
+  `onto check --staged` (`gate/commit-gate` needs-review, reason
+  `anchor-changed ontopunk/core/gitscan.py#staged_changed_paths`), fixed by
+  re-certifying `memory/gate/commit-gate.md` and staging it (`check --staged`
+  exit 0), then committed; a brief used in the task named `gate/commit-gate`
+  and its needs-review warning.
 
 ### Planned
 
-- M7: benchmarks and dogfooding proof in `docs/bench/`, with the kill
-  criterion applied to the committed results.
-- M8: release `1.0.0`, agent-facing product.
-- M9: Tauri + React + React Flow desktop app, release `1.1.0`.
+- M8: not started; after the failed M7 kill criterion no `1.0.0` release is
+  planned. A reduced 0.x release would be a new explicit decision of the user.
+- M9: Tauri + React + React Flow desktop app, starts only after M8.

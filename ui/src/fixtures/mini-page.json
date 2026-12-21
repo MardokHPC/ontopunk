@@ -1,0 +1,104 @@
+{
+  "schema": "ontopunk.page/1",
+  "id": "billing/refunds",
+  "domain": "billing",
+  "slug": "refunds",
+  "path": "memory/billing/refunds.md",
+  "state": "fresh",
+  "reasons": [],
+  "header": {
+    "title": "Refund lifecycle",
+    "owner": "billing-team",
+    "status": "certified",
+    "anchors": [
+      "src/refunds.py#RefundLedger.apply",
+      "src/refunds.py#retry_delay"
+    ],
+    "sources": [
+      "src/refunds.py"
+    ],
+    "certified_anchors": [
+      "src/refunds.py#RefundLedger.apply=a7b37baf02e5",
+      "src/refunds.py#retry_delay=a7b37baf02e5"
+    ],
+    "certified_body": "08a36d2d3df2",
+    "certified_commit": null
+  },
+  "sections": [
+    {
+      "name": "Facts",
+      "heading": "## Facts",
+      "line": 10,
+      "lines": [
+        {
+          "line": 11,
+          "text": "- Refunds are posted through `RefundLedger.apply`; the ledger is the source of truth."
+        },
+        {
+          "line": 12,
+          "text": "- Retries wait through `retry_delay`, capped at 60 seconds per attempt."
+        }
+      ]
+    },
+    {
+      "name": "Decisions",
+      "heading": "## Decisions",
+      "line": 13,
+      "lines": [
+        {
+          "line": 14,
+          "text": "- A refund is posted exactly once per refund id."
+        }
+      ]
+    },
+    {
+      "name": "Invariants and traps",
+      "heading": "## Invariants and traps",
+      "line": 15,
+      "lines": [
+        {
+          "line": 16,
+          "text": "- `RefundLedger.apply` must stay safe to call twice with the same refund id."
+        }
+      ]
+    },
+    {
+      "name": "Open questions",
+      "heading": "## Open questions",
+      "line": 17,
+      "lines": [
+        {
+          "line": 18,
+          "text": "- Whether refunds older than 180 days need manual approval (owner: finance)."
+        }
+      ]
+    }
+  ],
+  "anchors": [
+    {
+      "anchor": "src/refunds.py#RefundLedger.apply",
+      "path": "src/refunds.py",
+      "symbol": "RefundLedger.apply",
+      "state": "fresh",
+      "exists": true,
+      "reasons": [],
+      "anchor_view": {
+        "kind": "none",
+        "text": null
+      }
+    },
+    {
+      "anchor": "src/refunds.py#retry_delay",
+      "path": "src/refunds.py",
+      "symbol": "retry_delay",
+      "state": "fresh",
+      "exists": true,
+      "reasons": [],
+      "anchor_view": {
+        "kind": "none",
+        "text": null
+      }
+    }
+  ],
+  "lint": []
+}

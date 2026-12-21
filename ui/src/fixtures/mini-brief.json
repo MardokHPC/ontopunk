@@ -1,0 +1,85 @@
+{
+  "schema": "ontopunk.brief/1",
+  "task": "refund retry delay",
+  "domain": null,
+  "max_chars": 6000,
+  "counts": {
+    "pages": 2,
+    "certified": 1,
+    "draft": 1,
+    "needs_review": 0,
+    "stale": 0,
+    "candidates": 0
+  },
+  "markdown": "# ontopunk brief\n\nTask: refund retry delay\nMemory: 2 pages (1 certified, 1 draft, 0 needs-review, 0 stale), 0 pending candidates\n\n## Certified memory\n### billing/refunds \u2014 Refund lifecycle [certified, fresh]\nOwner: billing-team | Anchors: src/refunds.py#RefundLedger.apply, src/refunds.py#retry_delay\n## Facts\nSource: memory/billing/refunds.md:10\n- Refunds are posted through `RefundLedger.apply`; the ledger is the source of truth.\nSource: memory/billing/refunds.md:11\n- Retries wait through `retry_delay`, capped at 60 seconds per attempt.\nSource: memory/billing/refunds.md:12\n## Decisions\nSource: memory/billing/refunds.md:13\n- A refund is posted exactly once per refund id.\nSource: memory/billing/refunds.md:14\n## Invariants and traps\nSource: memory/billing/refunds.md:15\n- `RefundLedger.apply` must stay safe to call twice with the same refund id.\nSource: memory/billing/refunds.md:16\n## Open questions\nSource: memory/billing/refunds.md:17\n- Whether refunds older than 180 days need manual approval (owner: finance).\nSource: memory/billing/refunds.md:18\n\n## Draft memory (not certified)\n### billing/notes \u2014 Refund retry policy [draft, draft]\nOwner: billing-team | Anchors: src/refunds.py\nRetry delays double per attempt and cap at 60 seconds. Confirm this against the queue configuration before certifying.\nSource: memory/billing/notes.md:7\n\n## Learned candidates (unverified)\n(none)\n\n## Omitted (budget)\n(none)\n",
+  "items": [
+    {
+      "id": "billing/notes",
+      "kind": "page",
+      "status": "draft",
+      "tier": 1,
+      "state": "draft",
+      "title": "Refund retry policy",
+      "body": "Retry delays double per attempt and cap at 60 seconds. Confirm this against the queue configuration before certifying.",
+      "source": "memory/billing/notes.md",
+      "anchors": [
+        "src/refunds.py"
+      ],
+      "reasons": [],
+      "score": 24,
+      "components": {
+        "phrase": 0,
+        "title": 20,
+        "body": 4,
+        "anchors": 0,
+        "tokens": 0,
+        "note_reference": 0
+      },
+      "citations": [
+        "memory/billing/notes.md:7"
+      ],
+      "unverified": false,
+      "truncated": false
+    },
+    {
+      "id": "billing/refunds",
+      "kind": "page",
+      "status": "certified",
+      "tier": 2,
+      "state": "fresh",
+      "title": "Refund lifecycle",
+      "body": "## Facts\n- Refunds are posted through `RefundLedger.apply`; the ledger is the source of truth.\n- Retries wait through `retry_delay`, capped at 60 seconds per attempt.\n## Decisions\n- A refund is posted exactly once per refund id.\n## Invariants and traps\n- `RefundLedger.apply` must stay safe to call twice with the same refund id.\n## Open questions\n- Whether refunds older than 180 days need manual approval (owner: finance).",
+      "source": "memory/billing/refunds.md",
+      "anchors": [
+        "src/refunds.py#RefundLedger.apply",
+        "src/refunds.py#retry_delay"
+      ],
+      "reasons": [],
+      "score": 22,
+      "components": {
+        "phrase": 0,
+        "title": 10,
+        "body": 12,
+        "anchors": 0,
+        "tokens": 0,
+        "note_reference": 0
+      },
+      "citations": [
+        "memory/billing/refunds.md:10",
+        "memory/billing/refunds.md:11",
+        "memory/billing/refunds.md:12",
+        "memory/billing/refunds.md:13",
+        "memory/billing/refunds.md:14",
+        "memory/billing/refunds.md:15",
+        "memory/billing/refunds.md:16",
+        "memory/billing/refunds.md:17",
+        "memory/billing/refunds.md:18"
+      ],
+      "unverified": false,
+      "truncated": false
+    }
+  ],
+  "omitted": [],
+  "warnings": [],
+  "lint_errors": 0
+}

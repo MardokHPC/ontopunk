@@ -1,0 +1,60 @@
+{
+  "schema": "ontopunk.review/1",
+  "counts": {
+    "pages": 2,
+    "fresh": 1,
+    "needs_review": 0,
+    "stale": 0,
+    "draft": 1
+  },
+  "domains": [
+    {
+      "name": "billing",
+      "steward": "billing-team",
+      "scope": "Refunds and ledger posting.",
+      "counts": {
+        "pages": 2,
+        "fresh": 1,
+        "needs_review": 0,
+        "stale": 0,
+        "draft": 1
+      }
+    }
+  ],
+  "by_state": {
+    "fresh": [
+      {
+        "id": "billing/refunds",
+        "domain": "billing",
+        "slug": "refunds",
+        "path": "memory/billing/refunds.md",
+        "title": "Refund lifecycle",
+        "owner": "billing-team",
+        "status": "certified",
+        "state": "fresh",
+        "reasons": []
+      }
+    ],
+    "needs_review": [],
+    "stale": [],
+    "draft": [
+      {
+        "id": "billing/notes",
+        "domain": "billing",
+        "slug": "notes",
+        "path": "memory/billing/notes.md",
+        "title": "Refund retry policy",
+        "owner": "billing-team",
+        "status": "draft",
+        "state": "draft",
+        "reasons": []
+      }
+    ]
+  },
+  "pending_candidates": {
+    "notes": 0,
+    "snippets": 0,
+    "total": 0
+  },
+  "lint": []
+}

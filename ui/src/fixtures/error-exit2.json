@@ -1,0 +1,6 @@
+{
+  "schema": "ontopunk.error/1",
+  "category": "cannot-judge",
+  "message": "unknown page: billing/missing",
+  "exit_code": 2
+}

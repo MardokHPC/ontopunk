@@ -1,0 +1,99 @@
+{
+  "schema": "ontopunk.graph/1",
+  "domain_filter": null,
+  "nodes": [
+    {
+      "id": "domain:billing",
+      "type": "domain",
+      "label": "billing",
+      "name": "billing",
+      "steward": "billing-team",
+      "scope": "Refunds and ledger posting."
+    },
+    {
+      "id": "page:billing/notes",
+      "type": "page",
+      "label": "Refund retry policy",
+      "page": "billing/notes",
+      "domain": "billing",
+      "slug": "notes",
+      "path": "memory/billing/notes.md",
+      "title": "Refund retry policy",
+      "status": "draft",
+      "state": "draft",
+      "reasons": []
+    },
+    {
+      "id": "page:billing/refunds",
+      "type": "page",
+      "label": "Refund lifecycle",
+      "page": "billing/refunds",
+      "domain": "billing",
+      "slug": "refunds",
+      "path": "memory/billing/refunds.md",
+      "title": "Refund lifecycle",
+      "status": "certified",
+      "state": "fresh",
+      "reasons": []
+    },
+    {
+      "id": "anchor:src/refunds.py",
+      "type": "anchor",
+      "label": "src/refunds.py",
+      "anchor": "src/refunds.py",
+      "path": "src/refunds.py",
+      "symbol": null,
+      "missing": false
+    },
+    {
+      "id": "anchor:src/refunds.py#RefundLedger.apply",
+      "type": "anchor",
+      "label": "src/refunds.py#RefundLedger.apply",
+      "anchor": "src/refunds.py#RefundLedger.apply",
+      "path": "src/refunds.py",
+      "symbol": "RefundLedger.apply",
+      "missing": false
+    },
+    {
+      "id": "anchor:src/refunds.py#retry_delay",
+      "type": "anchor",
+      "label": "src/refunds.py#retry_delay",
+      "anchor": "src/refunds.py#retry_delay",
+      "path": "src/refunds.py",
+      "symbol": "retry_delay",
+      "missing": false
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:domain:billing->page:billing/notes",
+      "source": "domain:billing",
+      "target": "page:billing/notes",
+      "kind": "domain-page"
+    },
+    {
+      "id": "edge:domain:billing->page:billing/refunds",
+      "source": "domain:billing",
+      "target": "page:billing/refunds",
+      "kind": "domain-page"
+    },
+    {
+      "id": "edge:page:billing/notes->anchor:src/refunds.py",
+      "source": "page:billing/notes",
+      "target": "anchor:src/refunds.py",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:billing/refunds->anchor:src/refunds.py#RefundLedger.apply",
+      "source": "page:billing/refunds",
+      "target": "anchor:src/refunds.py#RefundLedger.apply",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:billing/refunds->anchor:src/refunds.py#retry_delay",
+      "source": "page:billing/refunds",
+      "target": "anchor:src/refunds.py#retry_delay",
+      "kind": "page-anchor"
+    }
+  ]
+}

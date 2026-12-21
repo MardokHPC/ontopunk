@@ -1,0 +1,31 @@
+{
+  "schema": "ontopunk.check/1",
+  "ok": false,
+  "snapshot": "worktree",
+  "committed": false,
+  "violations": [
+    {
+      "page": "deploy/old-host",
+      "rule": "stale",
+      "reasons": [
+        "symbol-missing src/deploy.py#retired_host"
+      ]
+    },
+    {
+      "page": "deploy/runbook",
+      "rule": "needs-review",
+      "reasons": [
+        "anchor-changed src/deploy.py#restart_service"
+      ]
+    },
+    {
+      "page": "ingest/legacy",
+      "rule": "stale",
+      "reasons": [
+        "anchor-missing src/legacy_import.py"
+      ]
+    }
+  ],
+  "warnings": [],
+  "lint": []
+}

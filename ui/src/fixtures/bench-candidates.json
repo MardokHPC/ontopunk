@@ -1,0 +1,11 @@
+{
+  "schema": "ontopunk.candidates/1",
+  "status_filter": null,
+  "counts": {
+    "pending": 0,
+    "promoted": 0,
+    "dismissed": 0,
+    "total": 0
+  },
+  "candidates": []
+}

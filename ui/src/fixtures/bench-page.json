@@ -1,0 +1,106 @@
+{
+  "schema": "ontopunk.page/1",
+  "id": "deploy/runbook",
+  "domain": "deploy",
+  "slug": "runbook",
+  "path": "memory/deploy/runbook.md",
+  "state": "needs-review",
+  "reasons": [
+    "anchor-changed src/deploy.py#restart_service"
+  ],
+  "header": {
+    "title": "Service restart runbook",
+    "owner": "deploy-team",
+    "status": "certified",
+    "anchors": [
+      "src/deploy.py#restart_service",
+      "src/config.py#load_config"
+    ],
+    "sources": [],
+    "certified_anchors": [
+      "src/deploy.py#restart_service=6b2685d39629",
+      "src/config.py#load_config=d1b2df3c3337"
+    ],
+    "certified_body": "79fc73a4d41f",
+    "certified_commit": null
+  },
+  "sections": [
+    {
+      "name": "Facts",
+      "heading": "## Facts",
+      "line": 9,
+      "lines": [
+        {
+          "line": 10,
+          "text": "- `restart_service` drains open connections for 30 seconds before stopping the service."
+        },
+        {
+          "line": 11,
+          "text": "- Service configuration is read through `load_config` in `src/config.py`."
+        }
+      ]
+    },
+    {
+      "name": "Decisions",
+      "heading": "## Decisions",
+      "line": 12,
+      "lines": [
+        {
+          "line": 13,
+          "text": "- Restarts drain connections before stopping the process."
+        }
+      ]
+    },
+    {
+      "name": "Invariants and traps",
+      "heading": "## Invariants and traps",
+      "line": 14,
+      "lines": [
+        {
+          "line": 15,
+          "text": "- Do not stop the service before the drain window finishes."
+        }
+      ]
+    },
+    {
+      "name": "Open questions",
+      "heading": "## Open questions",
+      "line": 16,
+      "lines": [
+        {
+          "line": 17,
+          "text": "- None."
+        }
+      ]
+    }
+  ],
+  "anchors": [
+    {
+      "anchor": "src/deploy.py#restart_service",
+      "path": "src/deploy.py",
+      "symbol": "restart_service",
+      "state": "changed",
+      "exists": true,
+      "reasons": [
+        "anchor-changed src/deploy.py#restart_service"
+      ],
+      "anchor_view": {
+        "kind": "none",
+        "text": null
+      }
+    },
+    {
+      "anchor": "src/config.py#load_config",
+      "path": "src/config.py",
+      "symbol": "load_config",
+      "state": "fresh",
+      "exists": true,
+      "reasons": [],
+      "anchor_view": {
+        "kind": "none",
+        "text": null
+      }
+    }
+  ],
+  "lint": []
+}

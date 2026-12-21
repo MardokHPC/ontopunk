@@ -1,0 +1,260 @@
+{
+  "schema": "ontopunk.graph/1",
+  "domain_filter": null,
+  "nodes": [
+    {
+      "id": "domain:billing",
+      "type": "domain",
+      "label": "billing",
+      "name": "billing",
+      "steward": "billing-team",
+      "scope": "Refund posting, ledger entries and retry limits."
+    },
+    {
+      "id": "domain:deploy",
+      "type": "domain",
+      "label": "deploy",
+      "name": "deploy",
+      "steward": "deploy-team",
+      "scope": "Service restarts, drain timing and listening ports."
+    },
+    {
+      "id": "domain:ingest",
+      "type": "domain",
+      "label": "ingest",
+      "name": "ingest",
+      "steward": "ingest-team",
+      "scope": "Batch parsing, quarantine rules and legacy importer history."
+    },
+    {
+      "id": "page:billing/draft-notes",
+      "type": "page",
+      "label": "Draft refund notes",
+      "page": "billing/draft-notes",
+      "domain": "billing",
+      "slug": "draft-notes",
+      "path": "memory/billing/draft-notes.md",
+      "title": "Draft refund notes",
+      "status": "draft",
+      "state": "draft",
+      "reasons": []
+    },
+    {
+      "id": "page:billing/refunds",
+      "type": "page",
+      "label": "Refund posting rules",
+      "page": "billing/refunds",
+      "domain": "billing",
+      "slug": "refunds",
+      "path": "memory/billing/refunds.md",
+      "title": "Refund posting rules",
+      "status": "certified",
+      "state": "fresh",
+      "reasons": []
+    },
+    {
+      "id": "page:deploy/old-host",
+      "type": "page",
+      "label": "Retired host configuration",
+      "page": "deploy/old-host",
+      "domain": "deploy",
+      "slug": "old-host",
+      "path": "memory/deploy/old-host.md",
+      "title": "Retired host configuration",
+      "status": "certified",
+      "state": "stale",
+      "reasons": [
+        "symbol-missing src/deploy.py#retired_host"
+      ]
+    },
+    {
+      "id": "page:deploy/runbook",
+      "type": "page",
+      "label": "Service restart runbook",
+      "page": "deploy/runbook",
+      "domain": "deploy",
+      "slug": "runbook",
+      "path": "memory/deploy/runbook.md",
+      "title": "Service restart runbook",
+      "status": "certified",
+      "state": "needs-review",
+      "reasons": [
+        "anchor-changed src/deploy.py#restart_service"
+      ]
+    },
+    {
+      "id": "page:ingest/batches",
+      "type": "page",
+      "label": "Batch parsing rules",
+      "page": "ingest/batches",
+      "domain": "ingest",
+      "slug": "batches",
+      "path": "memory/ingest/batches.md",
+      "title": "Batch parsing rules",
+      "status": "certified",
+      "state": "fresh",
+      "reasons": []
+    },
+    {
+      "id": "page:ingest/legacy",
+      "type": "page",
+      "label": "Legacy importer limits",
+      "page": "ingest/legacy",
+      "domain": "ingest",
+      "slug": "legacy",
+      "path": "memory/ingest/legacy.md",
+      "title": "Legacy importer limits",
+      "status": "certified",
+      "state": "stale",
+      "reasons": [
+        "anchor-missing src/legacy_import.py"
+      ]
+    },
+    {
+      "id": "anchor:src/config.py#load_config",
+      "type": "anchor",
+      "label": "src/config.py#load_config",
+      "anchor": "src/config.py#load_config",
+      "path": "src/config.py",
+      "symbol": "load_config",
+      "missing": false
+    },
+    {
+      "id": "anchor:src/deploy.py#restart_service",
+      "type": "anchor",
+      "label": "src/deploy.py#restart_service",
+      "anchor": "src/deploy.py#restart_service",
+      "path": "src/deploy.py",
+      "symbol": "restart_service",
+      "missing": false
+    },
+    {
+      "id": "anchor:src/deploy.py#retired_host",
+      "type": "anchor",
+      "label": "src/deploy.py#retired_host",
+      "anchor": "src/deploy.py#retired_host",
+      "path": "src/deploy.py",
+      "symbol": "retired_host",
+      "missing": true
+    },
+    {
+      "id": "anchor:src/ingest.py#parse_batch",
+      "type": "anchor",
+      "label": "src/ingest.py#parse_batch",
+      "anchor": "src/ingest.py#parse_batch",
+      "path": "src/ingest.py",
+      "symbol": "parse_batch",
+      "missing": false
+    },
+    {
+      "id": "anchor:src/ledger.py#Ledger.post",
+      "type": "anchor",
+      "label": "src/ledger.py#Ledger.post",
+      "anchor": "src/ledger.py#Ledger.post",
+      "path": "src/ledger.py",
+      "symbol": "Ledger.post",
+      "missing": false
+    },
+    {
+      "id": "anchor:src/legacy_import.py#run",
+      "type": "anchor",
+      "label": "src/legacy_import.py#run",
+      "anchor": "src/legacy_import.py#run",
+      "path": "src/legacy_import.py",
+      "symbol": "run",
+      "missing": true
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:domain:billing->page:billing/draft-notes",
+      "source": "domain:billing",
+      "target": "page:billing/draft-notes",
+      "kind": "domain-page"
+    },
+    {
+      "id": "edge:domain:billing->page:billing/refunds",
+      "source": "domain:billing",
+      "target": "page:billing/refunds",
+      "kind": "domain-page"
+    },
+    {
+      "id": "edge:domain:deploy->page:deploy/old-host",
+      "source": "domain:deploy",
+      "target": "page:deploy/old-host",
+      "kind": "domain-page"
+    },
+    {
+      "id": "edge:domain:deploy->page:deploy/runbook",
+      "source": "domain:deploy",
+      "target": "page:deploy/runbook",
+      "kind": "domain-page"
+    },
+    {
+      "id": "edge:domain:ingest->page:ingest/batches",
+      "source": "domain:ingest",
+      "target": "page:ingest/batches",
+      "kind": "domain-page"
+    },
+    {
+      "id": "edge:domain:ingest->page:ingest/legacy",
+      "source": "domain:ingest",
+      "target": "page:ingest/legacy",
+      "kind": "domain-page"
+    },
+    {
+      "id": "edge:page:billing/draft-notes->anchor:src/ledger.py#Ledger.post",
+      "source": "page:billing/draft-notes",
+      "target": "anchor:src/ledger.py#Ledger.post",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:billing/refunds->anchor:src/config.py#load_config",
+      "source": "page:billing/refunds",
+      "target": "anchor:src/config.py#load_config",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:billing/refunds->anchor:src/ledger.py#Ledger.post",
+      "source": "page:billing/refunds",
+      "target": "anchor:src/ledger.py#Ledger.post",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:deploy/old-host->anchor:src/deploy.py#retired_host",
+      "source": "page:deploy/old-host",
+      "target": "anchor:src/deploy.py#retired_host",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:deploy/runbook->anchor:src/config.py#load_config",
+      "source": "page:deploy/runbook",
+      "target": "anchor:src/config.py#load_config",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:deploy/runbook->anchor:src/deploy.py#restart_service",
+      "source": "page:deploy/runbook",
+      "target": "anchor:src/deploy.py#restart_service",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:ingest/batches->anchor:src/config.py#load_config",
+      "source": "page:ingest/batches",
+      "target": "anchor:src/config.py#load_config",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:ingest/batches->anchor:src/ingest.py#parse_batch",
+      "source": "page:ingest/batches",
+      "target": "anchor:src/ingest.py#parse_batch",
+      "kind": "page-anchor"
+    },
+    {
+      "id": "edge:page:ingest/legacy->anchor:src/legacy_import.py#run",
+      "source": "page:ingest/legacy",
+      "target": "anchor:src/legacy_import.py#run",
+      "kind": "page-anchor"
+    }
+  ]
+}

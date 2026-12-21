@@ -1,0 +1,9 @@
+{
+  "schema": "ontopunk.check/1",
+  "ok": true,
+  "snapshot": "worktree",
+  "committed": false,
+  "violations": [],
+  "warnings": [],
+  "lint": []
+}

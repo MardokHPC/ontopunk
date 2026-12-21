@@ -1,0 +1,6 @@
+{
+  "schema": "ontopunk.error/1",
+  "category": "violation",
+  "message": "validation failed: anchor-missing src/missing.py",
+  "exit_code": 1
+}

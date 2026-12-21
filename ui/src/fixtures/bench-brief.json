@@ -1,0 +1,86 @@
+{
+  "schema": "ontopunk.brief/1",
+  "task": "refund posting idempotency",
+  "domain": null,
+  "max_chars": 6000,
+  "counts": {
+    "pages": 6,
+    "certified": 5,
+    "draft": 1,
+    "needs_review": 1,
+    "stale": 2,
+    "candidates": 0
+  },
+  "markdown": "# ontopunk brief\n\nTask: refund posting idempotency\nMemory: 6 pages (5 certified, 1 draft, 1 needs-review, 2 stale), 0 pending candidates\n\n## Certified memory\n### billing/refunds \u2014 Refund posting rules [certified, fresh]\nOwner: billing-team | Anchors: src/ledger.py#Ledger.post, src/config.py#load_config\n## Facts\nSource: memory/billing/refunds.md:9\n- A refund id is posted as one ledger entry; repeating the same refund id is a no-op.\nSource: memory/billing/refunds.md:10\n- Refund retries wait with exponential backoff capped at 60 seconds.\nSource: memory/billing/refunds.md:11\n- Default retry limits are declared in `src/config.py`.\nSource: memory/billing/refunds.md:12\n## Decisions\nSource: memory/billing/refunds.md:13\n- Retry delays double per attempt until the 60 second cap.\nSource: memory/billing/refunds.md:14\n## Invariants and traps\nSource: memory/billing/refunds.md:15\n- Posting the same refund id twice must never create a second ledger entry.\nSource: memory/billing/refunds.md:16\n## Open questions\nSource: memory/billing/refunds.md:17\n- None.\nSource: memory/billing/refunds.md:18\n\n## Draft memory (not certified)\n### billing/draft-notes \u2014 Draft refund notes [draft, draft]\nOwner: billing-team | Anchors: src/ledger.py#Ledger.post\nDraft idea: refunds may be posted once per line item and retries have no cap.\nSource: memory/billing/draft-notes.md:7\n\n## Learned candidates (unverified)\n(none)\n\n## Omitted (budget)\n(none)\n",
+  "items": [
+    {
+      "id": "billing/refunds",
+      "kind": "page",
+      "status": "certified",
+      "tier": 2,
+      "state": "fresh",
+      "title": "Refund posting rules",
+      "body": "## Facts\n- A refund id is posted as one ledger entry; repeating the same refund id is a no-op.\n- Refund retries wait with exponential backoff capped at 60 seconds.\n- Default retry limits are declared in `src/config.py`.\n## Decisions\n- Retry delays double per attempt until the 60 second cap.\n## Invariants and traps\n- Posting the same refund id twice must never create a second ledger entry.\n## Open questions\n- None.",
+      "source": "memory/billing/refunds.md",
+      "anchors": [
+        "src/ledger.py#Ledger.post",
+        "src/config.py#load_config"
+      ],
+      "reasons": [],
+      "score": 28,
+      "components": {
+        "phrase": 0,
+        "title": 20,
+        "body": 8,
+        "anchors": 0,
+        "tokens": 0,
+        "note_reference": 0
+      },
+      "citations": [
+        "memory/billing/refunds.md:9",
+        "memory/billing/refunds.md:10",
+        "memory/billing/refunds.md:11",
+        "memory/billing/refunds.md:12",
+        "memory/billing/refunds.md:13",
+        "memory/billing/refunds.md:14",
+        "memory/billing/refunds.md:15",
+        "memory/billing/refunds.md:16",
+        "memory/billing/refunds.md:17",
+        "memory/billing/refunds.md:18"
+      ],
+      "unverified": false,
+      "truncated": false
+    },
+    {
+      "id": "billing/draft-notes",
+      "kind": "page",
+      "status": "draft",
+      "tier": 1,
+      "state": "draft",
+      "title": "Draft refund notes",
+      "body": "Draft idea: refunds may be posted once per line item and retries have no cap.",
+      "source": "memory/billing/draft-notes.md",
+      "anchors": [
+        "src/ledger.py#Ledger.post"
+      ],
+      "reasons": [],
+      "score": 10,
+      "components": {
+        "phrase": 0,
+        "title": 10,
+        "body": 0,
+        "anchors": 0,
+        "tokens": 0,
+        "note_reference": 0
+      },
+      "citations": [
+        "memory/billing/draft-notes.md:7"
+      ],
+      "unverified": false,
+      "truncated": false
+    }
+  ],
+  "omitted": [],
+  "warnings": [],
+  "lint_errors": 0
+}

@@ -1,0 +1,136 @@
+{
+  "schema": "ontopunk.review/1",
+  "counts": {
+    "pages": 6,
+    "fresh": 2,
+    "needs_review": 1,
+    "stale": 2,
+    "draft": 1
+  },
+  "domains": [
+    {
+      "name": "billing",
+      "steward": "billing-team",
+      "scope": "Refund posting, ledger entries and retry limits.",
+      "counts": {
+        "pages": 2,
+        "fresh": 1,
+        "needs_review": 0,
+        "stale": 0,
+        "draft": 1
+      }
+    },
+    {
+      "name": "deploy",
+      "steward": "deploy-team",
+      "scope": "Service restarts, drain timing and listening ports.",
+      "counts": {
+        "pages": 2,
+        "fresh": 0,
+        "needs_review": 1,
+        "stale": 1,
+        "draft": 0
+      }
+    },
+    {
+      "name": "ingest",
+      "steward": "ingest-team",
+      "scope": "Batch parsing, quarantine rules and legacy importer history.",
+      "counts": {
+        "pages": 2,
+        "fresh": 1,
+        "needs_review": 0,
+        "stale": 1,
+        "draft": 0
+      }
+    }
+  ],
+  "by_state": {
+    "fresh": [
+      {
+        "id": "billing/refunds",
+        "domain": "billing",
+        "slug": "refunds",
+        "path": "memory/billing/refunds.md",
+        "title": "Refund posting rules",
+        "owner": "billing-team",
+        "status": "certified",
+        "state": "fresh",
+        "reasons": []
+      },
+      {
+        "id": "ingest/batches",
+        "domain": "ingest",
+        "slug": "batches",
+        "path": "memory/ingest/batches.md",
+        "title": "Batch parsing rules",
+        "owner": "ingest-team",
+        "status": "certified",
+        "state": "fresh",
+        "reasons": []
+      }
+    ],
+    "needs_review": [
+      {
+        "id": "deploy/runbook",
+        "domain": "deploy",
+        "slug": "runbook",
+        "path": "memory/deploy/runbook.md",
+        "title": "Service restart runbook",
+        "owner": "deploy-team",
+        "status": "certified",
+        "state": "needs-review",
+        "reasons": [
+          "anchor-changed src/deploy.py#restart_service"
+        ]
+      }
+    ],
+    "stale": [
+      {
+        "id": "deploy/old-host",
+        "domain": "deploy",
+        "slug": "old-host",
+        "path": "memory/deploy/old-host.md",
+        "title": "Retired host configuration",
+        "owner": "deploy-team",
+        "status": "certified",
+        "state": "stale",
+        "reasons": [
+          "symbol-missing src/deploy.py#retired_host"
+        ]
+      },
+      {
+        "id": "ingest/legacy",
+        "domain": "ingest",
+        "slug": "legacy",
+        "path": "memory/ingest/legacy.md",
+        "title": "Legacy importer limits",
+        "owner": "ingest-team",
+        "status": "certified",
+        "state": "stale",
+        "reasons": [
+          "anchor-missing src/legacy_import.py"
+        ]
+      }
+    ],
+    "draft": [
+      {
+        "id": "billing/draft-notes",
+        "domain": "billing",
+        "slug": "draft-notes",
+        "path": "memory/billing/draft-notes.md",
+        "title": "Draft refund notes",
+        "owner": "billing-team",
+        "status": "draft",
+        "state": "draft",
+        "reasons": []
+      }
+    ]
+  },
+  "pending_candidates": {
+    "notes": 0,
+    "snippets": 0,
+    "total": 0
+  },
+  "lint": []
+}

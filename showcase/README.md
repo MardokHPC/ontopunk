@@ -23,3 +23,4 @@ Rules for this folder:
 | 09 | [M3: brief, search and read models](09-m3-brief-search.md) | Cited budgeted brief, search, feedback, page/candidates/graph; 353 tests |
 | 10 | [M4: learn](10-m4-learn.md) | doc/comment/commit extractors, deterministic snippets cache, PGP/binary/1 MiB limits; 400 tests |
 | 11 | [M5: commit gate](11-m5-gate.md) | `check --staged` on the git index, state-aware rules 1–4, `ontopunk.check/1`, `docs/gate.md`; 437 tests |
+| 12 | [M6: dogfood, docs and bench fixture](12-m6-dogfood.md) | Own certified `memory/`, README + badges + packaging, subsystem docs, `docs/ui.md`, bench-repo with 8 tasks; 449 tests |

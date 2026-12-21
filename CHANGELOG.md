@@ -3,10 +3,11 @@
 All notable changes to ontopunk are documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic
-Versioning. The package version is `0.1.0` (unreleased). The M7 kill criterion
-fired, so no `1.0.0` release is planned; `1.1.0` (M9 desktop app) starts only
-after M8. Release headings are added only when a milestone ships; no release
-is claimed before its tag.
+Versioning. The package version is `0.1.0` (unreleased). The owner decisions
+of 2026-12-21 (v4.12) amended the M7 kill criterion and swapped the milestone
+order: M8 is the desktop app plus the `v1.0.0` release, and `v1.1.0` is no
+longer planned. Release headings are added only when a milestone ships; no
+release is claimed before its tag.
 
 ## [Unreleased]
 
@@ -53,7 +54,7 @@ is claimed before its tag.
   delegate wiring and Q-PROTOKOL chain order documented in `docs/gate.md`.
 - Documentation (M6): `docs/contracts.md`, `docs/format.md`,
   `docs/freshness.md`, `docs/ranking.md`, `docs/learn.md`, `docs/gate.md` and
-  the M9 desktop app design in `docs/ui.md`.
+  the desktop app design in `docs/ui.md`.
 - Dogfooding and packaging (M6): ontopunk's own tracked memory under
   `memory/`, the `examples/mini` example project, the `examples/bench-repo`
   benchmark fixture with tasks and answer key, local SVG badges in
@@ -72,17 +73,16 @@ is claimed before its tag.
   `docs/bench/gate.json`: 23/23 matched, 0 wrong blocks, 0 wrong allows.
   With `--brief` it writes `docs/bench/brief.json`: 8 tasks at `max_chars`
   6000, rendered 1250..3151 chars, memory 351..1212 chars, 0 truncated,
-  0 omitted. `tests/bench_agent_score.py` validates `docs/bench/agent_ab.json`
-  schema and thresholds (exit 0/1). The CI `test` job runs both scripts.
-- Agent A/B and failed kill criterion (M7): 8 tasks, one fresh session per arm
-  per task (16 sessions, same agent `dev subagent` and model
-  `opencode-go/deepseek-v4.1-flash`), arm A starting with
-  `onto brief --task "<prompt>"`, arm B with the same task text and no brief.
-  Result: arm A 8/8, arm B 8/8; the kill criterion (arm A >= 7/8 and strictly
-  better than arm B) failed. No `1.0.0` release; `tests/bench_agent_score.py`
-  exits 1 on the committed result. M8 is not started and the repository stays
-  as a Q-PROTOKOL showcase and research note; a reduced 0.x release would be a
-  new explicit decision of the user.
+  0 omitted. `tests/bench_agent_score.py` validates the schema and consistency
+  of `docs/bench/agent_ab.json`, reports the A/B outcome (including whether the
+  old threshold is met) and exits 0 when the file is valid; since v4.12 there
+  is no threshold gate. The CI `test` job runs both scripts.
+- Agent A/B (M7): 8 tasks, one fresh session per arm per task (16 sessions,
+  same agent `dev subagent` and model `opencode-go/deepseek-v4.1-flash`), arm A
+  starting with `onto brief --task "<prompt>"`, arm B with the same task text
+  and no brief, with full read access to the repository copy including
+  `memory/`. Result: arm A 8/8, arm B 8/8; small N, one agent, one fixture, no
+  statistical claims. Recorded in `docs/bench/agent_ab.json`.
 - Dogfooding proof (M7): a real commit (`fcc93b6`, deduplicating git
   subprocess error handling in `ontopunk/core/gitscan.py`) was blocked by
   `onto check --staged` (`gate/commit-gate` needs-review, reason
@@ -91,8 +91,27 @@ is claimed before its tag.
   exit 0), then committed; a brief used in the task named `gate/commit-gate`
   and its needs-review warning.
 
+### Changed
+
+- Kill criterion amended (owner decision v4.12, 2026-12-21): the agent A/B
+  (leg (b): arm A >= 7/8 and strictly better than arm B) is not a release
+  gate. The brief stays a product feature and the measured 8-task A/B result
+  (arm A 8/8, arm B 8/8, `docs/bench/agent_ab.json`) stays recorded as
+  measured data with its limits (small N, one agent, one fixture, one run per
+  arm per task, no statistical claims). Legs (a) and (c) remain quality
+  evidence and passed: gate benchmark 23/23 (0 wrong blocks, 0 wrong allows)
+  and real commit `fcc93b6` blocked by `onto check --staged` on
+  `gate/commit-gate` and fixed by re-certifying. `tests/bench_agent_score.py`
+  now validates schema and consistency of `docs/bench/agent_ab.json` and exits
+  0 when the file is valid, reporting the A/B outcome without failing a build
+  on the threshold.
+- Milestone swap (owner decision v4.12, 2026-12-21): the human-interface
+  milestone (Tauri + React + React Flow desktop app, formerly M9) replaces M8
+  and releases as `v1.0.0`; the former standalone release milestone is absorbed
+  into it. `v1.1.0` is no longer planned unless a new decision.
+
 ### Planned
 
-- M8: not started; after the failed M7 kill criterion no `1.0.0` release is
-  planned. A reduced 0.x release would be a new explicit decision of the user.
-- M9: Tauri + React + React Flow desktop app, starts only after M8.
+- M8: human interface — the Tauri + React + React Flow desktop app — plus the
+  release of `v1.0.0` (absorbing the former release milestone); not started
+  yet. `v1.1.0` is not planned.

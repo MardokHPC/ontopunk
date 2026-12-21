@@ -1,8 +1,8 @@
-# ontopunk contracts (M1–M3)
+# ontopunk contracts (M1–M4)
 
 This file is the source of truth for the current Python service API and JSON
 payloads (M1 read/check, M2 write loop, M3 ranking, brief, search, feedback,
-page/candidates/graph views). The M9 desktop app consumes the same `--json`
+page/candidates/graph views, M4 learn). The M9 desktop app consumes the same `--json`
 envelopes through the CLI; read models and write commands share these shapes.
 
 ## Versioning
@@ -19,13 +19,13 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 `ontopunk.certify/1`, `ontopunk.discard/1`, `ontopunk.page/1`,
 `ontopunk.candidates/1`, `ontopunk.graph/1`, `ontopunk.brief/1`,
 `ontopunk.search/1`, `ontopunk.feedback/1`, `ontopunk.usage/1`,
-`ontopunk.error/1`.
+`ontopunk.learn/1`, `ontopunk.error/1`.
 
 ## Exit codes and streams (CLI)
 
 | exit | meaning |
 |---|---|
-| 0 | success; check passed; brief assembled |
+| 0 | success; check passed; brief assembled; learn rebuilt `.onto/learned/snippets.jsonl` |
 | 1 | violation: check failed (lint findings or certified page in `needs-review`/`stale`), a write validation failure or existing page target, or `onto brief` on memory with structural lint errors (payload still printed) |
 | 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input, corrupt local state on write, IO failure, reserved `onto ui` |
 
@@ -33,8 +33,8 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   reason line to stderr (`onto: <message>`, a check summary, or the brief lint
   summary).
 - `--json` exists on `domain`, `review`, `check`, `note`, `certify`,
-  `discard`, `brief`, `search`, `feedback`, `page`, `candidates` and `graph`
-  (not on `init` or `ui`; passing it there is an unknown option, exit 2).
+  `discard`, `brief`, `search`, `learn`, `feedback`, `page`, `candidates` and
+  `graph` (not on `init` or `ui`; passing it there is an unknown option, exit 2).
 - With `--json`, stdout is exactly one JSON object plus newline. For exit 0,
   for `check` exit 1 (`ontopunk.check/1` with `"ok": false`) and for `brief`
   exit 1 (`ontopunk.brief/1` with `"lint_errors"` > 0) this is the command's
@@ -55,6 +55,7 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   - `onto discard <candidate-id> [--json]`
   - `onto brief [--task T] [--domain D] [--max-chars N] [--json] [--no-usage]`
   - `onto search <query> [--domain D] [--status S] [--kind page|candidate] [--limit N] [--json]`
+  - `onto learn [--history N] [--include GLOB]... [--exclude GLOB]... [--json]`
   - `onto feedback <target> helpful|unhelpful [--json]`
   - `onto page <domain/slug> [--json]`
   - `onto candidates [--status pending|promoted|dismissed] [--json]`
@@ -62,14 +63,26 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   - reserved `onto ui [--repo PATH]`
 
   `onto domain` without a subcommand is `list`; `--json` may appear before or
-  after `list`/`show`. `learn` (M4) is not defined yet and exits 2 as an
-  unknown command. `onto check --staged` is M5: the flag is an unknown option
+  after `list`/`show`. `onto check --staged` is M5: the flag is an unknown option
   and exits 2. `onto ui` always exits 2 with stderr `onto: ui is available from
   M9` until M9.
-- `--max-chars` and `--limit` are parsed by argparse as integers: a non-integer
-  value is a usage error (exit 2, argparse message on stderr, empty stdout);
-  in-range validation (positive integer) is a service `OntoError` (exit 2,
-  error envelope with `--json`).
+- `--max-chars`, `--limit` and `--history` are parsed by argparse as integers:
+  a non-integer value is a usage error (exit 2, argparse message on stderr,
+  empty stdout); in-range validation (positive integer) is a service
+  `OntoError` (exit 2, error envelope with `--json`).
+
+### `onto learn`
+
+`onto learn` calls `learn(root, history, include, exclude)`, which atomically
+rebuilds `.onto/learned/snippets.jsonl`. It exits 0 on success and 2 on
+cannot-judge (missing `memory/`, invalid `--history`/`--include`/`--exclude`,
+argparse error, IO failure); it never exits 1 and never lints memory. Text
+mode prints one summary line
+`learned <total> snippets (doc <doc>, comment <comment>, commit <commit>) -> .onto/learned/snippets.jsonl`;
+`--json` prints `ontopunk.learn/1`. The extractor patterns, file selection,
+globs, limits, suppression and record format are specified verbatim in
+`docs/learn.md` and summarized under `.onto/learned/snippets.jsonl` and the
+`learn` service function below.
 
 ### `onto brief`
 
@@ -410,6 +423,25 @@ domain, its pages and their anchors are included; a valid name with no domain
 directory yields empty `nodes`/`edges` and exit 0. Without a filter all domains
 (including empty domain directories) and all pages are included.
 
+### `learn(root, history=200, include=(), exclude=()) -> dict` (schema `ontopunk.learn/1`)
+
+Write; requires `memory/`. Atomically rebuilds `.onto/learned/snippets.jsonl`
+(only that file is written; missing `.onto/learned/` is created). `history`
+must be a positive integer (booleans rejected, else exit 2 `history must be a
+positive integer`). `include` and `exclude` must be sequences such as lists or
+tuples (not strings, mappings or other iterables) of
+non-empty, non-whitespace glob strings (else exit 2 `include must be a
+sequence of glob patterns` / `exclude must be a sequence of glob patterns` /
+`invalid include glob: <repr>` / `invalid exclude glob: <repr>`); empty
+sequences mean no filter. Input validation happens before any write. Reads
+`.onto/decisions.json` tolerantly (missing/corrupt means no suppression; no
+warning) and drops extracted ids that are promoted or dismissed before caps.
+The extractor patterns, file selection, mandatory exclusions, include/exclude
+glob matching, per-commit/total caps, record fields, id formula and
+determinism rules are specified verbatim in `docs/learn.md`. A write failure
+raises `OntoError("cannot-judge", "cannot write .onto/learned/snippets.jsonl:
+<reason>", 2)` and leaves the previous file intact.
+
 ### `brief(root, task=None, domain=None, max_chars=6000) -> dict` (schema `ontopunk.brief/1`)
 
 Read-only and **pure**: never writes `memory/`, `.onto/` or `.onto/usage.json`.
@@ -472,9 +504,24 @@ lookup, `discard` lookup, candidate views, brief, search) skip malformed lines.
 
 ### `.onto/learned/snippets.jsonl`
 
-Candidate records keyed by `id` with `text`, `source_ref`, `source_kind`
-(`doc` | `comment` | `commit`), `source_path`, `source_sha256`, `term` (full
-format arrives with M4). Malformed lines are skipped by read views.
+Rebuilt atomically by `learn` (and only by `learn`): one JSON object per line,
+sorted by `id` ascending, UTF-8 LF, `ensure_ascii=True`; zero snippets produce
+an empty (0-byte) file. Each record has exactly these fields, in order:
+
+| field | type | meaning |
+|---|---|---|
+| `id` | string | 12 hex of sha256 over `snippet\0<source_kind>\0<source_path>\0<source_ref>\0<normalized_text>` |
+| `kind` | string | `"snippet"` |
+| `source_kind` | string | `"doc"`, `"comment"` or `"commit"` |
+| `source_path` | string | repo-relative POSIX path for `doc`/`comment`; `""` for `commit` |
+| `source_ref` | string | `path:line` (1-based) for `doc`/`comment`; full 40-hex commit sha for `commit` |
+| `source_sha256` | string | full lowercase sha256 hex of LF-normalized file bytes for `doc`/`comment`; full 40-hex commit sha for `commit` |
+| `source_time` | int | committer Unix time of the last commit touching `source_path` (`0` when untracked or not committed); commit committer time for `commit` |
+| `text` | string | whitespace-collapsed, trimmed extracted line |
+| `term` | string | short label parsed from the line, or `""` |
+
+Malformed lines are skipped by read views. Promoted and dismissed ids are
+never written by `learn`. The full extraction rules are in `docs/learn.md`.
 
 ### Usable candidate views (brief, search, candidates)
 
@@ -521,7 +568,7 @@ non-empty strings raises `OntoError("cannot-judge", "invalid
 sorts `promoted` keys and sorts/deduplicates `dismissed`, as one JSON line plus
 newline, atomically. Read views use a tolerant read: missing, unreadable,
 malformed or wrongly typed parts are ignored (`review`'s `pending_candidates`,
-candidate status, brief, search).
+candidate status, brief, search, learn).
 
 ### `.onto/usage.json`
 
@@ -555,17 +602,17 @@ candidate status, brief, search).
 ### Atomic writes
 
 `note`, `certify_candidate`, `certify_page`, `demote_page`, `discard`,
-`record_brief` and `feedback` write through
+`record_brief`, `feedback` and `learn` write through
 `ontopunk/core/store.py:write_atomic`: bytes go to a sibling `<name>.tmp` file
 and are then moved over the target with `os.replace`. Missing parent
-directories (`memory/<domain>/`, `.onto/`) are created. IO failures raise
+directories (`memory/<domain>/`, `.onto/`, `.onto/learned/`) are created. IO failures raise
 `OntoError("cannot-judge", "cannot write <relative path>: <reason>", 2)` and
 leave no `.tmp` file behind. Validation failures happen before any file is
 touched. The one two-file write, `certify_candidate`, removes the new page file
 best-effort if the subsequent `.onto/decisions.json` write fails (an empty
 `memory/<domain>/` directory may remain) before re-raising the same
 `OntoError`. `brief` and `search` and the page/candidates/graph views never
-write.
+write. `learn` writes only `.onto/learned/snippets.jsonl`.
 
 ## Shared shapes
 
@@ -1141,6 +1188,22 @@ Search result object:
 | `warning` | string or null | combined read/write warning |
 | `counts` | object | full usage counts map `id -> {"included", "helpful", "unhelpful"}` (updated when written, else loaded) |
 
+### `ontopunk.learn/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.learn/1"` | |
+| `history` | int | requested commit history limit |
+| `include` | array of string | requested include globs in order |
+| `exclude` | array of string | requested exclude globs in order |
+| `path` | string | exactly `".onto/learned/snippets.jsonl"` |
+| `counts` | object | `{"total": int, "doc": int, "comment": int, "commit": int, "suppressed": int}`; `total = doc + comment + commit` (after caps), `suppressed` = extracted candidate lines skipped because their id was promoted/dismissed |
+| `snippets` | array of snippet objects | the written records, sorted by `id`, same fields and values as the JSONL lines |
+
+Snippet object: `{"id", "kind": "snippet", "source_kind": "doc"|"comment"|"commit",
+"source_path", "source_ref", "source_sha256", "source_time", "text", "term"}`
+(see `.onto/learned/snippets.jsonl` for field meanings and the id formula).
+
 ### `ontopunk.error/1`
 
 | field | type | meaning |
@@ -1150,7 +1213,7 @@ Search result object:
 | `message` | string | human-readable reason, repeated on stderr by the CLI |
 | `exit_code` | int | 1 for `"violation"`, 2 for `"cannot-judge"` |
 
-## Write error mapping (M2–M3)
+## Write error mapping (M2–M4)
 
 | situation | category | exit | message |
 |---|---|---|---|
@@ -1180,6 +1243,9 @@ Search result object:
 | invalid feedback kind / unknown target | cannot-judge | 2 | `invalid feedback kind: <value>` / `unknown target: <value>` |
 | invalid candidate status filter | cannot-judge | 2 | `invalid candidate status: <value>` |
 | invalid domain filter for brief/search/graph | cannot-judge | 2 | `invalid domain name: <value>` |
+| invalid learn `history` | cannot-judge | 2 | `history must be a positive integer` |
+| invalid learn include/exclude | cannot-judge | 2 | `include must be a sequence of glob patterns` / `exclude must be a sequence of glob patterns` / `invalid include glob: <repr>` / `invalid exclude glob: <repr>` |
+| learn write failure | cannot-judge | 2 | `cannot write .onto/learned/snippets.jsonl: <reason>` |
 
 Validation details use the same reason strings as freshness
 (`anchor-missing <path>`, `symbol-missing <anchor>`), the lint rule message

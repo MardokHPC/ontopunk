@@ -72,13 +72,9 @@ def domain_detail(root, name):
 
 
 def check(root, staged=False):
-    """Return the ontopunk.check/1 envelope for the working tree."""
+    """Return the ontopunk.check/1 envelope for the working tree or git index."""
     if staged:
-        raise model.OntoError(
-            model.CATEGORY_CANNOT_JUDGE,
-            "onto check --staged is available from M5",
-            model.EXIT_CANNOT_JUDGE,
-        )
+        return checks.check_index(root)
     return checks.check_worktree(root)
 
 

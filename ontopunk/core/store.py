@@ -8,7 +8,7 @@ import os
 import stat
 from pathlib import Path
 
-from . import format, model
+from . import format, gitscan, model
 
 MEMORY_README = """# Project memory
 
@@ -64,6 +64,24 @@ class WorktreeSnapshot:
                         "cannot read %s: %s" % (rel, exc.strerror or "I/O error"),
                         model.EXIT_CANNOT_JUDGE,
                     )
+        self._cache[rel] = data
+        return data
+
+
+class IndexSnapshot:
+    """Read-only git-index view of repository files, cached per instance."""
+
+    __slots__ = ("root", "source", "_cache")
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.source = "index"
+        self._cache = {}
+
+    def read(self, rel):
+        if rel in self._cache:
+            return self._cache[rel]
+        data = gitscan.index_file(str(self.root), rel)
         self._cache[rel] = data
         return data
 
@@ -125,6 +143,28 @@ def load_memory(root):
         rel_dir = "/".join(rel_parts)
         for name in filenames:
             _classify_file(scan, rel_dir + "/" + name, name)
+    scan.pages.sort(key=lambda page: page.path)
+    return scan
+
+
+def load_memory_index(root):
+    """Load memory/ from the git index; raise OntoError(2) when unavailable."""
+    root_path = require_project(root)
+    gitscan.require_git_root(str(root_path))
+    snapshot = IndexSnapshot(root_path)
+    scan = MemoryScan(root_path, snapshot)
+    paths = gitscan.index_memory_paths(str(root_path))
+    for rel in paths:
+        parts = rel.split("/")
+        if len(parts) >= 3 and model.is_valid_name(parts[1]):
+            if parts[1] not in scan.domains:
+                scan.domains.append(parts[1])
+    scan.domains.sort()
+    for rel in paths:
+        parts = rel.split("/")
+        if any(part.startswith(".") for part in parts):
+            continue
+        _classify_file(scan, rel, parts[-1])
     scan.pages.sort(key=lambda page: page.path)
     return scan
 

@@ -53,6 +53,10 @@ def build_parser():
     p_review.add_argument("--json", action="store_true", help="print the JSON envelope")
 
     p_check = commands.add_parser("check", help="lint memory and check certified page freshness")
+    p_check.add_argument(
+        "--staged", action="store_true",
+        help="run the commit gate on the git index instead of the working tree",
+    )
     p_check.add_argument("--json", action="store_true", help="print the JSON envelope")
 
     p_brief = commands.add_parser("brief", help="assemble a cited, budgeted memory brief")
@@ -225,7 +229,7 @@ def _dispatch(args):
             sys.stdout.write(render.render_review(payload))
         return 0
     if command == "check":
-        payload = service.check(root)
+        payload = service.check(root, staged=args.staged)
         if args.json:
             sys.stdout.write(render.dump_json(payload))
         else:

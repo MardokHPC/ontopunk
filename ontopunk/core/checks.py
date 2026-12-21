@@ -1,8 +1,8 @@
-"""Structural lint and the working-tree check report."""
+"""Structural lint, working-tree check and staged commit gate."""
 
 from __future__ import annotations
 
-from . import anchors, freshness, jsonfmt, model, store
+from . import anchors, freshness, gitscan, jsonfmt, model, store
 
 
 def lint_memory(scan):
@@ -55,6 +55,53 @@ def check_worktree(root):
         ok,
         "worktree",
         False,
+        violations,
+        warnings,
+        [issue.as_dict() for issue in lint],
+    )
+
+
+def check_index(root):
+    """Run the staged commit gate on the git index and return ontopunk.check/1."""
+    scan = store.load_memory_index(root)
+    lint = lint_memory(scan)
+    changed = set(gitscan.staged_changed_paths(str(scan.root)))
+    violations = []
+    warnings = []
+    for page in scan.pages:
+        state, reasons = freshness.compute_state(page, scan.snapshot)
+        if page.status == model.STATUS_DRAFT:
+            warning_reasons = freshness.unresolved_anchor_reasons(page, scan.snapshot)
+            if warning_reasons:
+                warnings.append(
+                    {
+                        "page": page.id,
+                        "rule": "unresolved-anchor",
+                        "reasons": warning_reasons,
+                    }
+                )
+            continue
+        if page.status != model.STATUS_CERTIFIED:
+            continue
+        anchor_changed = any(anchor.path in changed for anchor in page.anchors)
+        page_staged = page.path in changed
+        if state != model.STATE_FRESH:
+            entry = {
+                "page": page.id,
+                "rule": state,
+                "reasons": list(reasons),
+            }
+            if anchor_changed or page_staged:
+                violations.append(entry)
+            else:
+                warnings.append(entry)
+    violations.sort(key=lambda item: item["page"])
+    warnings.sort(key=lambda item: item["page"])
+    ok = not lint and not violations
+    return jsonfmt.check(
+        ok,
+        "index",
+        True,
         violations,
         warnings,
         [issue.as_dict() for issue in lint],

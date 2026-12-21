@@ -25,3 +25,4 @@ Rules for this folder:
 | 11 | [M5: commit gate](11-m5-gate.md) | `check --staged` on the git index, state-aware rules 1–4, `ontopunk.check/1`, `docs/gate.md`; 437 tests |
 | 12 | [M6: dogfood, docs and bench fixture](12-m6-dogfood.md) | Own certified `memory/`, README + badges + packaging, subsystem docs, `docs/ui.md`, bench-repo with 8 tasks; 449 tests |
 | 13 | [M7: benchmarks and the kill decision](13-m7-kill-decision.md) | 23/23 gate cases, A/B 8/8 vs 8/8, the gate blocked a real commit; kill criterion failed, no v1.0 |
+| 14 | [M7 follow-up: kill amended, desktop app is M8 / v1.0.0](14-kill-amended-m8-swap.md) | Owner decisions v4.12: brief stays a feature, A/B stays recorded data; M8 = desktop app + release v1.0.0 |

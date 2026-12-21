@@ -1,0 +1,143 @@
+/* Design tokens "The Brass Gate": dark navy + brass/amber/patina, light + dark. */
+:root {
+  color-scheme: light dark;
+
+  /* Type */
+  --font-display: "Bodoni 72", "Bodoni MT", Didot, Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --text-eyebrow: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.875rem;
+  --line-tight: 1.2;
+  --line-normal: 1.55;
+
+  /* Spacing 4/8/12/16/24/32/48 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radius 4/8/10/999 */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  --focus-width: 2px;
+
+  /* Light palette */
+  --bg: #F3EDE1;
+  --panel: #FBF8F1;
+  --panel-hi: #FFFDF8;
+  --iron: #E8E1D0;
+  --iron-hi: #E0D8C6;
+  --line: #D5CBB6;
+  --border-strong: #7A7260;
+  --brass-border: rgba(138, 94, 24, 0.30);
+  --brass: #8A5E18;
+  --brass-hi: #6E4A10;
+  --amber: #8F5B00;
+  --patina: #146B68;
+  --bone: #1B2129;
+  --text-soft: #38434F;
+  --text-bright: #10151B;
+  --muted: #5B6572;
+  --red: #B3261E;
+  --ok: #1E6B3B;
+  --code-bg: #E8E1D0;
+  --code-fg: #1B2129;
+  --cmd-bg: #171C22;
+  --cmd-fg: #E8E2D4;
+  --cmd-muted: #9BA8B5;
+  --diff-add-bg: #12291C;
+  --diff-add-fg: #8FE0A1;
+  --diff-del-bg: #2C1A1B;
+  --diff-del-fg: #FF8F85;
+  --overlay: rgba(27, 33, 41, 0.45);
+  --grid-line: rgba(138, 94, 24, 0.05);
+  --glow: linear-gradient(transparent, transparent);
+  --focus: #8F5B00;
+  --rivet: #C8923A;
+  --scrim: rgba(27, 33, 41, 0.08);
+
+  --shadow-sm: 0 1px 2px rgba(27, 33, 41, 0.10);
+  --shadow-md: 0 6px 18px rgba(27, 33, 41, 0.16);
+  --shadow-lg: 0 18px 48px rgba(27, 33, 41, 0.28);
+
+  --brass-gradient: linear-gradient(180deg, #F0C06B 0%, #E8B25A 38%, #C8923A 72%, #A8782C 100%);
+
+  --state-fresh-bg: #DDF0EE;
+  --state-fresh-fg: #0F5D5A;
+  --state-fresh-line: #146B68;
+  --state-review-bg: #F9ECD3;
+  --state-review-fg: #6F4600;
+  --state-review-line: #9A6200;
+  --state-stale-bg: #F9E1DD;
+  --state-stale-fg: #8F1D17;
+  --state-stale-line: #B3261E;
+  --state-draft-bg: #E8E1D0;
+  --state-draft-fg: #2E3944;
+  --state-draft-line: #6E7A88;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0B0F14;
+    --panel: #141B23;
+    --panel-hi: #19212B;
+    --iron: #1E252E;
+    --iron-hi: #28313C;
+    --line: #222B35;
+    --border-strong: #66768A;
+    --brass-border: rgba(200, 146, 58, 0.28);
+    --brass: #C8923A;
+    --brass-hi: #E8B25A;
+    --amber: #F5A524;
+    --patina: #2F9E9A;
+    --bone: #E8E2D4;
+    --text-soft: #C3CCD6;
+    --text-bright: #D5DCE4;
+    --muted: #9BA8B5;
+    --red: #FF5A4E;
+    --ok: #7BD389;
+    --code-bg: #0B0F14;
+    --code-fg: #E8E2D4;
+    --cmd-bg: #070B10;
+    --cmd-fg: #E8E2D4;
+    --cmd-muted: #9BA8B5;
+    --diff-add-bg: #12291C;
+    --diff-add-fg: #8FE0A1;
+    --diff-del-bg: #2C1A1B;
+    --diff-del-fg: #FF8F85;
+    --overlay: rgba(7, 11, 16, 0.72);
+    --grid-line: rgba(200, 146, 58, 0.05);
+    --glow: radial-gradient(900px 260px at 50% -60px, rgba(200, 146, 58, 0.14), transparent 70%);
+    --focus: #F5A524;
+    --scrim: rgba(7, 11, 16, 0.5);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.7);
+
+    --state-fresh-bg: #12292B;
+    --state-fresh-fg: #6FD0CB;
+    --state-fresh-line: #2F9E9A;
+    --state-review-bg: #2B2417;
+    --state-review-fg: #F5A524;
+    --state-review-line: #F5A524;
+    --state-stale-bg: #2C1A1B;
+    --state-stale-fg: #FF8F85;
+    --state-stale-line: #FF5A4E;
+    --state-draft-bg: #1E252E;
+    --state-draft-fg: #C3CCD6;
+    --state-draft-line: #6B7A8A;
+  }
+}

@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { NAV_ROUTES, parseRoute, routeHref, routeTitle, type Route } from './routes';
+
+describe('routeHref / parseRoute round trip', () => {
+  const routes: Route[] = [
+    { name: 'dashboard' },
+    { name: 'pages' },
+    { name: 'pages', domain: 'billing' },
+    { name: 'pages', state: 'stale' },
+    { name: 'pages', domain: 'deploy', state: 'needs-review' },
+    { name: 'page', pageId: 'deploy/runbook' },
+    { name: 'review' },
+    { name: 'brief' },
+    { name: 'search' },
+    { name: 'search', query: 'refund posting' },
+    { name: 'graph' },
+    { name: 'setup' },
+  ];
+  for (const route of routes) {
+    it(`round-trips ${JSON.stringify(route)}`, () => {
+      expect(parseRoute(routeHref(route))).toEqual(route);
+    });
+  }
+
+  it('builds exact hash hrefs', () => {
+    expect(routeHref({ name: 'dashboard' })).toBe('#/');
+    expect(routeHref({ name: 'pages' })).toBe('#/pages');
+    expect(routeHref({ name: 'pages', domain: 'billing' })).toBe('#/pages?domain=billing');
+    expect(routeHref({ name: 'pages', domain: 'billing', state: 'stale' })).toBe(
+      '#/pages?domain=billing&state=stale',
+    );
+    expect(routeHref({ name: 'page', pageId: 'deploy/runbook' })).toBe('#/page/deploy/runbook');
+    expect(routeHref({ name: 'search', query: 'refund posting' })).toBe('#/search?q=refund+posting');
+  });
+
+  it('tolerates missing hash and unknown routes', () => {
+    expect(parseRoute('')).toEqual({ name: 'dashboard' });
+    expect(parseRoute('#')).toEqual({ name: 'dashboard' });
+    expect(parseRoute('#/unknown')).toEqual({ name: 'dashboard' });
+    expect(parseRoute('#/page/bad')).toEqual({ name: 'dashboard' });
+    expect(parseRoute('#/page/Billing/refunds')).toEqual({ name: 'dashboard' });
+    expect(parseRoute('#/page/deploy/runbook/extra')).toEqual({ name: 'dashboard' });
+  });
+
+  it('drops invalid query values', () => {
+    expect(parseRoute('#/pages?domain=Bad_Domain&state=broken')).toEqual({
+      name: 'pages',
+      domain: undefined,
+      state: undefined,
+    });
+    expect(parseRoute('#/search?q=')).toEqual({ name: 'search', query: undefined });
+    expect(parseRoute('#/search')).toEqual({ name: 'search', query: undefined });
+  });
+
+  it('exposes the six navigation tabs and titles', () => {
+    expect(NAV_ROUTES.map((item) => item.label)).toEqual([
+      'Dashboard',
+      'Pages & domains',
+      'Review queue',
+      'Brief',
+      'Search',
+      'Memory map',
+    ]);
+    expect(routeTitle({ name: 'dashboard' })).toBe('Dashboard');
+    expect(routeTitle({ name: 'page', pageId: 'a/b' })).toBe('Page a/b');
+    expect(routeTitle({ name: 'graph' })).toBe('Memory map');
+    expect(routeTitle({ name: 'setup' })).toBe('Setup');
+  });
+});

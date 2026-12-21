@@ -1,0 +1,27 @@
+[package]
+name = "ontopunk-desktop"
+version = "1.0.0"
+description = "Desktop memory interface for ontopunk: Tauri shell over the onto CLI"
+authors = ["MardokHPC"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.92"
+
+[lib]
+name = "ontopunk_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+tauri = { version = "=2.13.1", features = [] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+panic = "abort"

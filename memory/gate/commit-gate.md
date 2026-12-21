@@ -4,9 +4,9 @@ owner: gate-team
 status: certified
 anchors: ontopunk/core/checks.py#check_index, ontopunk/core/gitscan.py#staged_changed_paths, ontopunk/core/store.py#IndexSnapshot
 sources: docs/contracts.md, docs/gate.md
-certified_anchors: ontopunk/core/checks.py#check_index=5aefcb028d11, ontopunk/core/gitscan.py#staged_changed_paths=979f8306bc0a, ontopunk/core/store.py#IndexSnapshot=2c9cb5bdace1
+certified_anchors: ontopunk/core/checks.py#check_index=5aefcb028d11, ontopunk/core/gitscan.py#staged_changed_paths=bf5d88662370, ontopunk/core/store.py#IndexSnapshot=2c9cb5bdace1
 certified_body: cb400018fdc4
-certified_commit: c33a3b2
+certified_commit: 35e1237
 ---
 ## Facts
 - `onto check --staged` judges the git index: `IndexSnapshot` reads pages, `_domain.md` and anchor files with `git show :<path>`, and changed paths come from `git -c core.quotepath=false diff --cached --name-status -z -M`.

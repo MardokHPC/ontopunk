@@ -149,9 +149,10 @@ def _git_failure(label, detail):
     )
 
 
-def _git_required(root, args, label):
+def _git_process(root, args, label):
+    """Run git with pipes and normalize timeout/OSError/SubprocessError."""
     try:
-        proc = subprocess.run(
+        return subprocess.run(
             ["git", "-C", str(root)] + list(args),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -163,6 +164,10 @@ def _git_required(root, args, label):
         raise _git_failure(label, exc.strerror or "I/O error")
     except subprocess.SubprocessError as exc:
         raise _git_failure(label, type(exc).__name__)
+
+
+def _git_required(root, args, label):
+    proc = _git_process(root, args, label)
     if proc.returncode != 0:
         detail = proc.stderr.decode("utf-8", "replace").strip()
         first = detail.splitlines()[0] if detail else "exit code %d" % proc.returncode
@@ -172,19 +177,7 @@ def _git_required(root, args, label):
 
 def require_git_root(root):
     """Raise OntoError(2) unless root itself is the git top level."""
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=30,
-        )
-    except subprocess.TimeoutExpired:
-        raise _git_failure("rev-parse", "timed out after 30 seconds")
-    except OSError as exc:
-        raise _git_failure("rev-parse", exc.strerror or "I/O error")
-    except subprocess.SubprocessError as exc:
-        raise _git_failure("rev-parse", type(exc).__name__)
+    proc = _git_process(root, ["rev-parse", "--show-toplevel"], "rev-parse")
     if proc.returncode != 0:
         raise model.OntoError(
             model.CATEGORY_CANNOT_JUDGE,

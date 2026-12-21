@@ -9,6 +9,7 @@ from . import anchors as anchor_lib
 from . import brief as brief_mod
 from . import format as fmt
 from . import graph as graph_mod
+from . import learn as learn_mod
 from . import usage as usage_lib
 
 SEARCH_STATUS_VALUES = ("certified", "draft", "pending")
@@ -79,6 +80,13 @@ def check(root, staged=False):
             model.EXIT_CANNOT_JUDGE,
         )
     return checks.check_worktree(root)
+
+
+def learn(root, history=200, include=(), exclude=()):
+    """Rebuild .onto/learned/snippets.jsonl atomically; return ontopunk.learn/1."""
+    return learn_mod.rebuild(
+        root, history=history, include=include, exclude=exclude
+    )
 
 
 def note(root, text, domain=None, page=None, anchors=(), sources=()):

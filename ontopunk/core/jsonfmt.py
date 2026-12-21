@@ -19,6 +19,7 @@ SCHEMA_BRIEF = "ontopunk.brief/1"
 SCHEMA_SEARCH = "ontopunk.search/1"
 SCHEMA_FEEDBACK = "ontopunk.feedback/1"
 SCHEMA_USAGE = "ontopunk.usage/1"
+SCHEMA_LEARN = "ontopunk.learn/1"
 SCHEMA_NOTE = "ontopunk.note/1"
 SCHEMA_CERTIFY = "ontopunk.certify/1"
 SCHEMA_DISCARD = "ontopunk.discard/1"
@@ -186,6 +187,18 @@ def usage(ids, written, warning, counts):
         "written": bool(written),
         "warning": warning,
         "counts": counts,
+    }
+
+
+def learn(history, include, exclude, path, counts, snippets):
+    return {
+        "schema": SCHEMA_LEARN,
+        "history": history,
+        "include": list(include),
+        "exclude": list(exclude),
+        "path": path,
+        "counts": counts,
+        "snippets": snippets,
     }
 
 

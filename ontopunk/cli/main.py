@@ -81,6 +81,23 @@ def build_parser():
     )
     p_search.add_argument("--json", action="store_true", help="print the JSON envelope")
 
+    p_learn = commands.add_parser(
+        "learn", help="rebuild .onto/learned/snippets.jsonl from docs, comments and commits"
+    )
+    p_learn.add_argument(
+        "--history", type=int, default=200, metavar="N",
+        help="maximum non-merge commits to scan (default 200)",
+    )
+    p_learn.add_argument(
+        "--include", action="append", default=[], metavar="GLOB",
+        help="only scan repo-relative paths matching GLOB (repeatable)",
+    )
+    p_learn.add_argument(
+        "--exclude", action="append", default=[], metavar="GLOB",
+        help="skip repo-relative paths matching GLOB (repeatable)",
+    )
+    p_learn.add_argument("--json", action="store_true", help="print the JSON envelope")
+
     p_feedback = commands.add_parser("feedback", help="record helpful or unhelpful feedback")
     p_feedback.add_argument("target", metavar="TARGET", help="page id or candidate id")
     p_feedback.add_argument("kind", metavar="KIND", help="helpful or unhelpful")
@@ -264,6 +281,18 @@ def _dispatch(args):
             sys.stdout.write(render.render_search(payload))
         for warning in payload.get("warnings", []):
             sys.stderr.write("onto: warning: %s\n" % warning)
+        return 0
+    if command == "learn":
+        payload = service.learn(
+            root,
+            history=args.history,
+            include=tuple(args.include),
+            exclude=tuple(args.exclude),
+        )
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            sys.stdout.write(render.render_learn(payload))
         return 0
     if command == "feedback":
         payload = service.feedback(root, args.target, args.kind)

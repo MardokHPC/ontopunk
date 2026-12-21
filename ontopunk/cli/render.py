@@ -210,6 +210,17 @@ def render_search(payload):
     return "\n".join(lines) + "\n"
 
 
+def render_learn(payload):
+    counts = payload["counts"]
+    return "learned %d snippets (doc %d, comment %d, commit %d) -> %s\n" % (
+        counts["total"],
+        counts["doc"],
+        counts["comment"],
+        counts["commit"],
+        payload["path"],
+    )
+
+
 def render_feedback(payload):
     counters = payload["counters"]
     line = "feedback: %s for %s [%s] (included %d, helpful %d, unhelpful %d)" % (

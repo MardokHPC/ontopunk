@@ -61,6 +61,82 @@ def short_commit(root):
     return head[:7] if head is not None else None
 
 
+def is_git_repo(root):
+    """True when root itself is the git top level (same check as HEAD stamps)."""
+    return _is_git_root(root)
+
+
+def _nul_paths(root, args):
+    data = _git_stdout(root, args)
+    if data is None:
+        return []
+    paths = [
+        part for part in data.decode("utf-8", "replace").split("\0") if part
+    ]
+    paths.sort()
+    return paths
+
+
+def tracked_files(root):
+    """Sorted repo-relative POSIX paths tracked in the git index (empty if git fails)."""
+    return _nul_paths(root, ["ls-files", "-z"])
+
+
+def untracked_files(root):
+    """Sorted untracked, non-ignored repo-relative POSIX paths (empty if git fails)."""
+    return _nul_paths(
+        root, ["ls-files", "-z", "--others", "--exclude-standard"]
+    )
+
+
+def last_commit_time(root, rel_path):
+    """Committer Unix time of the last commit touching rel_path, or 0."""
+    output = _git_output(root, ["log", "-1", "--format=%ct", "--", rel_path])
+    if not output:
+        return 0
+    try:
+        value = int(output.splitlines()[0].strip())
+    except (ValueError, IndexError):
+        return 0
+    return value if value >= 0 else 0
+
+
+def recent_commits(root, limit):
+    """Return [(sha, committer_time, message)] for recent non-merge commits."""
+    data = _git_stdout(
+        root,
+        [
+            "log",
+            "--no-merges",
+            "-n",
+            str(limit),
+            "--format=%H%x1f%ct%x1f%B%x1e",
+        ],
+    )
+    if data is None:
+        return []
+    text = data.decode("utf-8", "replace")
+    commits = []
+    for record in text.split("\x1e"):
+        record = record.strip("\n")
+        if not record:
+            continue
+        parts = record.split("\x1f")
+        if len(parts) < 3:
+            continue
+        sha = parts[0].strip()
+        time_text = parts[1].strip()
+        if HEAD_PATTERN.match(sha) is None:
+            continue
+        try:
+            timestamp = int(time_text)
+        except ValueError:
+            continue
+        message = "\x1f".join(parts[2:])
+        commits.append((sha, timestamp, message))
+    return commits
+
+
 def anchor_view(root, rel_path):
     """Return the anchor panel view for one repo-relative path.
 

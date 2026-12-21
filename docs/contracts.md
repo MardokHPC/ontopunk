@@ -1,8 +1,8 @@
-# ontopunk contracts (M1–M4)
+# ontopunk contracts (M1–M5)
 
 This file is the source of truth for the current Python service API and JSON
 payloads (M1 read/check, M2 write loop, M3 ranking, brief, search, feedback,
-page/candidates/graph views, M4 learn). The M9 desktop app consumes the same `--json`
+page/candidates/graph views, M4 learn, M5 commit gate). The M9 desktop app consumes the same `--json`
 envelopes through the CLI; read models and write commands share these shapes.
 
 ## Versioning
@@ -25,9 +25,9 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 
 | exit | meaning |
 |---|---|
-| 0 | success; check passed; brief assembled; learn rebuilt `.onto/learned/snippets.jsonl` |
-| 1 | violation: check failed (lint findings or certified page in `needs-review`/`stale`), a write validation failure or existing page target, or `onto brief` on memory with structural lint errors (payload still printed) |
-| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input, corrupt local state on write, IO failure, reserved `onto ui` |
+| 0 | success; check passed (worktree or staged gate); brief assembled; learn rebuilt `.onto/learned/snippets.jsonl` |
+| 1 | violation: check failed (lint findings, certified page in `needs-review`/`stale` for full check, or staged gate violation), a write validation failure or existing page target, or `onto brief` on memory with structural lint errors (payload still printed) |
+| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input, corrupt local state on write, IO failure, staged check outside a git top-level repository or git failure, reserved `onto ui` |
 
 - Data goes to stdout; diagnostics go to stderr. Every non-zero exit writes a
   reason line to stderr (`onto: <message>`, a check summary, or the brief lint
@@ -49,7 +49,7 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   - `onto init [--domain NAME]`
   - `onto domain [list | show NAME] [--json]`
   - `onto review [--json]`
-  - `onto check [--json]`
+  - `onto check [--staged] [--json]`
   - `onto note "<text>" [--domain D] [--page P] [--anchor A]... [--source S]... [--json]`
   - `onto certify <target> [--owner ROLE] [--domain D] [--page SLUG] [--title T] [--anchors A,...] [--draft] [--json]`
   - `onto discard <candidate-id> [--json]`
@@ -63,9 +63,8 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   - reserved `onto ui [--repo PATH]`
 
   `onto domain` without a subcommand is `list`; `--json` may appear before or
-  after `list`/`show`. `onto check --staged` is M5: the flag is an unknown option
-  and exits 2. `onto ui` always exits 2 with stderr `onto: ui is available from
-  M9` until M9.
+  after `list`/`show`. `onto ui` always exits 2 with stderr `onto: ui is
+  available from M9` until M9.
 - `--max-chars`, `--limit` and `--history` are parsed by argparse as integers:
   a non-integer value is a usage error (exit 2, argparse message on stderr,
   empty stdout); in-range validation (positive integer) is a service
@@ -109,6 +108,21 @@ candidates whose
 `domain` (note field/derived) is `D`; snippets have no domain and are excluded
 by a domain filter. Filters with a valid but absent domain return empty
 results (exit 0).
+
+### `onto check --staged`
+
+`onto check --staged` calls `check(root, staged=True)`: it lints the git index
+snapshot and runs gate rules 1–4 on certified pages in the index (full rules
+and payload fields are below under the `check` service function and
+`ontopunk.check/1`; `docs/gate.md` holds a summary and the pre-commit wiring).
+Text mode prints the same violation/warning/lint lines as full check
+with `check ok (index)` / `check failed (index)`; `--json` prints
+`ontopunk.check/1` with `"snapshot": "index"`, `"committed": true`. Exit 0 pass
+(including warnings only), exit 1 lint error or gate violation, exit 2 cannot
+judge (not a git top-level repository, missing `memory/`, git failure, usage
+error). The command is read-only. It never exits 1 for a pre-existing
+stale/needs-review certified page whose anchors are untouched and page is
+unstaged (warning only, rule 4); full `onto check` still exits 1 for it.
 
 ### `onto certify` target routing
 
@@ -183,12 +197,67 @@ Read-only; one domain and its pages. Unknown or invalid domain names raise
 
 ### `check(root, staged=False) -> dict` (schema `ontopunk.check/1`)
 
-Read-only; full working-tree check. `staged` is accepted for forward
-compatibility only: `staged=True` raises `OntoError("cannot-judge", "onto check
---staged is available from M5", 2)`. Missing `memory/` raises `OntoError(
-"cannot-judge", "memory/ not found (run onto init)", 2)`. Lint findings or a
-certified page in `needs-review`/`stale` are reported in the payload with
-`"ok": false` (CLI exit 1), not raised as `OntoError`.
+Read-only. With `staged=False` (default) it runs the full working-tree check:
+lint findings or a certified page in `needs-review`/`stale` are reported in the
+payload with `"ok": false` (CLI exit 1), not raised as `OntoError`.
+
+With `staged=True` it judges the git index snapshot:
+
+- Requires the `memory/` directory in the working tree (else
+  `OntoError("cannot-judge", "memory/ not found (run onto init)", 2)`), even
+  when the index contains `memory/` paths, and `root` itself as the git top
+  level (`git rev-parse --show-toplevel` must resolve to `root`; a
+  non-repository or a project nested inside a parent repository raises
+  `OntoError("cannot-judge", "not a git repository", 2)`). Any git command
+  failure (ls-files, show, diff, git unavailable or timeout) raises
+  `OntoError("cannot-judge", "git failed (<step>): <detail>", 2)`.
+- Reads every tracked `memory/**/*.md` page, `_domain.md` and anchor file from
+  the index (`git ls-files -z -- memory/`, `git show :<path>`) through a cached
+  `IndexSnapshot`; parsing, lint and freshness hashing (CRLF→LF) are identical
+  to the working tree. A path absent from the index is a missing anchor
+  (`stale`), not a git failure.
+- Changed set: `git -c core.quotepath=false diff --cached --name-status -z -M`,
+  parsed as NUL-separated `<status>\0<path>\0` records and
+  `<status>\0<old>\0<new>\0` for renames/copies (`R###`, `C###`); A, M and D
+  count and both paths of a rename/copy count as changed. Paths are raw UTF-8
+  (`-z`), so spaces and non-ASCII paths work.
+- Lint: same structural lint on the index snapshot; any finding makes `ok`
+  false (CLI exit 1). Missing anchor paths/symbols are not lint.
+- Gate rules (certified pages in the index; the index is the snapshot;
+  violations and warnings are sorted by page id; `rule` is always the page's
+  index state `needs-review` or `stale`, `reasons` are the §5.2 freshness
+  reasons):
+  1. For every certified page in the index whose anchor paths intersect the
+     changed set:
+     - page in the changed set and `fresh` in the index -> pass;
+     - page in the changed set and not `fresh` -> violation
+       `{"page": "<d>/<p>", "rule": <state>, "reasons": <freshness reasons>}`;
+     - page not in the changed set and `fresh` in the index -> pass (the staged
+       anchor bytes already match the certified hashes);
+     - page not in the changed set and not `fresh` in the index -> violation
+       with `rule` = index state and freshness reasons (a staged deletion
+       leaves `anchor-missing`, so the rule is `stale`, not `needs-review`).
+  2. A staged certified page (page path in the changed set) whose own anchor
+     paths did not intersect the changed set must be `fresh` in the index; if
+     not, violation with `rule` = index state (`needs-review` or `stale`; a
+     staged certified page that is `stale` reports `"stale"`) and `reasons` =
+     freshness reasons. A body edit without `onto certify` is the
+     `needs-review` (`body-changed`) case.
+  3. Draft pages, `_domain.md`, candidates and files outside `memory/` never
+     gate; deleted certified pages do not gate (removal is a human act). Draft
+     pages with unresolved anchors still produce `unresolved-anchor` warnings
+     in the index payload, like full check.
+  4. A certified page already `needs-review` or `stale` in the index whose
+     anchor paths are untouched and whose page path is not staged produces a
+     warning `{"page": "<d>/<p>", "rule": <state>, "reasons": <freshness
+     reasons>}` instead of a violation; exit 0 unless another rule or lint
+     fires (full `onto check` still exits 1).
+- `ok` is false iff `lint` or `violations` is non-empty; warnings do not fail.
+  Payload has `"snapshot": "index"`, `"committed": true`. CLI exit 0 pass, 1
+  `ok` false, 2 cannot judge.
+
+Wiring as a pre-commit delegate and the Q-PROTOKOL chain order are documented
+in `docs/gate.md`.
 
 ### `note(root, text, domain=None, page=None, anchors=(), sources=()) -> dict` (schema `ontopunk.note/1`)
 
@@ -611,8 +680,9 @@ leave no `.tmp` file behind. Validation failures happen before any file is
 touched. The one two-file write, `certify_candidate`, removes the new page file
 best-effort if the subsequent `.onto/decisions.json` write fails (an empty
 `memory/<domain>/` directory may remain) before re-raising the same
-`OntoError`. `brief` and `search` and the page/candidates/graph views never
-write. `learn` writes only `.onto/learned/snippets.jsonl`.
+`OntoError`. `brief`, `search`, `check` (both modes) and the
+page/candidates/graph views never write. `learn` writes only
+`.onto/learned/snippets.jsonl`.
 
 ## Shared shapes
 
@@ -682,8 +752,8 @@ existence or hash mismatches. Text lines render as `path:line: message`.
 | field | type | meaning |
 |---|---|---|
 | `page` | string | page id `<domain>/<slug>` |
-| `rule` | string | `"needs-review"` or `"stale"` for violations; `"unresolved-anchor"` for warnings |
-| `reasons` | array of string | state/reason strings for that page |
+| `rule` | string | `"needs-review"` or `"stale"` for violations (full check and staged gate); `"unresolved-anchor"`, `"needs-review"` or `"stale"` for warnings |
+| `reasons` | array of string | state/freshness reason strings for that page (`anchor-changed <anchor>`, `body-changed`, `anchor-missing <path>`, `symbol-missing <anchor>`, `unresolved-anchor` reasons) |
 
 ### `pending_candidates`
 
@@ -854,7 +924,7 @@ Source: memory/<domain>/<slug>.md:<line>
 
 ## States and reasons
 
-Computed against a snapshot of contents (M1–M3: working tree). Hash = first 12
+Computed against a snapshot: working tree or git index (`--staged`, M5). Hash = first 12
 lowercase hex of sha256 over bytes with CRLF replaced by LF; anchor hash covers
 the anchor file, body hash covers the page bytes after the closing `---` line.
 Python anchors resolve symbols through the AST (module-level `class`, `def`,
@@ -944,15 +1014,16 @@ deleted from the worktree is still shown as `diff`.
 |---|---|---|
 | `schema` | string, exactly `"ontopunk.check/1"` | |
 | `ok` | bool | true iff `violations` and `lint` are both empty; warnings do not fail |
-| `snapshot` | string | `"worktree"` in M1–M3; `"index"` is reserved for M5 `--staged` |
-| `committed` | bool | false for the working-tree snapshot; true only when the judged snapshot is the git index a commit would record (M5) |
-| `violations` | array of `violation` | certified pages with state `needs-review` or `stale`, sorted by page id |
-| `warnings` | array of `warning` | draft pages with unresolved anchors (missing path or symbol), sorted by page id |
-| `lint` | array of `lint_finding` | structural findings for pages and `_domain.md` files |
+| `snapshot` | string | `"worktree"` for full check; `"index"` for `--staged` |
+| `committed` | bool | false for the working-tree snapshot; true for the staged index snapshot a commit would record |
+| `violations` | array of `violation` | full check: certified pages with state `needs-review` or `stale`; staged gate: gate rules 1–2 violations; sorted by page id |
+| `warnings` | array of `warning` | full check: draft pages with unresolved anchors; staged: draft unresolved anchors plus rule 4 pre-existing stale/needs-review certified pages with untouched anchors and page not staged; sorted by page id |
+| `lint` | array of `lint_finding` | structural findings for pages and `_domain.md` files in the judged snapshot |
 
 Exit 0 when `ok` is true (drafts pass unless lint fails; unresolved draft
-anchors are warnings); exit 1 when `ok` is false; exit 2 when the check cannot
-be judged (missing `memory/`, IO failure, usage error).
+anchors and staged rule 4 warnings do not fail); exit 1 when `ok` is false;
+exit 2 when the check cannot be judged (missing `memory/`, IO failure, usage
+error; for `--staged` also not a git top-level repository or git failure).
 
 ### `ontopunk.note/1`
 
@@ -1246,6 +1317,7 @@ Snippet object: `{"id", "kind": "snippet", "source_kind": "doc"|"comment"|"commi
 | invalid learn `history` | cannot-judge | 2 | `history must be a positive integer` |
 | invalid learn include/exclude | cannot-judge | 2 | `include must be a sequence of glob patterns` / `exclude must be a sequence of glob patterns` / `invalid include glob: <repr>` / `invalid exclude glob: <repr>` |
 | learn write failure | cannot-judge | 2 | `cannot write .onto/learned/snippets.jsonl: <reason>` |
+| staged check outside git top level / git failure | cannot-judge | 2 | `not a git repository` / `git failed (<step>): <detail>` |
 
 Validation details use the same reason strings as freshness
 (`anchor-missing <path>`, `symbol-missing <anchor>`), the lint rule message

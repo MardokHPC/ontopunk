@@ -169,6 +169,8 @@ Captured from the running app on Windows (in `showcase/screenshots/`):
 | Search | [15-desktop-search.png](../showcase/screenshots/15-desktop-search.png) |
 | Memory map | [15-desktop-graph.png](../showcase/screenshots/15-desktop-graph.png) |
 | Setup / Repository & CLI | [15-desktop-setup.png](../showcase/screenshots/15-desktop-setup.png) |
+| Dashboard, dark theme | [15-desktop-dashboard-dark.png](../showcase/screenshots/15-desktop-dashboard-dark.png) |
+| Memory map, dark theme | [15-desktop-graph-dark.png](../showcase/screenshots/15-desktop-graph-dark.png) |
 
 ## Views
 

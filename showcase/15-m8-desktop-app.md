@@ -33,6 +33,11 @@ M8 (formerly M9 before the v4.12 milestone swap) builds the human interface for 
 ![Memory map](screenshots/15-desktop-graph.png)
 ![Setup panel](screenshots/15-desktop-setup.png)
 
+Dark theme (the app follows `prefers-color-scheme`; captured with the Windows app theme set to dark):
+
+![Dashboard, dark theme](screenshots/15-desktop-dashboard-dark.png)
+![Memory map, dark theme](screenshots/15-desktop-graph-dark.png)
+
 ## Commits and release state
 
 - Commits: `b8d9582` the desktop app (ui/); `c3b11ac` `onto ui`, UI hygiene checks, CI `ui` job, version 1.0.0 and docs.

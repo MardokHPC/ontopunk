@@ -395,7 +395,7 @@ class CommentExtractorTests(unittest.TestCase):
                 "src/plain.py": (
                     '"""Module summary without pattern."""\n'
                     "\n"
-                    "class C:\n"
+                    "class Sample:\n"
                     '    """Retry: class docstring matches but is not first."""\n'
                 ),
                 "src/keyword.py": '"""This must never run twice."""\n',

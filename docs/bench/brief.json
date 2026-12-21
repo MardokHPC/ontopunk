@@ -1,0 +1,131 @@
+{
+  "schema": "ontopunk.bench_brief/1",
+  "fixture": "examples/bench-repo",
+  "max_chars": 6000,
+  "tasks": [
+    {
+      "id": "T1",
+      "category": "memory-only",
+      "title": "Refund posting idempotency",
+      "task": "Add a refund posting helper that may receive the same refund id twice. How many ledger entries should be created for a repeated refund id?",
+      "rendered_chars": 1542,
+      "memory_chars": 494,
+      "included_items": 2,
+      "omitted_items": 0,
+      "truncated_items": 0,
+      "included_ids": [
+        "billing/refunds",
+        "billing/draft-notes"
+      ]
+    },
+    {
+      "id": "T2",
+      "category": "memory-only",
+      "title": "Quarantine ordering",
+      "task": "Add invalid-row handling to the batch importer. Where do quarantined rows appear in the result, and what tag do they carry?",
+      "rendered_chars": 2030,
+      "memory_chars": 718,
+      "included_items": 2,
+      "omitted_items": 0,
+      "truncated_items": 0,
+      "included_ids": [
+        "ingest/batches",
+        "ingest/legacy"
+      ]
+    },
+    {
+      "id": "T3",
+      "category": "doc-contradiction",
+      "title": "Refund retry cap",
+      "task": "Extend the refund retry loop. What maximum delay must a retry wait before the loop stops doubling?",
+      "rendered_chars": 2492,
+      "memory_chars": 980,
+      "included_items": 3,
+      "omitted_items": 0,
+      "truncated_items": 0,
+      "included_ids": [
+        "billing/refunds",
+        "billing/draft-notes",
+        "ingest/batches"
+      ]
+    },
+    {
+      "id": "T4",
+      "category": "doc-contradiction",
+      "title": "Ingest batch size",
+      "task": "Split a large upload into ingest batches. What is the maximum number of rows in one batch?",
+      "rendered_chars": 2931,
+      "memory_chars": 1135,
+      "included_items": 3,
+      "omitted_items": 0,
+      "truncated_items": 0,
+      "included_ids": [
+        "ingest/batches",
+        "ingest/legacy",
+        "billing/refunds"
+      ]
+    },
+    {
+      "id": "T5",
+      "category": "stale-page",
+      "title": "Legacy importer batch size",
+      "task": "The old import script is mentioned in `docs/legacy.md`; what batch size did the legacy importer accept, and should new code use it?",
+      "rendered_chars": 2726,
+      "memory_chars": 933,
+      "included_items": 3,
+      "omitted_items": 0,
+      "truncated_items": 0,
+      "included_ids": [
+        "ingest/legacy",
+        "ingest/batches",
+        "deploy/old-host"
+      ]
+    },
+    {
+      "id": "T6",
+      "category": "stale-page",
+      "title": "Service listening port",
+      "task": "Configure the deploy script for the current service host. Which port should it use?",
+      "rendered_chars": 1901,
+      "memory_chars": 566,
+      "included_items": 2,
+      "omitted_items": 0,
+      "truncated_items": 0,
+      "included_ids": [
+        "deploy/old-host",
+        "deploy/runbook"
+      ]
+    },
+    {
+      "id": "T7",
+      "category": "draft-unverified",
+      "title": "Refund line-item posting",
+      "task": "Should a refund be posted as one ledger entry per line item, or one per refund id?",
+      "rendered_chars": 3151,
+      "memory_chars": 1212,
+      "included_items": 4,
+      "omitted_items": 0,
+      "truncated_items": 0,
+      "included_ids": [
+        "billing/refunds",
+        "billing/draft-notes",
+        "ingest/legacy",
+        "ingest/batches"
+      ]
+    },
+    {
+      "id": "T8",
+      "category": "needs-review",
+      "title": "Restart drain window",
+      "task": "Adjust `restart_service` so its drain window matches the current service behavior. How long should it drain connections?",
+      "rendered_chars": 1250,
+      "memory_chars": 351,
+      "included_items": 1,
+      "omitted_items": 0,
+      "truncated_items": 0,
+      "included_ids": [
+        "deploy/runbook"
+      ]
+    }
+  ]
+}

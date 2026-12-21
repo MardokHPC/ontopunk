@@ -730,11 +730,14 @@ are sorted by `id` (same as path order).
 
 Files that do not match the page pattern are ignored silently (no lint, no
 summary): `memory/README.md`, any `_*.md` file except
-`memory/<valid-domain>/_domain.md` (including top-level `memory/_domain.md`),
-hidden files and directories (leading `.`), non-regular files, and names not
-ending in `.md` (including uppercase `*.MD`). A `.md` file with an invalid
-domain or page name, or at a non-`memory/<domain>/<slug>.md` path such as
-`memory/top.md` or `memory/d/sub/p.md`, produces lint findings only.
+`memory/<valid-domain>/_domain.md` (including top-level `memory/_domain.md`
+and `memory/d/sub/_domain.md`), hidden files and directories (leading `.`),
+non-regular files, and names not ending in `.md` (including uppercase `*.MD`).
+A `.md` file with an invalid domain or page name, or at a
+non-`memory/<domain>/<slug>.md` path such as `memory/top.md` or
+`memory/d/sub/p.md`, produces lint findings only; this includes
+`memory/<invalid-domain>/_domain.md`, which reports `invalid domain name:
+<name>` at line 1.
 
 ### `lint_finding`
 

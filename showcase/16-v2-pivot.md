@@ -2,8 +2,9 @@
 
 Date: 2026-12-22. State: contract v2.0.0 (phase two); versions bumped to `2.0.0`;
 F1–F4 implemented and committed, F5 docs/release prep done; screenshots
-captured from the 2.0.0 build; tag `v2.0.0` and release pending the owner's
-explicit go; v2 inbox visual sign-off pending.
+captured from the 2.0.0 build; tag `v2.0.0` and GitHub release done on
+2026-12-22 with green CI on the tagged commit, owner go and v2 inbox visual
+sign-off given.
 
 On 2026-12-22 the owner replaced the v1/v4 product body with **ordered memory**:
 the agent proposes through the CLI or chat, the human decides in the desktop
@@ -111,6 +112,9 @@ this layer or require re-init.
   184.37 kB gzip), `cargo test` (28 tests: 8 unit + 20 integration),
   `cargo check`, `npm run tauri build -- --no-bundle` and `npm run tauri build`
   (unsigned NSIS installer).
-- Not done here: no tag, no release, no push; screenshots were captured from
-  the 2.0.0 build (2026-12-22) and the v2 inbox owner visual sign-off is still
-  pending. Past entries `01`–`15` are unchanged history.
+- Released on 2026-12-22: tag `v2.0.0` and the GitHub release on a commit
+  with green CI, after the owner go and the v2 inbox visual sign-off
+  (screenshots captured on 2026-12-22 from the 2.0.0 build). Limits that
+  remain: the Windows installer is unsigned and Windows-only; Python 3.8 is
+  covered by CI only (not installed on the development machine). Past entries
+  `01`–`15` are unchanged history.

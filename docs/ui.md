@@ -1,13 +1,14 @@
 # ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5)
 
-**Status: v2.0.0 is prepared on 2026-12-22 (version bumped, tests green,
-unsigned Windows installer built); tag and release are pending the owner's go.
-The app lives in `ui/` (Tauri 2 + React + TypeScript + React Flow) and
-`onto ui [--repo PATH]` launches it. Initial screen is the single inbox
-("Needs certification"); the v1.0.0 M8 app shipped on 2026-12-21 (owner visual
-sign-off, tag `v1.0.0`); v2 screenshots were captured on 2026-12-22 from the
-2.0.0 build and the v2 inbox owner visual check is pending (the v1 screenshots
-in `showcase/screenshots/` remain v1 history).**
+**Status: v2.0.0 was released on 2026-12-22 (tag `v2.0.0`, GitHub release,
+green CI on the tagged commit, owner go; version bumped, tests green, unsigned
+Windows installer built). The app lives in `ui/` (Tauri 2 + React +
+TypeScript + React Flow) and `onto ui [--repo PATH]` launches it. Initial
+screen is the single inbox ("Needs certification"); the v1.0.0 M8 app shipped
+on 2026-12-21 (owner visual sign-off, tag `v1.0.0`); v2 screenshots were
+captured on 2026-12-22 from the 2.0.0 build and the v2 inbox owner visual
+check was given on 2026-12-22 (the v1 screenshots in `showcase/screenshots/`
+remain v1 history).**
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
@@ -175,12 +176,13 @@ they drift.
   `ontopunk-windows-nsis` artifact; no signing, no release. The workflow runs
   on GitHub; the first full run passed on 2026-12-21.
 - Owner visual sign-off: **v1.0.0 given** (2026-12-21); **v2.0.0 inbox
-  pending** (v2 screenshots captured 2026-12-22 from the 2.0.0 build).
+  given** (2026-12-22; v2 screenshots captured 2026-12-22 from the 2.0.0
+  build).
 
 ### Screenshots
 
 The v2 screenshots were captured on 2026-12-22 from the 2.0.0 build; the owner
-visual sign-off is still pending. The v1.0.0 screenshots remain in
+visual sign-off was given on 2026-12-22. The v1.0.0 screenshots remain in
 `showcase/screenshots/` as history.
 
 **v2.0.0 (2026-12-22 capture)**
@@ -386,7 +388,8 @@ contract is in [docs/contracts.md](contracts.md) under `onto ui`.
 ## Design bar
 
 The M8 acceptance bar (implemented; signed off by the owner on 2026-12-21)
-still applies to the v2 inbox and editor; the v2 visual sign-off is pending:
+still applies to the v2 inbox and editor; the v2 visual sign-off was given on
+2026-12-22:
 
 - One stylesheet system with CSS custom properties (color, spacing, radius,
   type scale); light and dark themes via `prefers-color-scheme`, with a header
@@ -405,8 +408,8 @@ still applies to the v2 inbox and editor; the v2 visual sign-off is pending:
 
 Owner visual sign-off for v1.0.0 was given on 2026-12-21; the v2 screenshots
 were captured on 2026-12-22 from the 2.0.0 build and the v2 inbox visual
-sign-off is still requested from the owner before release. The v1 screenshots
-remain in `showcase/screenshots/` as history.
+sign-off was given on 2026-12-22. The v1 screenshots remain in
+`showcase/screenshots/` as history.
 
 ## Declared cuts (v2.0.0)
 
@@ -452,6 +455,6 @@ Measured on the Windows development machine:
   `npm run tauri build` and uploads the unsigned installer as the
   `ontopunk-windows-nsis` artifact; no signing, no release. The workflow runs
   on GitHub; the first full run passed on 2026-12-21.
-- Release: version `2.0.0` is prepared on 2026-12-22 (v1.0.0 was tagged and
-  released on 2026-12-21). Tag `v2.0.0` and the GitHub release are pending the
-  owner's explicit go.
+- Release: version `2.0.0` was released on 2026-12-22 (tag `v2.0.0` and the
+  GitHub release, green CI on the tagged commit, owner go; v1.0.0 was tagged
+  and released on 2026-12-21).

@@ -5,7 +5,8 @@ All notable changes to ontopunk are documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning. Version `1.0.0` was released on 2026-12-21 (tag `v1.0.0` and the
 GitHub release, with green CI on the tagged commit, owner go). Version `2.0.0`
-is prepared on 2026-12-22; the tag and GitHub release are pending the owner's go.
+was released on 2026-12-22 (tag `v2.0.0` and the GitHub release, with green CI
+on the tagged commit, owner go).
 
 ## [2.0.0] - 2026-12-22
 

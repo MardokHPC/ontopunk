@@ -11,7 +11,10 @@ from . import model
 SCHEMA_REVIEW = "ontopunk.review/1"
 SCHEMA_DOMAINS = "ontopunk.domains/1"
 SCHEMA_DOMAIN = "ontopunk.domain/1"
-SCHEMA_CHECK = "ontopunk.check/1"
+SCHEMA_CHECK = "ontopunk.check/2"
+SCHEMA_INBOX = "ontopunk.inbox/1"
+SCHEMA_INIT = "ontopunk.init/1"
+SCHEMA_REVISE = "ontopunk.revise/1"
 SCHEMA_PAGE = "ontopunk.page/1"
 SCHEMA_CANDIDATES = "ontopunk.candidates/1"
 SCHEMA_GRAPH = "ontopunk.graph/1"
@@ -55,15 +58,45 @@ def domain(domain_summary, pages, lint):
     }
 
 
-def check(ok, snapshot, committed, violations, warnings, lint):
+def check(ok, lint, info):
     return {
         "schema": SCHEMA_CHECK,
         "ok": bool(ok),
-        "snapshot": snapshot,
-        "committed": bool(committed),
-        "violations": violations,
-        "warnings": warnings,
         "lint": lint,
+        "info": info,
+    }
+
+
+def inbox(counts, sections, lint):
+    return {
+        "schema": SCHEMA_INBOX,
+        "counts": counts,
+        "sections": sections,
+        "lint": lint,
+    }
+
+
+def init(created, existing, gitignore, domain):
+    return {
+        "schema": SCHEMA_INIT,
+        "created": list(created),
+        "existing": list(existing),
+        "gitignore": gitignore,
+        "domain": domain,
+    }
+
+
+def revise(action, target, page, path, status, state, candidate_id, certified_commit):
+    return {
+        "schema": SCHEMA_REVISE,
+        "action": action,
+        "target": target,
+        "page": page,
+        "path": path,
+        "status": status,
+        "state": state,
+        "candidate_id": candidate_id,
+        "certified_commit": certified_commit,
     }
 
 

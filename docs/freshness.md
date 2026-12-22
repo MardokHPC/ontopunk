@@ -42,7 +42,7 @@ The check proves that a name exists, not that its behaviour is unchanged.
 
 ## States and reasons
 
-State is computed per page against a snapshot (working tree or git index):
+State is computed per page against the working-tree snapshot:
 
 | state | condition | reasons, in order |
 |---|---|---|
@@ -60,40 +60,32 @@ State is computed per page against a snapshot (working tree or git index):
 - A certified page must carry at least one usable anchor; lint reports
   `certified page requires at least one anchor` and `certify_candidate`
   refuses to create one without anchors. Draft pages may have no anchors.
-- Unresolved anchors on a draft page are not a state: full `onto check` and
-  `onto check --staged` report them as warnings with rule
-  `unresolved-anchor` and do not fail.
+- Unresolved anchors on a draft page are not a state: `onto check` reports
+  them as informational rows in `info` with rule `unresolved-anchor` and never
+  fails.
+- States are informational: `needs-review` and `stale` feed the inbox and read
+  models; they never block a commit. The commit gate is removed.
 - Deleting an anchor file makes the page `stale`; re-certifying while the
   anchor is missing fails with exit 1 until the anchor is restored or the
   `anchors` line is edited to existing code. Re-certifying a `needs-review`
   page with `onto certify <page>` regenerates fresh hashes.
 
-## Index vs working tree
+## Working tree only (no commit gate)
 
-The same computation runs against two snapshots:
-
-- **Working tree** (`onto check`, `onto review`, `onto page`, `onto brief`,
-  `onto certify`): anchor files and page bytes are read from disk.
-- **Git index** (`onto check --staged`): memory pages, `_domain.md` files and
-  anchor files are read from the index (`git ls-files -z -- memory/`,
-  `git show :<path>`), and the changed set comes from
-  `git -c core.quotepath=false diff --cached --name-status -z -M`. A path absent
-  from the index is a missing anchor (`stale`), not a git failure. The working
-  tree must still contain `memory/`, and the project must be the git top-level
-  directory.
+The same computation runs against the working tree for every command
+(`onto check`, `onto inbox`, `onto review`, `onto page`, `onto brief`, `onto
+certify`, `onto revise`): anchor files and page bytes are read from disk.
+There is no index snapshot, no `--staged` mode and no pre-commit delegate;
+ontopunk never writes hooks and nothing in the product judges a commit.
 
 Normal flow for a code change and its page:
 
-1. Edit the code and the page, stage both.
-2. Run `onto certify <page>` (reads the working tree; the staged files equal
-   the working tree here).
-3. Stage the stamped page and commit; `onto check --staged` passes because the
-   page is fresh in the index.
-
-If the working tree and the index differ for an anchor, `--staged` judges the
-index: the page is `needs-review` (or `stale`) until the anchor or the page is
-staged and re-certified. The gate rules, the pre-commit delegate and the
-Q-PROTOKOL chain order are in [docs/gate.md](gate.md).
+1. Edit the code and the page (or let the agent propose with `onto note`).
+2. The page becomes `needs-review` or `stale` and appears in the inbox.
+3. Run `onto certify <page>` (or edit and certify with `onto revise`) after
+   review; the page is fresh again.
+4. Commit whenever you like: freshness never blocks a commit; ontopunk does
+   not commit.
 
 ## Anchor view in page detail
 
@@ -153,5 +145,5 @@ Candidates use the same idea without stamps:
 - **Whether a note or snippet is true.** Notes are free text and snippets are
   regex extraction; both stay unverified candidates until a human certifies
   them.
-- **Working-tree state during a staged commit.** `--staged` judges the index
-  only; `onto check` and the desktop app show the working tree.
+- **Anything about a commit.** Freshness is informational; there is no gate,
+  no hook and no index snapshot.

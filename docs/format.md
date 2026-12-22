@@ -102,9 +102,10 @@ lint: a missing path or symbol makes a certified page `stale`, and an anchor
 whose bytes changed makes it `needs-review`. Malformed anchor syntax is ignored
 by freshness and reported by lint, which makes `onto check` fail regardless.
 
-## Body and sections
+## Body and sections (recommended)
 
-A certified page carries the four `##` headings once each, in this order:
+Certified pages are documented with the four `##` headings once each, in this
+order:
 
 ```markdown
 ## Facts
@@ -114,10 +115,9 @@ A certified page carries the four `##` headings once each, in this order:
 ```
 
 Heading lines are exactly `## <name>` (trailing whitespace ignored). A section
-may be blank or contain `None.`. Lint reports `missing heading: ## <name>`,
-`duplicate heading: ## <name>` and `heading out of order: ## <name>`; a missing
-heading is reported at the first body line. Draft pages need a non-empty body
-and have no heading requirements.
+may be blank or contain `None.`. The four sections are **recommended, not
+linted**: missing, duplicated or out-of-order headings produce no lint
+findings. Draft pages need a non-empty body and have no heading requirements.
 
 `onto page` and `ontopunk.page/1` split the body into sections: each canonical
 heading starts a section with its `name` and `heading`; non-blank lines before
@@ -129,16 +129,15 @@ is right-stripped. Citations in briefs and page detail use
 ## Lint (structure only)
 
 Lint checks paths and names, header grammar, keys and status, anchor syntax,
-stamp formats, draft and certified requirements, section headings and
-`_domain.md` headers. The exact message list lives in
+stamp formats, draft and certified requirements and `_domain.md` headers. The
+four body sections are not linted. The exact message list lives in
 [docs/contracts.md](contracts.md); text output renders each finding as
 `path:line: message` and findings are sorted by `(path, line, message)`. Lint
 never checks anchor existence, symbol resolution or hashes.
 
 ## States and hashing
 
-A page's state is computed against a snapshot (the working tree or, for
-`onto check --staged`, the git index):
+A page's state is computed against the working tree:
 
 - `draft`: `status` is not exactly `certified`. No stamps are expected.
 - `stale`: certified, and at least one anchor path or symbol is missing.
@@ -159,40 +158,56 @@ Details and reasons: [docs/freshness.md](freshness.md).
 The human-gated loop:
 
 ```text
-onto note / onto learn  ->  local candidate (unverified)
-onto certify <id>       ->  new tracked page, certified and stamped (or --draft)
-onto certify <page>     ->  re-stamp an existing page after review
-onto certify <page> --draft -> demote a page to draft (stamps removed)
-onto discard <id>       ->  dismiss a candidate permanently
+onto note --domain D --anchor A  ->  local candidate (unverified)
+onto learn                       ->  snippet candidates (unverified)
+onto inbox                       ->  proposals + needs-review/stale + draft pages, count N
+onto certify <id>                ->  new tracked page, certified and stamped (or --draft)
+onto certify <page>              ->  re-stamp an existing page after review
+onto revise <target>             ->  edit fields/body and certify in one step
+onto certify <page> --draft      ->  demote a page to draft (stamps removed)
+onto discard <id>                ->  dismiss a candidate proposal permanently
 ```
 
 ### Candidate to new page
 
-`onto certify <candidate-id> --owner ROLE [--domain D] [--page SLUG]
+`onto certify <candidate-id> [--owner ROLE] [--domain D] [--page SLUG]
 [--title T] [--anchors A,...] [--draft] [--json]`
 
 - A target containing `/` or ending in `.md` is a page target; anything else is
   a candidate id.
-- `--owner` is required for a candidate. The domain comes from `--domain`, else
-  the candidate record; if neither exists the command exits 2. The slug
-  defaults to the candidate id; the title defaults to the first six
-  whitespace-separated words of the normalized text, truncated to 60
-  characters.
-- `--anchors` (comma-separated) overrides the candidate's stored anchors; empty
-  falls back to the candidate's own anchors (notes only; snippets have none).
+- Defaults: the domain comes from `--domain`, else the candidate record, else
+  exit 2; the owner comes from `--owner`, else the domain steward in
+  `memory/<domain>/_domain.md`, else exit 2; the slug defaults to the candidate
+  id; the title defaults to the first six whitespace-separated words of the
+  normalized text, truncated to 60 characters; anchors come from `--anchors`
+  else the candidate's stored anchors (missing anchors for a certified page
+  exit 2; draft pages may have none).
+- `--anchors` (comma-separated) overrides the candidate's stored anchors.
 - The page body is `## Facts` with one bullet `- <text> (<source label>)`,
   followed by `## Decisions`, `## Invariants and traps` and
   `## Open questions` each containing `None.`. The source label is the note's
   `sources` joined by `, `, else `commit <created_commit>`, else `uncommitted`;
   for a snippet it is the snippet's `source_ref`.
-- Certified by default: anchors are required and every anchor path and symbol
-  must resolve on the working tree (exit 1, nothing written, otherwise). Draft
-  (`--draft`): stamps are omitted and anchors are optional and unresolved.
+- Certified by default: every anchor path and symbol must resolve on the
+  working tree (exit 1, nothing written, otherwise). Draft (`--draft`): stamps
+  are omitted and anchors are optional and unresolved.
 - The target `memory/<domain>/<slug>.md` must not exist (exit 1 `page already
   exists: ...`). The page is written atomically, then the candidate is recorded
   in `.onto/decisions.json` as promoted; if that write fails the new page is
   removed best-effort.
 - The candidate record itself is never modified.
+
+### Edit and certify (`onto revise`)
+
+`onto revise <candidate-id|page-target> [--owner ROLE] [--domain D]
+[--page SLUG] [--title T] [--anchors A,...] [--text TEXT | --body-file PATH]
+[--draft] [--json]` edits fields and body then certifies (or creates/keeps a
+draft) in one atomic service call; `--body-file -` reads UTF-8 from stdin.
+Candidate targets follow the same defaults as `certify`; page targets edit
+`--owner`, `--title`, `--anchors` and/or body and re-certify. An empty body and
+invalid structure/anchors exit 1 with nothing written; unresolvable candidate
+defaults, unknown targets and unreadable/non-UTF-8 body files exit 2.
+`ontopunk.revise/1` is documented in [docs/contracts.md](contracts.md).
 
 ### Re-certify or demote an existing page
 
@@ -207,14 +222,15 @@ re-certified once the anchors resolve.
 
 `onto certify <page> --draft` demotes the page: `status: draft`, no
 `certified_*` keys, anchors and body kept, owner and title kept. A draft page
-is no longer protected by the commit gate.
+appears under "New pages" in the inbox and is never protected or blocked by
+anything.
 
 ### Payloads and errors
 
-`ontopunk.certify/1`, `ontopunk.note/1`, `ontopunk.discard/1` and the error
-mapping are documented in [docs/contracts.md](contracts.md). Writes go through
-a sibling `.tmp` file and `os.replace`; validation failures happen before any
-file is touched. Exit codes: 0 success, 1 validation failure or existing page
-target, 2 cannot judge (usage, unknown target, missing `memory/`, corrupt local
-state, IO failure). The commit gate that protects certified pages is
-[docs/gate.md](gate.md).
+`ontopunk.certify/1`, `ontopunk.note/1`, `ontopunk.discard/1`,
+`ontopunk.inbox/1`, `ontopunk.revise/1` and the error mapping are documented in
+[docs/contracts.md](contracts.md). Writes go through a sibling `.tmp` file and
+`os.replace`; validation failures happen before any file is touched. Exit
+codes: 0 success, 1 validation failure or existing page target, 2 cannot judge
+(usage, unknown target, missing `memory/`, corrupt local state, IO failure).
+Freshness is informational; ontopunk has no commit gate, hook or delegate.

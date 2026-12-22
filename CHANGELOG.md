@@ -8,6 +8,49 @@ GitHub release, with green CI on the tagged commit (owner go).
 
 ## [Unreleased]
 
+### Added
+
+- Unified inbox (v2.0.0): `inbox(root)` and `ontopunk.inbox/1` are the single
+  producer of the inbox and count N = pending proposals + certified
+  needs-review/stale pages + draft pages; `onto inbox [--json]` exposes it.
+  Cards carry `text`, `anchors`, `files` and `diff`, plus certify defaults.
+- Edit and certify (v2.0.0): `onto revise <target>` and `ontopunk.revise/1`
+  edit fields and body then certify (or create/keep a draft with `--draft`) in
+  one atomic service call; `--body-file -` reads UTF-8 from stdin.
+- `onto init --json` and `ontopunk.init/1`.
+
+### Changed
+
+- Breaking: `ontopunk.check/2` replaces `ontopunk.check/1` (`snapshot`,
+  `committed`, `violations`, `warnings` removed; `ok` true iff structural lint
+  is empty; `info` holds informational freshness rows). `onto check` is
+  structural lint only; `needs-review`, `stale` and draft unresolved anchors
+  never make it exit 1.
+- `onto note` now requires `--domain` and at least one `--anchor`; missing or
+  invalid inputs exit 2 and write nothing. Existing stored notes without these
+  fields remain readable, listable and discardable, and one-click certify
+  stays disabled for them until the fields are supplied.
+- Candidate certify defaults: domain from `--domain` or the candidate record,
+  owner from `--owner` or the domain steward in `memory/<domain>/_domain.md`,
+  anchors from `--anchors` or the candidate's stored anchors, slug from the
+  candidate id; unresolvable defaults exit 2.
+- The four page sections (`Facts`, `Decisions`, `Invariants and traps`,
+  `Open questions`) are recommended, not linted; missing, duplicate or
+  out-of-order headings are no longer lint findings.
+- UI fixtures add `mini-inbox.json`/`bench-inbox.json` and move check fixtures
+  to `ontopunk.check/2`; `tests/bench_gate.py` is replaced by
+  `tests/bench_brief.py` (brief benchmark only).
+
+### Removed
+
+- The commit gate (v2.0.0): the staged index check mode, the index snapshot
+  loader, the staged gitscan helpers, gate rules 1–4, the pre-commit delegate
+  documentation (`docs/gate.md`), `memory/gate/*`, the gate benchmark
+  (`tests/bench_gate.py`, `docs/bench/gate.json`,
+  `examples/bench-repo/bench/gate_cases.json`) and the CI gate step.
+  Freshness states are informational and never block a commit; there is no
+  `--no-verify` story and no index-versus-working-tree split.
+
 ## [1.0.0] - 2026-12-21
 
 ### Added

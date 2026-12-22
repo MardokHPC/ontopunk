@@ -51,11 +51,72 @@ PAGE_SUMMARY = {
     "reasons": [STR],
 }
 LINT_FINDING = {"path": STR, "line": INT, "message": STR}
-VIOLATION = {"page": STR, "rule": ENUM("needs-review", "stale"), "reasons": [STR]}
-WARNING = {
+INFO = {
     "page": STR,
-    "rule": ENUM("unresolved-anchor", "needs-review", "stale"),
+    "rule": ENUM("needs-review", "stale", "unresolved-anchor"),
     "reasons": [STR],
+}
+INBOX_COUNTS = {
+    "proposals": INT,
+    "needs_review": INT,
+    "new_pages": INT,
+    "total": INT,
+}
+CARD_DEFAULTS = {
+    "domain": NULLABLE_STR,
+    "slug": STR,
+    "title": NULLABLE_STR,
+    "owner": NULLABLE_STR,
+    "anchors": [STR],
+    "ready": BOOL,
+    "missing": [STR],
+}
+DIFF_ITEM = {"path": STR, "kind": ENUM("diff", "commit", "none"), "text": NULLABLE_STR}
+INBOX_ANCHOR = {
+    "text": STR,
+    "path": STR,
+    "symbol": NULLABLE_STR,
+    "state": ENUM("fresh", "changed", "missing", "draft"),
+    "exists": BOOL,
+    "reasons": [STR],
+}
+PROPOSAL_CARD = {
+    "id": STR,
+    "kind": ENUM("note", "snippet"),
+    "text": STR,
+    "title": STR,
+    "source": STR,
+    "sources": [STR],
+    "domain": NULLABLE_STR,
+    "page_hint": NULLABLE_STR,
+    "anchors": [STR],
+    "files": [STR],
+    "diff": [DIFF_ITEM],
+    "state": ENUM("fresh", "stale"),
+    "reasons": [STR],
+    "defaults": CARD_DEFAULTS,
+}
+PAGE_CARD = {
+    "id": STR,
+    "kind": ("const", "page"),
+    "path": STR,
+    "title": NULLABLE_STR,
+    "owner": NULLABLE_STR,
+    "status": NULLABLE_STR,
+    "state": ENUM("needs-review", "stale", "draft"),
+    "reasons": [STR],
+    "text": STR,
+    "anchors": [INBOX_ANCHOR],
+    "files": [STR],
+    "diff": [DIFF_ITEM],
+    "defaults": CARD_DEFAULTS,
+}
+INIT_RESULT_WITH_SCHEMA = {
+    "schema": ("const", "ontopunk.init/1"),
+    "created": [STR],
+    "existing": [STR],
+    "gitignore": ENUM("created", "updated", "unchanged"),
+    "domain": NULLABLE_STR,
 }
 PENDING = {"notes": INT, "snippets": INT, "total": INT}
 COMPONENTS = {
@@ -241,14 +302,33 @@ SCHEMAS = {
         "pages": [PAGE_SUMMARY],
         "lint": [LINT_FINDING],
     },
-    "ontopunk.check/1": {
-        "schema": ("const", "ontopunk.check/1"),
+    "ontopunk.check/2": {
+        "schema": ("const", "ontopunk.check/2"),
         "ok": BOOL,
-        "snapshot": ENUM("worktree", "index"),
-        "committed": BOOL,
-        "violations": [VIOLATION],
-        "warnings": [WARNING],
         "lint": [LINT_FINDING],
+        "info": [INFO],
+    },
+    "ontopunk.inbox/1": {
+        "schema": ("const", "ontopunk.inbox/1"),
+        "counts": INBOX_COUNTS,
+        "sections": {
+            "proposals": [PROPOSAL_CARD],
+            "needs_review": [PAGE_CARD],
+            "new_pages": [PAGE_CARD],
+        },
+        "lint": [LINT_FINDING],
+    },
+    "ontopunk.init/1": INIT_RESULT_WITH_SCHEMA,
+    "ontopunk.revise/1": {
+        "schema": ("const", "ontopunk.revise/1"),
+        "action": ("const", "revised"),
+        "target": STR,
+        "page": STR,
+        "path": STR,
+        "status": ENUM("certified", "draft"),
+        "state": ENUM("fresh", "draft"),
+        "candidate_id": NULLABLE_STR,
+        "certified_commit": NULLABLE_STR,
     },
     "ontopunk.note/1": {
         "schema": ("const", "ontopunk.note/1"),
@@ -466,6 +546,9 @@ class ContractRegistryTests(unittest.TestCase):
             jsonfmt.SCHEMA_DOMAINS,
             jsonfmt.SCHEMA_DOMAIN,
             jsonfmt.SCHEMA_CHECK,
+            jsonfmt.SCHEMA_INBOX,
+            jsonfmt.SCHEMA_INIT,
+            jsonfmt.SCHEMA_REVISE,
             jsonfmt.SCHEMA_PAGE,
             jsonfmt.SCHEMA_CANDIDATES,
             jsonfmt.SCHEMA_GRAPH,
@@ -481,14 +564,17 @@ class ContractRegistryTests(unittest.TestCase):
         }
         self.assertEqual(set(SCHEMAS), expected)
         for schema in expected:
-            self.assertRegex(schema, r"^ontopunk\.[a-z]+/1$")
+            self.assertRegex(schema, r"^ontopunk\.[a-z]+/[12]$")
         self.assertEqual(
             expected,
             {
                 "ontopunk.review/1",
                 "ontopunk.domains/1",
                 "ontopunk.domain/1",
-                "ontopunk.check/1",
+                "ontopunk.check/2",
+                "ontopunk.inbox/1",
+                "ontopunk.init/1",
+                "ontopunk.revise/1",
                 "ontopunk.page/1",
                 "ontopunk.candidates/1",
                 "ontopunk.graph/1",
@@ -516,8 +602,26 @@ class ContractRegistryTests(unittest.TestCase):
             jsonfmt.domain({}, [], [])["schema"], "ontopunk.domain/1"
         )
         self.assertEqual(
-            jsonfmt.check(True, "worktree", False, [], [], [])["schema"],
-            "ontopunk.check/1",
+            jsonfmt.check(True, [], [])["schema"],
+            "ontopunk.check/2",
+        )
+        self.assertEqual(
+            jsonfmt.inbox(
+                {"proposals": 0, "needs_review": 0, "new_pages": 0, "total": 0},
+                {"proposals": [], "needs_review": [], "new_pages": []},
+                [],
+            )["schema"],
+            "ontopunk.inbox/1",
+        )
+        self.assertEqual(
+            jsonfmt.init([], [], "created", None)["schema"],
+            "ontopunk.init/1",
+        )
+        self.assertEqual(
+            jsonfmt.revise(
+                "revised", "d/p", "d/p", "memory/d/p.md", "certified", "fresh", None, None
+            )["schema"],
+            "ontopunk.revise/1",
         )
         self.assertEqual(
             jsonfmt.note(
@@ -581,12 +685,15 @@ class PayloadSchemaTests(unittest.TestCase):
             service.domain_detail(root, "billing"),
             service.domain_detail(root, "empty"),
             service.check(root),
+            service.inbox(root),
         ]
         for payload in payloads:
             with self.subTest(schema=payload.get("schema")):
                 validate(payload, self)
-        self.assertEqual(payloads[4]["snapshot"], "worktree")
-        self.assertFalse(payloads[4]["committed"])
+        check_payload = service.check(root)
+        self.assertEqual(check_payload["schema"], "ontopunk.check/2")
+        self.assertFalse(check_payload["ok"])
+        self.assertTrue(check_payload["info"])
 
     def test_examples_mini_payloads_match_schema(self):
         mini = str(support.ROOT / "examples" / "mini")
@@ -595,10 +702,11 @@ class PayloadSchemaTests(unittest.TestCase):
             service.domain_list(mini),
             service.domain_detail(mini, "billing"),
             service.check(mini),
+            service.inbox(mini),
         ):
             with self.subTest(schema=payload.get("schema")):
                 validate(payload, self)
-        self.assertEqual(service.check(mini)["snapshot"], "worktree")
+        self.assertTrue(service.check(mini)["ok"])
 
     def test_error_envelopes_match_schema(self):
         for category, message, exit_code in (
@@ -631,7 +739,8 @@ class PayloadSchemaTests(unittest.TestCase):
         first = service.init(root, domain="billing")
         second = service.init(root)
         for result in (first, second):
-            check_schema(result, INIT_RESULT, "result")
+            check_schema(result, INIT_RESULT_WITH_SCHEMA, "result")
+        self.assertEqual(first["schema"], "ontopunk.init/1")
         self.assertEqual(first["created"][-1], "memory/billing/")
         self.assertIsNone(second["domain"])
 
@@ -680,12 +789,23 @@ class PayloadSchemaTests(unittest.TestCase):
         self.assertEqual(draft["status"], "draft")
         page_cert = service.certify_page(root, "docs/created-page", owner="other-team")
         validate(page_cert, self)
+        revised = service.revise(root, "docs/created-page", title="Revised title")
+        validate(revised, self)
+        self.assertEqual(revised["action"], "revised")
+        self.assertEqual(revised["status"], "certified")
         demoted = service.demote_page(root, "docs/draft-page")
         validate(demoted, self)
-        second = service.note(root, "second note")
+        second = service.note(root, "second note", domain="docs", anchors=("src/a.py#f",))
         validate(second, self)
         discarded = service.discard(root, second["id"])
         validate(discarded, self)
+        inbox = service.inbox(root)
+        validate(inbox, self)
+        counts = inbox["counts"]
+        self.assertEqual(
+            counts["total"],
+            counts["proposals"] + counts["needs_review"] + counts["new_pages"],
+        )
 
     def test_m3_payloads_match_schema(self):
         root = support.make_m3_repo(self)
@@ -713,6 +833,8 @@ class PayloadSchemaTests(unittest.TestCase):
             service.feedback(root, "billing/refunds", "helpful"),
             service.record_brief(root, ["billing/refunds", "111111111111"]),
             service.record_brief(root, []),
+            service.inbox(root),
+            service.revise(root, "billing/refunds", owner="billing-team"),
         ]
         for payload in payloads:
             with self.subTest(schema=payload.get("schema"), payload=payload):
@@ -729,42 +851,6 @@ class PayloadSchemaTests(unittest.TestCase):
         ):
             with self.subTest(schema=payload.get("schema")):
                 validate(payload, self)
-
-    def test_m5_staged_check_payloads_match_schema(self):
-        root = support.make_git_repo(
-            self,
-            {
-                "memory/README.md": "readme\n",
-                "src/a.py": "def f():\n    return 1\n",
-                "memory/d/p.md": support.certified_page(
-                    ["src/a.py#f"],
-                    {"src/a.py": "def f():\n    return 1\n"},
-                    title="P",
-                    owner="team",
-                ),
-            },
-        )
-        fresh = service.check(root, staged=True)
-        validate(fresh, self)
-        self.assertTrue(fresh["ok"])
-        self.assertEqual(fresh["snapshot"], "index")
-        self.assertTrue(fresh["committed"])
-        support.write_file(root, "src/a.py", "def f():\n    return 2\n")
-        support.git_run(["add", "src/a.py"], root, support.git_env(self))
-        violation = service.check(root, staged=True)
-        validate(violation, self)
-        self.assertFalse(violation["ok"])
-        self.assertEqual(violation["violations"][0]["rule"], "needs-review")
-        for rule in ("needs-review", "stale"):
-            synthetic = jsonfmt.check(
-                False,
-                "index",
-                True,
-                [{"page": "d/p", "rule": rule, "reasons": ["body-changed"]}],
-                [{"page": "d/q", "rule": rule, "reasons": ["anchor-missing src/x.py"]}],
-                [],
-            )
-            validate(synthetic, self)
 
     def test_m4_learn_payloads_match_schema(self):
         root = support.make_git_repo(
@@ -881,9 +967,18 @@ class CliParityTests(unittest.TestCase):
         self.assertEqual(result.err, "")
         self.assertEqual(json.loads(result.out), certified)
         validate(certified, self)
-        note2 = service.note(service_root, "discard me", domain="docs")
+        note2 = service.note(service_root, "discard me", domain="docs", anchors=("src/a.py#f",))
         result = support.run_cli(
-            ["note", "discard me", "--domain", "docs", "--json"], cli_root
+            [
+                "note",
+                "discard me",
+                "--domain",
+                "docs",
+                "--anchor",
+                "src/a.py#f",
+                "--json",
+            ],
+            cli_root,
         )
         self.assertEqual(result.code, 0, msg=result.err)
         self.assertEqual(json.loads(result.out), note2)
@@ -1125,38 +1220,6 @@ class CliParityTests(unittest.TestCase):
             support.snapshot_tree(cli_root), support.snapshot_tree(service_root)
         )
 
-    def test_cli_json_equals_service_payload_for_staged_check(self):
-        root = support.make_git_repo(
-            self,
-            {
-                "memory/README.md": "readme\n",
-                "src/a.py": "def f():\n    return 1\n",
-                "memory/d/p.md": support.certified_page(
-                    ["src/a.py#f"],
-                    {"src/a.py": "def f():\n    return 1\n"},
-                    title="P",
-                    owner="team",
-                ),
-            },
-        )
-        fresh = service.check(root, staged=True)
-        self.assert_cli_equals(
-            ["check", "--staged", "--json"], root, fresh, 0
-        )
-        support.write_file(root, "src/a.py", "def f():\n    return 2\n")
-        support.git_run(["add", "src/a.py"], root, support.git_env(self))
-        violation = service.check(root, staged=True)
-        self.assert_cli_equals(
-            ["check", "--staged", "--json"], root, violation, 1
-        )
-        self.assertEqual(
-            violation["violations"][0]["rule"], "needs-review"
-        )
-        self.assertEqual(
-            violation["violations"][0]["reasons"],
-            ["anchor-changed src/a.py#f"],
-        )
-
     def test_cli_learn_errors_and_argparse(self):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
         cases = [
@@ -1287,7 +1350,7 @@ class CliParityTests(unittest.TestCase):
             ["domain", "--json"],
             ["domain", "list", "--json"],
             ["check", "--json"],
-            ["check", "--staged", "--json"],
+            ["inbox", "--json"],
             ["learn", "--json"],
         ):
             with self.subTest(args=args):
@@ -1451,22 +1514,26 @@ class SchemaDriftTests(unittest.TestCase):
             validate(payload, self)
         self.assertIn("ok", str(raised.exception))
         payload = round_trip(service.check(root))
-        payload["snapshot"] = 7
+        payload["info"] = "none"
         with self.assertRaises(SchemaError) as raised:
             validate(payload, self)
-        self.assertIn("snapshot", str(raised.exception))
+        self.assertIn("info", str(raised.exception))
 
 
 class M2SchemaDriftTests(unittest.TestCase):
     def setUp(self):
         self.root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
-        self.note = round_trip(service.note(self.root, "drift note", domain="d"))
+        self.note = round_trip(
+            service.note(self.root, "drift note", domain="d", anchors=("src/a.py",))
+        )
         self.certify = round_trip(
             service.certify_candidate(
                 self.root, self.note["id"], "team", page="drift", draft=True
             )
         )
-        other = service.note(self.root, "drift other", domain="d")
+        other = service.note(
+            self.root, "drift other", domain="d", anchors=("src/a.py",)
+        )
         self.discard = round_trip(service.discard(self.root, other["id"]))
 
     def assert_fails(self, payload, fragment):

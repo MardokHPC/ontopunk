@@ -1,9 +1,8 @@
 {
-  "schema": "ontopunk.check/1",
-  "ok": false,
-  "snapshot": "worktree",
-  "committed": false,
-  "violations": [
+  "schema": "ontopunk.check/2",
+  "ok": true,
+  "lint": [],
+  "info": [
     {
       "page": "deploy/old-host",
       "rule": "stale",
@@ -25,7 +24,5 @@
         "anchor-missing src/legacy_import.py"
       ]
     }
-  ],
-  "warnings": [],
-  "lint": []
+  ]
 }

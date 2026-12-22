@@ -330,7 +330,9 @@ class GitRootTests(unittest.TestCase):
         )
         nested = os.path.join(parent, "nested")
         self.assertIsNone(gitscan.head_commit(nested))
-        note = service.note(nested, "nested note", domain="d")
+        note = service.note(
+            nested, "nested note", domain="d", anchors=("src/a.py",)
+        )
         self.assertIsNone(note["created_commit"])
         payload = service.learn(nested)
         self.assertEqual(payload["counts"]["doc"], 1)

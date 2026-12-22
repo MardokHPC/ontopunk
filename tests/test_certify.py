@@ -91,7 +91,7 @@ class CertifyCandidateTests(unittest.TestCase):
         )
         check = service.check(root)
         self.assertTrue(check["ok"])
-        self.assertEqual(check["violations"], [])
+        self.assertEqual(check["info"], [])
         self.assertEqual(check["lint"], [])
         review = service.review(root)
         self.assertEqual(
@@ -160,7 +160,9 @@ class CertifyCandidateTests(unittest.TestCase):
             "aaaaaaaaaaaa bbbbbbbbbbbb cccccccccccc dddddddddddd "
             "eeeeeeeeeeee ffffffffffff gggggggggggg"
         )
-        third = service.note(root, long_words, domain="d")
+        third = service.note(
+            root, long_words, domain="d", anchors=("src/a.py#f",)
+        )
         result3 = service.certify_candidate(
             root, third["id"], "team", anchors=("src/a.py#f",)
         )
@@ -171,7 +173,9 @@ class CertifyCandidateTests(unittest.TestCase):
 
     def test_draft_pages(self):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
-        note = service.note(root, "draft candidate text", domain="d")
+        note = service.note(
+            root, "draft candidate text", domain="d", anchors=("memory/README.md",)
+        )
         result = service.certify_candidate(root, note["id"], "team", draft=True)
         self.assertEqual(
             result,
@@ -191,7 +195,7 @@ class CertifyCandidateTests(unittest.TestCase):
             "title: draft candidate text\n"
             "owner: team\n"
             "status: draft\n"
-            "anchors:\n"
+            "anchors: memory/README.md\n"
             "---\n"
             "## Facts\n"
             "- draft candidate text (uncommitted)\n"
@@ -207,7 +211,7 @@ class CertifyCandidateTests(unittest.TestCase):
         )
         check = service.check(root)
         self.assertTrue(check["ok"])
-        self.assertEqual(check["warnings"], [])
+        self.assertEqual(check["info"], [])
         self.assertEqual(check["lint"], [])
 
         unresolved = service.note(
@@ -220,7 +224,7 @@ class CertifyCandidateTests(unittest.TestCase):
         check2 = service.check(root)
         self.assertTrue(check2["ok"])
         self.assertEqual(
-            check2["warnings"],
+            check2["info"],
             [
                 {
                     "page": "d/" + unresolved["id"],
@@ -243,7 +247,6 @@ class CertifyCandidateTests(unittest.TestCase):
         missing_symbol = service.note(
             root, "missing symbol note", domain="d", anchors=("src/a.py#missing",)
         )
-        no_anchors = service.note(root, "no anchors note", domain="d")
         before_notes = notes_path.read_bytes()
         cases = [
             (
@@ -253,10 +256,6 @@ class CertifyCandidateTests(unittest.TestCase):
             (
                 missing_symbol["id"],
                 "validation failed: symbol-missing src/a.py#missing",
-            ),
-            (
-                no_anchors["id"],
-                "validation failed: certified page requires at least one anchor",
             ),
         ]
         for candidate_id, message in cases:
@@ -274,15 +273,44 @@ class CertifyCandidateTests(unittest.TestCase):
                 )
                 self.assertEqual(notes_path.read_bytes(), before_notes)
 
+    def test_legacy_candidate_without_anchors_exits_2(self):
+        root = support.make_temp_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "src/a.py": CODE_A,
+                ".onto/notes.jsonl": (
+                    '{"id": "eeeeeeeeeeee", "kind": "note", '
+                    '"text": "legacy no anchors", "domain": "d"}\n'
+                ),
+            },
+        )
+        with self.assertRaises(model.OntoError) as raised:
+            service.certify_candidate(root, "eeeeeeeeeeee", "team")
+        self.assertEqual(raised.exception.category, "cannot-judge")
+        self.assertEqual(raised.exception.exit_code, 2)
+        self.assertEqual(
+            raised.exception.message, "at least one anchor is required (use --anchors)"
+        )
+        self.assertFalse((Path(root) / "memory" / "d").exists())
+        self.assertFalse((Path(root) / ".onto" / "decisions.json").exists())
+
     def test_validation_inputs_and_lookup_errors(self):
         root = support.make_temp_repo(
             self,
-            {"memory/README.md": "readme\n", "src/a.py": CODE_A},
+            {
+                "memory/README.md": "readme\n",
+                "src/a.py": CODE_A,
+                ".onto/notes.jsonl": (
+                    '{"id": "abababababab", "kind": "note", '
+                    '"text": "no domain note", "anchors": ["src/a.py#f"]}\n'
+                ),
+            },
         )
         note = service.note(
             root, "error note", domain="d", anchors=("src/a.py#f",)
         )
-        no_domain_note = service.note(root, "no domain note")
+        no_domain_note = {"id": "abababababab"}
         error_cases = [
             ({"owner": None}, "owner is required (use --owner)"),
             ({"owner": "   "}, "owner is required (use --owner)"),
@@ -491,7 +519,7 @@ class CertifyCandidateTests(unittest.TestCase):
         for text in ("bad\x00text", "bad\x01text", "bad\x7ftext"):
             with self.subTest(text=repr(text)):
                 with self.assertRaises(model.OntoError) as raised:
-                    service.note(root, text, domain="d")
+                    service.note(root, text, domain="d", anchors=("src/a.py#f",))
                 self.assertEqual(raised.exception.category, "cannot-judge")
                 self.assertEqual(raised.exception.exit_code, 2)
                 self.assertEqual(
@@ -721,7 +749,7 @@ class CertifyPageTests(unittest.TestCase):
         before = service.check(root)
         self.assertFalse(before["ok"])
         self.assertEqual(
-            before["violations"][0]["reasons"], ["anchor-changed src/b.py#g"]
+            before["info"][0]["reasons"], ["anchor-changed src/b.py#g"]
         )
         result = service.certify_page(root, "d/p")
         self.assertEqual(result["action"], "certified")
@@ -748,9 +776,9 @@ class CertifyPageTests(unittest.TestCase):
             os.path.join(root, "src", "b.py"), os.path.join(root, "src", "c.py")
         )
         stale = service.check(root)
-        self.assertFalse(stale["ok"])
+        self.assertTrue(stale["ok"])
         self.assertEqual(
-            stale["violations"],
+            stale["info"],
             [
                 {
                     "page": "d/p",
@@ -768,7 +796,7 @@ class CertifyPageTests(unittest.TestCase):
 
         os.remove(os.path.join(root, "src", "c.py"))
         support.write_file(root, "src/d.py", "def h():\n    return 3\n")
-        self.assertEqual(service.check(root)["violations"][0]["rule"], "stale")
+        self.assertEqual(service.check(root)["info"][0]["rule"], "stale")
         set_anchors("src/d.py#h")
         self.assertEqual(service.certify_page(root, "d/p")["action"], "certified")
         final = service.check(root)
@@ -857,7 +885,7 @@ class CertifyPageTests(unittest.TestCase):
         check = service.check(root)
         self.assertTrue(check["ok"])
         self.assertEqual(
-            check["warnings"],
+            check["info"],
             [
                 {
                     "page": "d/unresolved",
@@ -873,19 +901,6 @@ class CertifyPageTests(unittest.TestCase):
             {"memory/README.md": "readme\n", "src/a.py": CODE_A},
         )
         cases = [
-            (
-                "memory/d/noheadings.md",
-                support.page_from_pairs(
-                    [
-                        ("title", "T"),
-                        ("owner", "team"),
-                        ("status", "draft"),
-                        ("anchors", "src/a.py#f"),
-                    ],
-                    "Plain body without headings.\n",
-                ),
-                "missing heading: ## Facts",
-            ),
             (
                 "memory/d/stale.md",
                 support.certified_page(["src/gone.py"], {}, title="Stale"),
@@ -957,9 +972,9 @@ class CertifyPageTests(unittest.TestCase):
         self.assertTrue(service.check(root)["ok"])
         support.write_file(root, "src/a.py", "def f():\n    return 2\n")
         payload = service.check(root)
-        self.assertFalse(payload["ok"])
+        self.assertTrue(payload["ok"])
         self.assertEqual(
-            payload["violations"],
+            payload["info"],
             [
                 {
                     "page": page_id,
@@ -974,6 +989,7 @@ class CertifyPageTests(unittest.TestCase):
         )
         service.certify_page(root, page_id)
         self.assertTrue(service.check(root)["ok"])
+        self.assertEqual(service.check(root)["info"], [])
         page_path = Path(root) / rel_path
         edited = page_path.read_text(encoding="utf-8").replace(
             "- state machine note (",
@@ -984,17 +1000,17 @@ class CertifyPageTests(unittest.TestCase):
         )
         page_path.write_bytes(edited.encode("utf-8"))
         payload = service.check(root)
-        self.assertFalse(payload["ok"])
-        self.assertEqual(payload["violations"][0]["rule"], "needs-review")
-        self.assertEqual(payload["violations"][0]["reasons"], ["body-changed"])
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["info"][0]["rule"], "needs-review")
+        self.assertEqual(payload["info"][0]["reasons"], ["body-changed"])
         service.certify_page(root, rel_path)
         self.assertTrue(service.check(root)["ok"])
         certified_bytes = page_path.read_bytes()
         os.remove(os.path.join(root, "src", "a.py"))
         payload = service.check(root)
-        self.assertFalse(payload["ok"])
+        self.assertTrue(payload["ok"])
         self.assertEqual(
-            payload["violations"],
+            payload["info"],
             [
                 {
                     "page": page_id,
@@ -1014,13 +1030,13 @@ class CertifyPageTests(unittest.TestCase):
         support.write_file(root, "src/a.py", "def f():\n    return 2\n")
         self.assertTrue(service.check(root)["ok"])
 
-    def test_demote_removes_stamps_and_disables_gate(self):
+    def test_demote_removes_stamps_and_freshness_is_informational(self):
         root = support.make_git_repo(
             self,
             {"memory/README.md": "readme\n", "src/a.py": CODE_A},
         )
         note = service.note(
-            root, "gate note", domain="d", anchors=("src/a.py#f",)
+            root, "demoted note", domain="d", anchors=("src/a.py#f",)
         )
         created = service.certify_candidate(root, note["id"], "team")
         page_id = created["page"]
@@ -1048,14 +1064,14 @@ class CertifyPageTests(unittest.TestCase):
         self.assertEqual(page.split("---\n", 2)[2], certified_body)
         check = service.check(root)
         self.assertTrue(check["ok"])
-        self.assertEqual(check["violations"], [])
+        self.assertEqual(check["info"], [])
         self.assertEqual(
             service.review(root)["by_state"]["draft"][0]["id"], page_id
         )
         support.write_file(root, "src/a.py", "def f():\n    return 99\n")
         after_edit = service.check(root)
         self.assertTrue(after_edit["ok"])
-        self.assertEqual(after_edit["violations"], [])
+        self.assertEqual(after_edit["info"], [])
         again = service.demote_page(root, page_id)
         self.assertEqual(again["action"], "demoted")
         self.assertEqual(again["status"], "draft")

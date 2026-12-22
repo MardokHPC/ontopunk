@@ -33,6 +33,7 @@ CORE_MODULES = {
     "graph",
     "usage",
     "learn",
+    "inbox",
 }
 FORBIDDEN_CORE_ROOTS = {
     "argparse",
@@ -370,6 +371,7 @@ class RuntimeArchitectureTests(unittest.TestCase):
             service.domain_detail(root, "billing")
             service.domain_detail(root, "empty")
             service.check(root)
+            service.inbox(root)
         self.assertEqual(stdout.getvalue(), "")
         self.assertEqual(stderr.getvalue(), "")
         self.assertEqual(support.snapshot_tree(root), before)
@@ -405,7 +407,11 @@ class RuntimeArchitectureTests(unittest.TestCase):
             with self.assertRaises(model.OntoError):
                 service.domain_detail(root, "billing")
             with self.assertRaises(model.OntoError):
-                service.check(root, staged=True)
+                service.check(root)
+            with self.assertRaises(model.OntoError):
+                service.inbox(root)
+            with self.assertRaises(model.OntoError):
+                service.revise(root, "d/p", title="x")
         self.assertEqual(stdout.getvalue(), "")
         self.assertEqual(stderr.getvalue(), "")
         self.assertEqual(support.snapshot_tree(root), before)
@@ -422,6 +428,8 @@ class RuntimeArchitectureTests(unittest.TestCase):
             ["domain", "show", "billing", "--json"],
             ["check"],
             ["check", "--json"],
+            ["inbox"],
+            ["inbox", "--json"],
             ["brief", "--no-usage"],
             ["brief", "--no-usage", "--json"],
             ["search", "fresh"],
@@ -458,6 +466,7 @@ class RuntimeArchitectureTests(unittest.TestCase):
             )
             service.certify_candidate(root, second["id"], "team")
             service.certify_page(root, "d/" + second["id"])
+            service.revise(root, "d/" + second["id"], title="Revised title")
             service.demote_page(root, "d/" + second["id"])
             service.learn(root)
         self.assertEqual(stdout.getvalue(), "")
@@ -492,7 +501,9 @@ class RuntimeArchitectureTests(unittest.TestCase):
             "assert callable(core.page_detail); "
             "assert callable(core.list_candidates); "
             "assert callable(core.graph); "
-            "assert callable(core.learn)" % str(support.ROOT)
+            "assert callable(core.learn); "
+            "assert callable(core.inbox); "
+            "assert callable(core.revise)" % str(support.ROOT)
         )
         proc = subprocess.run(
             [sys.executable, "-c", code],

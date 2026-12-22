@@ -25,12 +25,16 @@ are the rules; this file says how to keep them green.
 
 ## Memory and write-loop rules
 
-- **Only a human certifies.** `onto certify` promotes a candidate or re-stamps
-  a page; nothing certifies, promotes, repairs anchors, edits prose or deletes
-  a page on its own.
-- **Agents propose.** `onto note` appends an unverified candidate and
-  `onto learn` extracts snippet candidates; both stay unverified until a human
-  certifies or discards them.
+- **Only a human certifies.** `onto certify` and `onto revise` promote a
+  candidate or re-stamp a page; nothing certifies, promotes, repairs anchors,
+  edits prose or deletes a page on its own. `onto discard` applies only to
+  candidate proposals.
+- **Agents propose.** `onto note --domain D --anchor A` appends an unverified
+  candidate and `onto learn` extracts snippet candidates; both stay unverified
+  until a human certifies or discards them.
+- **One inbox.** `onto inbox` is the single producer of the inbox and count N
+  (`ontopunk.inbox/1`): pending proposals + certified needs-review/stale pages +
+  draft pages.
 - **Two homes.** `memory/` is tracked and owned by humans. `.onto/`
   (`notes.jsonl`, `learned/snippets.jsonl`, `decisions.json`, `usage.json`) is
   local state, gitignored, and never committed or staged.
@@ -59,16 +63,17 @@ change to an `ontopunk.<name>/1` schema needs a new major version.
 
 - Imperative, specific, English, one logical unit per commit; no `wip`.
 - Use the repository's local git identity, never a personal email.
-- If the commit gate delegate is installed ([docs/gate.md](docs/gate.md)),
-  `onto check --staged` runs before each commit and blocks a commit that
-  touches anchors of a certified page unless the page is fresh in the index.
+- ontopunk has no commit gate, hook or pre-commit delegate; freshness is
+  informational. `onto check` is structural lint only (`ontopunk.check/2`).
+  Run `python tests/check_repo.py` yourself before committing; `python -m
+  ontopunk check` reports freshness as information.
 
 ## Docs
 
 - Subsystem docs live in `docs/`: [format.md](docs/format.md),
   [freshness.md](docs/freshness.md), [ranking.md](docs/ranking.md),
-  [learn.md](docs/learn.md), [gate.md](docs/gate.md),
-  [contracts.md](docs/contracts.md), [ui.md](docs/ui.md).
+  [learn.md](docs/learn.md), [contracts.md](docs/contracts.md),
+  [ui.md](docs/ui.md).
 - One fact, one owner: do not copy the same rule or number into README and
   docs; state it in its subsystem doc and link to it.
 - README and doc examples must run copy-pasted; relative links are checked by

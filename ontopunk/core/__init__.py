@@ -12,6 +12,7 @@ from .service import (
     domain_list,
     feedback,
     graph,
+    inbox,
     init,
     learn,
     list_candidates,
@@ -19,6 +20,7 @@ from .service import (
     page_detail,
     record_brief,
     review,
+    revise,
     search,
 )
 
@@ -34,6 +36,7 @@ __all__ = [
     "domain_list",
     "feedback",
     "graph",
+    "inbox",
     "init",
     "learn",
     "list_candidates",
@@ -41,5 +44,6 @@ __all__ = [
     "page_detail",
     "record_brief",
     "review",
+    "revise",
     "search",
 ]

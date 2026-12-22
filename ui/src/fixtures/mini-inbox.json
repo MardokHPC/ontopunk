@@ -1,0 +1,58 @@
+{
+  "schema": "ontopunk.inbox/1",
+  "counts": {
+    "proposals": 0,
+    "needs_review": 0,
+    "new_pages": 1,
+    "total": 1
+  },
+  "sections": {
+    "proposals": [],
+    "needs_review": [],
+    "new_pages": [
+      {
+        "id": "billing/notes",
+        "kind": "page",
+        "path": "memory/billing/notes.md",
+        "title": "Refund retry policy",
+        "owner": "billing-team",
+        "status": "draft",
+        "state": "draft",
+        "reasons": [],
+        "text": "Retry delays double per attempt and cap at 60 seconds. Confirm this against the queue configuration before certifying.\n",
+        "anchors": [
+          {
+            "text": "src/refunds.py",
+            "path": "src/refunds.py",
+            "symbol": null,
+            "state": "draft",
+            "exists": true,
+            "reasons": []
+          }
+        ],
+        "files": [
+          "src/refunds.py"
+        ],
+        "diff": [
+          {
+            "path": "src/refunds.py",
+            "kind": "none",
+            "text": null
+          }
+        ],
+        "defaults": {
+          "domain": "billing",
+          "slug": "notes",
+          "title": "Refund retry policy",
+          "owner": "billing-team",
+          "anchors": [
+            "src/refunds.py"
+          ],
+          "ready": true,
+          "missing": []
+        }
+      }
+    ]
+  },
+  "lint": []
+}

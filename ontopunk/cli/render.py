@@ -178,6 +178,83 @@ def render_certify(payload):
     return "\n".join(lines) + "\n"
 
 
+def render_revise(payload):
+    lines = [
+        "revised page %s (%s, %s) at %s"
+        % (payload["page"], payload["status"], payload["state"], payload["path"])
+    ]
+    if payload["candidate_id"] is not None:
+        lines.append("candidate: " + payload["candidate_id"])
+    if payload["certified_commit"] is not None:
+        lines.append("certified_commit: " + payload["certified_commit"])
+    return "\n".join(lines) + "\n"
+
+
+def render_inbox(payload):
+    counts = payload["counts"]
+    lines = [
+        "inbox: %d (proposals %d, needs review %d, new pages %d)"
+        % (
+            counts["total"],
+            counts["proposals"],
+            counts["needs_review"],
+            counts["new_pages"],
+        )
+    ]
+    for key, label in (
+        ("proposals", "proposals"),
+        ("needs_review", "needs review"),
+        ("new_pages", "new pages"),
+    ):
+        items = payload["sections"][key]
+        if not items:
+            lines.append("%s: none" % label)
+            continue
+        lines.append("%s:" % label)
+        for card in items:
+            if card["kind"] == "page":
+                lines.append(
+                    "  page %s — %s [%s, %s] %s"
+                    % (
+                        card["id"],
+                        _or_dash(card["title"]),
+                        _or_dash(card["status"]),
+                        card["state"],
+                        card["path"],
+                    )
+                )
+                anchors_text = ", ".join(item["text"] for item in card["anchors"])
+            else:
+                lines.append(
+                    "  %s %s — %s [%s] %s"
+                    % (
+                        card["kind"],
+                        card["id"],
+                        card["title"],
+                        card["state"],
+                        card["source"],
+                    )
+                )
+                anchors_text = ", ".join(card["anchors"])
+            for reason in card["reasons"]:
+                lines.append("    - " + reason)
+            if anchors_text:
+                lines.append("    anchors: " + anchors_text)
+            if card["files"]:
+                lines.append("    files: " + ", ".join(card["files"]))
+            if not card["defaults"]["ready"]:
+                lines.append(
+                    "    certify defaults: not ready (%s)"
+                    % "; ".join(card["defaults"]["missing"])
+                )
+    if payload["lint"]:
+        lines.append("lint:")
+        lines.extend(_lint_lines(payload["lint"]))
+    else:
+        lines.append("lint: clean")
+    return "\n".join(lines) + "\n"
+
+
 def render_discard(payload):
     if payload["newly_dismissed"]:
         return "dismissed %s candidate %s\n" % (payload["kind"], payload["id"])
@@ -371,26 +448,16 @@ def render_graph(payload):
 
 
 def render_check(payload):
-    lines = []
-    if payload["ok"]:
-        lines.append("check ok (%s)" % payload["snapshot"])
-    else:
-        lines.append("check failed (%s)" % payload["snapshot"])
-    if payload["violations"]:
-        lines.append("violations:")
-        for violation in payload["violations"]:
-            lines.append("  %s %s" % (violation["page"], violation["rule"]))
-            for reason in violation["reasons"]:
-                lines.append("    - " + reason)
-    if payload["warnings"]:
-        lines.append("warnings:")
-        for warning in payload["warnings"]:
-            lines.append("  %s %s" % (warning["page"], warning["rule"]))
-            for reason in warning["reasons"]:
-                lines.append("    - " + reason)
+    lines = ["check ok" if payload["ok"] else "check failed"]
     if payload["lint"]:
         lines.append("lint:")
         lines.extend(_lint_lines(payload["lint"]))
-    if payload["ok"] and not payload["warnings"]:
-        lines.append("no violations, no warnings")
+    if payload["info"]:
+        lines.append("info:")
+        for item in payload["info"]:
+            lines.append("  %s %s" % (item["page"], item["rule"]))
+            for reason in item["reasons"]:
+                lines.append("    - " + reason)
+    if payload["ok"] and not payload["lint"] and not payload["info"]:
+        lines.append("no lint findings, no info")
     return "\n".join(lines) + "\n"

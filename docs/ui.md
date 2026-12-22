@@ -29,7 +29,7 @@ ui/
 │   ├── graph/       buildGraph.ts, layout.ts (+ buildGraph.test.ts, layout.test.ts)
 │   ├── lib/         bridge.ts, envelopes.ts, filters.ts, format.ts, forms.ts, results.ts, shapes.ts (+ tests)
 │   ├── styles/      tokens.css, app.css, tokens.test.ts (contrast ledger)
-│   └── fixtures/    16 committed JSON envelopes (mini-*, bench-*, error-exit1/2)
+│   └── fixtures/    18 committed JSON envelopes (mini-*, bench-*, inbox, check/2, error-exit1/2)
 └── src-tauri/
     ├── Cargo.toml  Cargo.lock  rust-toolchain.toml  tauri.conf.json  build.rs
     ├── capabilities/default.json        # core:default only, main window
@@ -137,8 +137,11 @@ they drift.
 
 ### Verification (measured)
 
-- Core: 480 `unittest` tests OK (Python 3.14.8); `tests/test_ui_fixtures.py`
-  proves the 16 committed fixtures match regenerated core envelopes.
+- Core: 480 `unittest` tests OK (Python 3.14.8) at `v1.0.0`;
+  `tests/test_ui_fixtures.py` proves the committed fixtures match regenerated
+  core envelopes. The v2 core adds `ontopunk.inbox/1`, `ontopunk.revise/1`,
+  `ontopunk.init/1` and `ontopunk.check/2`; the desktop views and Rust bridge
+  follow in phase F3.
 - Frontend (`cd ui`): `npm test` (Vitest) 154 tests in 11 files OK;
   `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 54.82 kB,
   JS 571.97 kB (179.92 kB gzip).
@@ -264,8 +267,10 @@ Spawn and parsing:
 Mapping to UI states:
 
 - **exit 0** -> render `payload`.
-- **exit 1** -> validation or gate state: the payload's `lint` / `violations`
-  are shown as errors in place; never silently retried.
+- **exit 1** -> validation state: the payload's `lint` is shown in place;
+  never silently retried. `check` exit 1 is structural lint only; the `check/2`
+  `info` rows (needs-review/stale/unresolved-anchor) are informational and never
+  fail.
 - **exit 2**, non-JSON stdout, missing envelope or spawn failure -> blocking
   error panel with the `stderr` text and a "check CLI" hint.
 - `ontopunk.error/1` envelopes (`category` `violation` or `cannot-judge`,
@@ -369,7 +374,7 @@ linked from this document.
 
 Measured on the Windows development machine:
 
-- Core: 480 `unittest` tests OK (Python 3.14.8);
+- Core: `unittest` suite OK (Python 3.14.8);
   `tests/test_ui_fixtures.py` regenerates the committed fixtures and fails on
   drift.
 - Frontend: `npm test` (Vitest) 154 tests in 11 files OK; `npm run typecheck`

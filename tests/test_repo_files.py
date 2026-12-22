@@ -74,7 +74,7 @@ class RootFileTests(unittest.TestCase):
             "python -m compileall -q ontopunk tests",
             "python tests/check_repo.py",
             'python -m unittest discover -s tests -p "test_*.py"',
-            "python tests/bench_gate.py",
+            "python tests/bench_brief.py",
             "python tests/bench_agent_score.py",
             "  ui:",
             "runs-on: ubuntu-22.04",
@@ -106,10 +106,10 @@ class RootFileTests(unittest.TestCase):
         self.assertNotIn("secrets.", text)
         self.assertNotIn("password", text.lower())
         test_step = text.index('python -m unittest discover -s tests -p "test_*.py"')
-        gate_step = text.index("python tests/bench_gate.py")
+        bench_step = text.index("python tests/bench_brief.py")
         score_step = text.index("python tests/bench_agent_score.py")
-        self.assertLess(test_step, gate_step)
-        self.assertLess(gate_step, score_step)
+        self.assertLess(test_step, bench_step)
+        self.assertLess(bench_step, score_step)
 
     def test_contracts_document(self):
         text = self.read("docs/contracts.md")
@@ -117,7 +117,10 @@ class RootFileTests(unittest.TestCase):
             "ontopunk.review/1",
             "ontopunk.domains/1",
             "ontopunk.domain/1",
-            "ontopunk.check/1",
+            "ontopunk.check/2",
+            "ontopunk.inbox/1",
+            "ontopunk.init/1",
+            "ontopunk.revise/1",
             "ontopunk.note/1",
             "ontopunk.certify/1",
             "ontopunk.discard/1",
@@ -131,13 +134,15 @@ class RootFileTests(unittest.TestCase):
             "ontopunk.learn/1",
             "ontopunk.error/1",
             "init(root, domain=None)",
+            "inbox(root)",
             "review(root)",
             "domain_list(root)",
             "domain_detail(root, name)",
-            "check(root, staged=False)",
+            "check(root)",
             "note(root, text, domain=None, page=None, anchors=(), sources=())",
-            "certify_candidate(root, candidate_id, owner, domain=None, page=None, title=None, anchors=(), draft=False)",
+            "certify_candidate(root, candidate_id, owner=None, domain=None, page=None, title=None, anchors=(), draft=False)",
             "certify_page(root, page_id, owner=None)",
+            "revise(root, target,",
             "demote_page(root, page_id)",
             "discard(root, candidate_id)",
             "page_detail(root, page_id)",
@@ -149,9 +154,9 @@ class RootFileTests(unittest.TestCase):
             "feedback(root, target, kind)",
             "learn(root, history=200, include=(), exclude=())",
             "onto learn",
-            "onto check --staged",
-            "not a git repository",
-            "docs/gate.md",
+            "onto inbox",
+            "onto revise",
+            "onto check",
             "onto brief",
             "onto search --status",
             "onto feedback <target>",
@@ -193,20 +198,6 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, learn_doc)
 
-    def test_gate_document(self):
-        gate_doc = self.read("docs/gate.md")
-        for needle in (
-            "onto check --staged",
-            "python -m ontopunk check --staged",
-            "set -eu",
-            ".git/hooks/pre-commit",
-            ".git/qprotocol/hooks",
-            "qp check --staged",
-            "--no-verify",
-            "never writes",
-        ):
-            self.assertIn(needle, gate_doc)
-
     def test_examples_mini_layout(self):
         mini = support.ROOT / "examples" / "mini"
         for rel in (
@@ -231,17 +222,21 @@ class RootFileTests(unittest.TestCase):
             self.assertIn("assets/badges/" + name, readme)
             self.assertTrue((support.ROOT / "assets" / "badges" / name).is_file(), name)
         for needle in (
-            "## Honesty first",
-            "## What it is",
+            "## What it is / What it is not",
+            "## The loop",
             "## Quickstart",
+            "## Commands",
+            "## Desktop app",
+            "## Proof",
             "## Limits",
-            "## Quality",
-            "## Repository structure",
-            "## Roadmap",
-            "M8",
+            "## Truth, stated plainly",
+            "Repository structure",
+            "assets/hero/loop.gif",
             "v1.0.0",
         ):
             self.assertIn(needle, readme)
+        self.assertNotIn("check " + "--staged", readme)
+        self.assertNotIn("docs/gate.md", readme)
         for rel in (
             "docs/ui.md",
             "docs/format.md",
@@ -333,37 +328,31 @@ class RootFileTests(unittest.TestCase):
             "memory/cli/exit-codes.md",
             "memory/format/_domain.md",
             "memory/format/page-format.md",
-            "memory/gate/_domain.md",
-            "memory/gate/commit-gate.md",
             "memory/ranking/_domain.md",
             "memory/ranking/relevance.md",
             "examples/bench-repo/bench/tasks.md",
-            "examples/bench-repo/bench/gate_cases.json",
             "examples/bench-repo/memory/billing/refunds.md",
             "examples/bench-repo/memory/deploy/runbook.md",
             "examples/bench-repo/memory/ingest/legacy.md",
             "examples/bench-repo/src/deploy.py",
         ):
             self.assertTrue((support.ROOT / rel).is_file(), rel)
+        self.assertFalse((support.ROOT / "memory" / "gate").exists())
+        self.assertFalse(
+            (support.ROOT / "examples" / "bench-repo" / "bench" / "gate_cases.json").exists()
+        )
 
     def test_m7_bench_outputs_presence(self):
         for rel in (
-            "tests/bench_gate.py",
+            "tests/bench_brief.py",
             "tests/bench_agent_score.py",
-            "docs/bench/gate.json",
             "docs/bench/brief.json",
-            "examples/bench-repo/bench/gate_cases.json",
         ):
             self.assertTrue((support.ROOT / rel).is_file(), rel)
-        gate = json.loads(self.read("docs/bench/gate.json"))
+        self.assertFalse((support.ROOT / "tests" / "bench_gate.py").exists())
+        self.assertFalse((support.ROOT / "docs" / "bench" / "gate.json").exists())
         brief = json.loads(self.read("docs/bench/brief.json"))
-        cases = json.loads(self.read("examples/bench-repo/bench/gate_cases.json"))
-        self.assertEqual(gate["schema"], "ontopunk.bench_gate/1")
         self.assertEqual(brief["schema"], "ontopunk.bench_brief/1")
-        self.assertEqual(cases["schema"], "ontopunk.bench_gate_cases/1")
-        self.assertTrue(gate["summary"]["all_matched"])
-        self.assertEqual(gate["summary"]["wrong_blocks"], 0)
-        self.assertEqual(gate["summary"]["wrong_allows"], 0)
         self.assertEqual(
             [task["id"] for task in brief["tasks"]],
             ["T%d" % index for index in range(1, 9)],

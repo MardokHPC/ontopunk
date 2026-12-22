@@ -213,19 +213,38 @@ class NoteServiceTests(unittest.TestCase):
             {"notes": 1, "snippets": 0, "total": 1},
         )
 
-    def test_note_minimal_record_omits_optional_fields(self):
+    def test_note_minimal_record_has_domain_and_anchors(self):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
-        payload = service.note(root, "only text")
-        self.assertEqual(payload["domain"], None)
+        payload = service.note(
+            root, "only text", domain="d", anchors=("src/a.py",)
+        )
+        self.assertEqual(payload["domain"], "d")
         self.assertEqual(payload["page"], None)
-        self.assertEqual(payload["anchors"], [])
+        self.assertEqual(payload["anchors"], ["src/a.py"])
         self.assertEqual(payload["sources"], [])
         line = (Path(root) / ".onto" / "notes.jsonl").read_text(encoding="utf-8")
         record = json.loads(line)
         self.assertEqual(
-            list(record.keys()), ["id", "kind", "text", "created_commit"]
+            list(record.keys()),
+            ["id", "kind", "text", "domain", "anchors", "created_commit"],
         )
         self.assertIsNone(record["created_commit"])
+
+    def test_note_requires_domain_and_anchor(self):
+        root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
+        with self.assertRaises(model.OntoError) as raised:
+            service.note(root, "no domain")
+        self.assertEqual(raised.exception.exit_code, 2)
+        self.assertEqual(
+            raised.exception.message, "domain is required (use --domain)"
+        )
+        with self.assertRaises(model.OntoError) as raised:
+            service.note(root, "no anchor", domain="d")
+        self.assertEqual(raised.exception.exit_code, 2)
+        self.assertEqual(
+            raised.exception.message, "at least one anchor is required (use --anchor)"
+        )
+        self.assertFalse((Path(root) / ".onto").exists())
 
     def test_note_idempotent_same_text_same_commit_noop(self):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
@@ -256,8 +275,8 @@ class NoteServiceTests(unittest.TestCase):
             ".onto/notes.jsonl",
             '{"id": "000000000000", "kind": "note", "text": "legacy", "extra": 1}\n',
         )
-        first = service.note(root, "alpha note")
-        second = service.note(root, "beta note")
+        first = service.note(root, "alpha note", domain="d", anchors=("src/a.py",))
+        second = service.note(root, "beta note", domain="d", anchors=("src/a.py",))
         lines = (Path(root) / ".onto" / "notes.jsonl").read_text(
             encoding="utf-8"
         ).splitlines()
@@ -272,26 +291,48 @@ class NoteServiceTests(unittest.TestCase):
 
     def test_note_page_forms(self):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
-        full = service.note(root, "with page", page="billing/refunds")
+        full = service.note(
+            root,
+            "with page",
+            domain="billing",
+            page="billing/refunds",
+            anchors=("src/a.py",),
+        )
         self.assertEqual(full["domain"], "billing")
         self.assertEqual(full["page"], "billing/refunds")
-        other = service.note(root, "slug with domain", domain="ops", page="runbook")
+        other = service.note(
+            root,
+            "slug with domain",
+            domain="ops",
+            page="runbook",
+            anchors=("src/a.py",),
+        )
         self.assertEqual(other["domain"], "ops")
         self.assertEqual(other["page"], "ops/runbook")
         errors = [
-            ({"page": "refunds"}, "page requires a domain: refunds"),
             (
                 {"domain": "ops", "page": "billing/refunds"},
                 "page domain does not match domain: billing/refunds",
             ),
-            ({"page": "Bad!/x"}, "invalid page target: Bad!/x"),
-            ({"page": "billing/Bad_Slug"}, "invalid page target: billing/Bad_Slug"),
-            ({"domain": "ops", "page": ""}, "invalid page target: "),
+            (
+                {"domain": "ops", "page": "Bad!/x"},
+                "invalid page target: Bad!/x",
+            ),
+            (
+                {"domain": "ops", "page": "billing/Bad_Slug"},
+                "invalid page target: billing/Bad_Slug",
+            ),
+            (
+                {"domain": "ops", "page": ""},
+                "invalid page target: ",
+            ),
         ]
-        for kwargs, fragment in errors:
+        for overrides, fragment in errors:
+            kwargs = {"text": "page error", "anchors": ("src/a.py",)}
+            kwargs.update(overrides)
             with self.subTest(fragment=fragment):
                 with self.assertRaises(model.OntoError) as raised:
-                    service.note(root, "page error", **kwargs)
+                    service.note(root, **kwargs)
                 self.assertEqual(raised.exception.exit_code, 2)
                 self.assertIn(fragment, raised.exception.message)
 
@@ -312,17 +353,20 @@ class NoteServiceTests(unittest.TestCase):
             ({"text": "   "}, "note text must be 1..1000"),
             ({"text": "x" * 1001}, "note text must be 1..1000"),
             ({"text": "word " * 300}, "note text must be 1..1000"),
-            ({"text": "ok", "domain": "Billing"}, "invalid domain name: Billing"),
-            ({"text": "ok", "anchors": ("../up.py",)}, "invalid anchor: ../up.py (dot segment)"),
-            ({"text": "ok", "anchors": ("src/a.py,src/b.py",)}, "invalid anchor"),
-            ({"text": "ok", "anchors": ("",)}, "invalid anchor"),
-            ({"text": "ok", "sources": ("a,b",)}, "invalid source: a,b"),
-            ({"text": "ok", "sources": ("",)}, "invalid source"),
-            ({"text": "ok", "sources": ("line\nbreak",)}, "invalid source"),
+            ({"domain": "Billing"}, "invalid domain name: Billing"),
+            ({"anchors": ()}, "at least one anchor is required (use --anchor)"),
+            ({"anchors": ("../up.py",)}, "invalid anchor: ../up.py (dot segment)"),
+            ({"anchors": ("src/a.py,src/b.py",)}, "invalid anchor"),
+            ({"anchors": ("",)}, "invalid anchor"),
+            ({"sources": ("a,b",)}, "invalid source: a,b"),
+            ({"sources": ("",)}, "invalid source"),
+            ({"sources": ("line\nbreak",)}, "invalid source"),
         ]
-        for kwargs, fragment in cases:
+        for overrides, fragment in cases:
             with self.subTest(fragment=fragment):
                 root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
+                kwargs = {"text": "ok", "domain": "d", "anchors": ("src/a.py",)}
+                kwargs.update(overrides)
                 with self.assertRaises(model.OntoError) as raised:
                     service.note(root, **kwargs)
                 self.assertEqual(raised.exception.category, "cannot-judge")
@@ -332,16 +376,18 @@ class NoteServiceTests(unittest.TestCase):
 
     def test_note_length_boundaries(self):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
-        max_ok = service.note(root, "x" * 1000)
+        max_ok = service.note(
+            root, "x" * 1000, domain="d", anchors=("src/a.py",)
+        )
         self.assertEqual(len(max_ok["text"]), 1000)
         with self.assertRaises(model.OntoError) as raised:
-            service.note(root, "x" * 1001)
+            service.note(root, "x" * 1001, domain="d", anchors=("src/a.py",))
         self.assertEqual(raised.exception.exit_code, 2)
 
     def test_note_requires_memory(self):
         root = support.make_temp_dir(self)
         with self.assertRaises(model.OntoError) as raised:
-            service.note(root, "hello")
+            service.note(root, "hello", domain="d", anchors=("src/a.py",))
         self.assertEqual(raised.exception.category, "cannot-judge")
         self.assertEqual(raised.exception.exit_code, 2)
         self.assertEqual(
@@ -352,7 +398,7 @@ class NoteServiceTests(unittest.TestCase):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
         support.write_file(root, ".onto/notes.jsonl", "not json\n")
         with self.assertRaises(model.OntoError) as raised:
-            service.note(root, "text")
+            service.note(root, "text", domain="d", anchors=("src/a.py",))
         self.assertEqual(raised.exception.exit_code, 2)
         self.assertIn("invalid .onto/notes.jsonl: line 1", raised.exception.message)
         self.assertEqual(
@@ -365,18 +411,18 @@ class NoteServiceTests(unittest.TestCase):
             {"memory/README.md": "readme\n", "src/a.py": "x = 1\n"},
         )
         head = support.git_head(self, root)
-        first = service.note(root, "same text", domain="d")
+        first = service.note(root, "same text", domain="d", anchors=("src/a.py",))
         self.assertTrue(first["created"])
         self.assertEqual(first["created_commit"], head)
         self.assertEqual(first["id"], candidates.note_id(head, "same text"))
-        again = service.note(root, "same text", domain="d")
+        again = service.note(root, "same text", domain="d", anchors=("src/a.py",))
         self.assertFalse(again["created"])
         self.assertEqual(again["id"], first["id"])
         second_head = support.git_commit(
             self, root, "second", files={"src/b.py": "y = 2\n"}
         )
         self.assertNotEqual(second_head, head)
-        newer = service.note(root, "same text", domain="d")
+        newer = service.note(root, "same text", domain="d", anchors=("src/a.py",))
         self.assertTrue(newer["created"])
         self.assertEqual(newer["created_commit"], second_head)
         self.assertEqual(newer["id"], candidates.note_id(second_head, "same text"))
@@ -394,7 +440,9 @@ class NoteServiceTests(unittest.TestCase):
             {"memory/README.md": "readme\n"},
             commit=False,
         )
-        payload = service.note(root, "uncommitted note")
+        payload = service.note(
+            root, "uncommitted note", domain="d", anchors=("src/a.py",)
+        )
         self.assertIsNone(payload["created_commit"])
         self.assertEqual(payload["id"], candidates.note_id(None, "uncommitted note"))
 
@@ -402,8 +450,8 @@ class NoteServiceTests(unittest.TestCase):
 class DiscardServiceTests(unittest.TestCase):
     def test_discard_note_and_idempotence(self):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
-        first = service.note(root, "first note")
-        second = service.note(root, "second note")
+        first = service.note(root, "first note", domain="d", anchors=("src/a.py",))
+        second = service.note(root, "second note", domain="d", anchors=("src/a.py",))
         result = service.discard(root, first["id"])
         self.assertEqual(
             result,
@@ -520,7 +568,9 @@ class DiscardServiceTests(unittest.TestCase):
         self.assertEqual(
             raised.exception.message, "unknown candidate: ffffffffffff"
         )
-        note = service.note(root, "promoted note", domain="d")
+        note = service.note(
+            root, "promoted note", domain="d", anchors=("src/a.py",)
+        )
         support.write_file(
             root,
             ".onto/decisions.json",
@@ -562,7 +612,7 @@ class DiscardServiceTests(unittest.TestCase):
 
     def test_discard_corrupt_decisions_and_missing_memory(self):
         root = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
-        note = service.note(root, "some note")
+        note = service.note(root, "some note", domain="d", anchors=("src/a.py",))
         support.write_file(root, ".onto/decisions.json", "{broken\n")
         with self.assertRaises(model.OntoError) as raised:
             service.discard(root, note["id"])

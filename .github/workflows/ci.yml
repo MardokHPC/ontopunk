@@ -48,8 +48,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run unit and end-to-end tests
         run: python -m unittest discover -s tests -p "test_*.py"
-      - name: Gate benchmark
-        run: python tests/bench_gate.py
+      - name: Brief benchmark
+        run: python tests/bench_brief.py
       - name: Agent A/B score check
         run: python tests/bench_agent_score.py
 

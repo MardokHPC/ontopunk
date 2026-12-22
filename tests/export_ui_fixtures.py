@@ -24,6 +24,7 @@ from ontopunk.core import jsonfmt, model, service  # noqa: E402
 FIXTURES_DIR = ROOT / "ui" / "src" / "fixtures"
 FIXTURE_NAMES = (
     "mini-review.json",
+    "mini-inbox.json",
     "mini-page.json",
     "mini-candidates.json",
     "mini-graph.json",
@@ -31,6 +32,7 @@ FIXTURE_NAMES = (
     "mini-search.json",
     "mini-check.json",
     "bench-review.json",
+    "bench-inbox.json",
     "bench-page.json",
     "bench-candidates.json",
     "bench-graph.json",
@@ -99,6 +101,7 @@ def build_fixtures():
     with tempfile.TemporaryDirectory(prefix="ontopunk-ui-fixtures-") as temp_dir:
         mini = _copy_example("mini", temp_dir)
         fixtures["mini-review.json"] = service.review(str(mini))
+        fixtures["mini-inbox.json"] = service.inbox(str(mini))
         fixtures["mini-page.json"] = service.page_detail(str(mini), MINI_PAGE)
         fixtures["mini-candidates.json"] = service.list_candidates(str(mini))
         fixtures["mini-graph.json"] = service.graph(str(mini))
@@ -108,6 +111,7 @@ def build_fixtures():
 
         bench = _copy_example("bench-repo", temp_dir)
         fixtures["bench-review.json"] = service.review(str(bench))
+        fixtures["bench-inbox.json"] = service.inbox(str(bench))
         fixtures["bench-page.json"] = service.page_detail(str(bench), BENCH_PAGE)
         fixtures["bench-candidates.json"] = service.list_candidates(str(bench))
         fixtures["bench-graph.json"] = service.graph(str(bench))

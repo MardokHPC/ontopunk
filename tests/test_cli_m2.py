@@ -104,7 +104,7 @@ class ExamplesMiniCliFlowTests(unittest.TestCase):
         check_text = support.run_cli(["check"], repo)
         self.assertEqual(check_text.code, 0)
         self.assertEqual(check_text.err, "")
-        self.assertEqual(check_text.out, "check ok (worktree)\nno violations, no warnings\n")
+        self.assertEqual(check_text.out, "check ok\nno lint findings, no info\n")
         check_json = support.run_cli(["check", "--json"], repo)
         self.assertEqual(check_json.code, 0)
         self.assertTrue(json.loads(check_json.out)["ok"])
@@ -135,7 +135,16 @@ class ExamplesMiniCliFlowTests(unittest.TestCase):
         self.assertIn("candidate already promoted", promoted.err)
         second_note = json.loads(
             support.run_cli(
-                ["note", "Temporary note", "--domain", "billing", "--json"], repo
+                [
+                    "note",
+                    "Temporary note",
+                    "--domain",
+                    "billing",
+                    "--anchor",
+                    "src/refunds.py",
+                    "--json",
+                ],
+                repo,
             ).out
         )
         discard = support.run_cli(["discard", second_note["id"]], repo)
@@ -215,7 +224,19 @@ class NoteCertifyDiscardTextTests(unittest.TestCase):
             "commit: uncommitted\n" % expected_id,
         )
         self.assertNotIn("\r", result.out)
-        again = support.run_cli(["note", "Multi word note"], self.root)
+        again = support.run_cli(
+            [
+                "note",
+                "Multi word note",
+                "--domain",
+                "billing",
+                "--page",
+                "refunds",
+                "--anchor",
+                "src/a.py#f",
+            ],
+            self.root,
+        )
         self.assertEqual(again.code, 0)
         self.assertEqual(again.err, "")
         self.assertEqual(
@@ -228,11 +249,22 @@ class NoteCertifyDiscardTextTests(unittest.TestCase):
             "sources: src/a.py, docs/a.md\n"
             "commit: uncommitted\n" % expected_id,
         )
-        minimal = support.run_cli(["note", "Just text"], self.root)
+        minimal = support.run_cli(
+            [
+                "note",
+                "Just text",
+                "--domain",
+                "d",
+                "--anchor",
+                "src/a.py#f",
+            ],
+            self.root,
+        )
         minimal_id = candidates.note_id(None, "Just text")
         self.assertEqual(
             minimal.out,
-            "created note %s\ntext: Just text\ncommit: uncommitted\n" % minimal_id,
+            "created note %s\ntext: Just text\ndomain: d\n"
+            "anchors: src/a.py#f\ncommit: uncommitted\n" % minimal_id,
         )
         self.assertEqual(minimal.err, "")
 
@@ -364,7 +396,7 @@ class NoteCertifyDiscardTextTests(unittest.TestCase):
         check = json.loads(support.run_cli(["check", "--json"], self.root).out)
         self.assertTrue(check["ok"])
         self.assertEqual(
-            check["warnings"],
+            check["info"],
             [
                 {
                     "page": "d/my-draft",
@@ -461,12 +493,19 @@ class WriteCliErrorTests(unittest.TestCase):
             {
                 "memory/README.md": "readme\n",
                 "src/a.py": CODE_A,
-                "memory/d/bad.md": "---\ntitle: T\nowner: team\nstatus: draft\nanchors: src/a.py#f\n---\nPlain prose only.\n",
+                "memory/d/bad.md": "---\ntitle: T\nowner: team\nstatus: draft\nanchors: src/a.py#f\ncolor: blue\n---\nPlain prose only.\n",
             },
         )
         cases = [
             (
                 ["note", "x", "--anchor", "../up.py", "--json"],
+                2,
+                error_payload(
+                    "cannot-judge", "domain is required (use --domain)", 2
+                ),
+            ),
+            (
+                ["note", "x", "--domain", "d", "--anchor", "../up.py", "--json"],
                 2,
                 error_payload(
                     "cannot-judge", "invalid anchor: ../up.py (dot segment)", 2
@@ -478,9 +517,18 @@ class WriteCliErrorTests(unittest.TestCase):
                 error_payload("cannot-judge", "invalid domain name: Bad", 2),
             ),
             (
+                ["note", "x", "--domain", "d", "--json"],
+                2,
+                error_payload(
+                    "cannot-judge",
+                    "at least one anchor is required (use --anchor)",
+                    2,
+                ),
+            ),
+            (
                 ["note", "x", "--page", "refunds", "--json"],
                 2,
-                error_payload("cannot-judge", "page requires a domain: refunds", 2),
+                error_payload("cannot-judge", "domain is required (use --domain)", 2),
             ),
             (
                 ["certify", "abcdefabcdef", "--owner", "team", "--json"],
@@ -531,7 +579,7 @@ class WriteCliErrorTests(unittest.TestCase):
         self.assertEqual(payload["category"], "violation")
         self.assertEqual(payload["exit_code"], 1)
         self.assertIn("validation failed:", payload["message"])
-        self.assertIn("missing heading: ## Facts", payload["message"])
+        self.assertIn("unknown key: color", payload["message"])
         self.assertEqual(
             certify_page.err, "onto: " + payload["message"] + "\n"
         )

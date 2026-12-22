@@ -1,8 +1,8 @@
-"""Structural lint, working-tree check and staged commit gate."""
+"""Structural lint and the working-tree check (ontopunk.check/2)."""
 
 from __future__ import annotations
 
-from . import anchors, freshness, gitscan, jsonfmt, model, store
+from . import anchors, freshness, jsonfmt, model, store
 
 
 def lint_memory(scan):
@@ -32,80 +32,30 @@ def lint_page(page):
 
 
 def check_worktree(root):
-    """Run the full working-tree check and return the ontopunk.check/1 envelope."""
+    """Run the working-tree check and return the ontopunk.check/2 envelope.
+
+    ``ok`` is true iff structural lint is empty; freshness states and draft
+    unresolved anchors are informational rows in ``info`` and never fail.
+    """
     scan = store.load_memory(root)
     lint = lint_memory(scan)
-    violations = []
-    warnings = []
+    info = []
     for page in scan.pages:
         state, reasons = freshness.compute_state(page, scan.snapshot)
         if page.status == model.STATUS_CERTIFIED and state in (
             model.STATE_NEEDS_REVIEW,
             model.STATE_STALE,
         ):
-            violations.append({"page": page.id, "rule": state, "reasons": list(reasons)})
+            info.append({"page": page.id, "rule": state, "reasons": list(reasons)})
         elif page.status == model.STATUS_DRAFT:
-            warning_reasons = freshness.unresolved_anchor_reasons(page, scan.snapshot)
-            if warning_reasons:
-                warnings.append(
-                    {"page": page.id, "rule": "unresolved-anchor", "reasons": warning_reasons}
+            unresolved = freshness.unresolved_anchor_reasons(page, scan.snapshot)
+            if unresolved:
+                info.append(
+                    {"page": page.id, "rule": "unresolved-anchor", "reasons": unresolved}
                 )
-    ok = not lint and not violations
-    return jsonfmt.check(
-        ok,
-        "worktree",
-        False,
-        violations,
-        warnings,
-        [issue.as_dict() for issue in lint],
-    )
-
-
-def check_index(root):
-    """Run the staged commit gate on the git index and return ontopunk.check/1."""
-    scan = store.load_memory_index(root)
-    lint = lint_memory(scan)
-    changed = set(gitscan.staged_changed_paths(str(scan.root)))
-    violations = []
-    warnings = []
-    for page in scan.pages:
-        state, reasons = freshness.compute_state(page, scan.snapshot)
-        if page.status == model.STATUS_DRAFT:
-            warning_reasons = freshness.unresolved_anchor_reasons(page, scan.snapshot)
-            if warning_reasons:
-                warnings.append(
-                    {
-                        "page": page.id,
-                        "rule": "unresolved-anchor",
-                        "reasons": warning_reasons,
-                    }
-                )
-            continue
-        if page.status != model.STATUS_CERTIFIED:
-            continue
-        anchor_changed = any(anchor.path in changed for anchor in page.anchors)
-        page_staged = page.path in changed
-        if state != model.STATE_FRESH:
-            entry = {
-                "page": page.id,
-                "rule": state,
-                "reasons": list(reasons),
-            }
-            if anchor_changed or page_staged:
-                violations.append(entry)
-            else:
-                warnings.append(entry)
-    violations.sort(key=lambda item: item["page"])
-    warnings.sort(key=lambda item: item["page"])
-    ok = not lint and not violations
-    return jsonfmt.check(
-        ok,
-        "index",
-        True,
-        violations,
-        warnings,
-        [issue.as_dict() for issue in lint],
-    )
+    info.sort(key=lambda item: (item["page"], item["rule"]))
+    ok = not lint
+    return jsonfmt.check(ok, [issue.as_dict() for issue in lint], info)
 
 
 def _domain_issues(document):
@@ -226,7 +176,6 @@ def _certified_issues(page, issues):
                     "certified_anchors must match anchors in order",
                 )
             )
-    _heading_issues(page, issues)
 
 
 def _stamp_format_issues(page, issues):
@@ -286,29 +235,3 @@ def _certified_anchor_entries(page):
         seen.add(anchor_text)
         keys.append(anchor_text)
     return issues, keys
-
-
-def _heading_issues(page, issues):
-    headings = ["## " + name for name in model.HEADINGS]
-    positions = {}
-    for index, text in enumerate(headings):
-        positions[text] = index
-    seen = set()
-    last_index = -1
-    for offset, raw_line in enumerate(page.body.split("\n")):
-        text = raw_line.rstrip()
-        if text not in positions:
-            continue
-        index = positions[text]
-        line_no = page.body_line + offset
-        if text in seen:
-            issues.append(model.Issue(page.path, line_no, "duplicate heading: %s" % text))
-            continue
-        seen.add(text)
-        if index < last_index:
-            issues.append(model.Issue(page.path, line_no, "heading out of order: %s" % text))
-        if index > last_index:
-            last_index = index
-    for text in headings:
-        if text not in seen:
-            issues.append(model.Issue(page.path, page.body_line, "missing heading: %s" % text))

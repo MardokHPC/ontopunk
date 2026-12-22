@@ -35,6 +35,12 @@ def build_parser():
         "init", help="create memory/, memory/README.md, .onto/ and the .gitignore entry"
     )
     p_init.add_argument("--domain", metavar="NAME", help="also create memory/NAME/")
+    p_init.add_argument("--json", action="store_true", help="print the JSON envelope")
+
+    p_inbox = commands.add_parser(
+        "inbox", help="show the inbox and count N: proposals, needs review and new pages"
+    )
+    p_inbox.add_argument("--json", action="store_true", help="print the JSON envelope")
 
     p_domain = commands.add_parser("domain", help="list domains or show one domain")
     p_domain.add_argument("--json", action="store_true", help="print the JSON envelope")
@@ -52,10 +58,8 @@ def build_parser():
     p_review = commands.add_parser("review", help="memory dashboard by domain and state")
     p_review.add_argument("--json", action="store_true", help="print the JSON envelope")
 
-    p_check = commands.add_parser("check", help="lint memory and check certified page freshness")
-    p_check.add_argument(
-        "--staged", action="store_true",
-        help="run the commit gate on the git index instead of the working tree",
+    p_check = commands.add_parser(
+        "check", help="lint memory and report informational freshness"
     )
     p_check.add_argument("--json", action="store_true", help="print the JSON envelope")
 
@@ -123,21 +127,27 @@ def build_parser():
 
     p_note = commands.add_parser("note", help="append a note candidate to .onto/notes.jsonl")
     p_note.add_argument("text", metavar="TEXT", help="note text (whitespace collapsed, 1..1000 chars)")
-    p_note.add_argument("--domain", metavar="NAME", help="domain hint for the note")
+    p_note.add_argument("--domain", metavar="NAME", help="domain for the note (required)")
     p_note.add_argument(
         "--page", metavar="PAGE", help="target page <domain>/<slug> or a slug with --domain"
     )
     p_note.add_argument(
-        "--anchor", action="append", default=[], metavar="ANCHOR", help="code anchor (repeatable)"
+        "--anchor", action="append", default=[], metavar="ANCHOR",
+        help="code anchor (repeatable; at least one required)",
     )
     p_note.add_argument(
         "--source", action="append", default=[], metavar="SOURCE", help="source citation (repeatable)"
     )
     p_note.add_argument("--json", action="store_true", help="print the JSON envelope")
 
-    p_certify = commands.add_parser("certify", help="certify a page or promote a candidate")
+    p_certify = commands.add_parser(
+        "certify", help="certify a page or promote a candidate (human action)"
+    )
     p_certify.add_argument("target", metavar="TARGET", help="page path, domain/slug or candidate id")
-    p_certify.add_argument("--owner", metavar="ROLE", help="owner role (required for candidate targets)")
+    p_certify.add_argument(
+        "--owner", metavar="ROLE",
+        help="owner role (defaults to the domain steward for candidate targets)",
+    )
     p_certify.add_argument("--domain", metavar="DOMAIN", help="domain for a candidate page")
     p_certify.add_argument("--page", metavar="SLUG", help="page slug for a candidate page")
     p_certify.add_argument("--title", metavar="TITLE", help="title for a candidate page")
@@ -145,7 +155,29 @@ def build_parser():
     p_certify.add_argument("--draft", action="store_true", help="create a draft page, or demote a page to draft")
     p_certify.add_argument("--json", action="store_true", help="print the JSON envelope")
 
-    p_discard = commands.add_parser("discard", help="dismiss a candidate permanently")
+    p_revise = commands.add_parser(
+        "revise", help="edit fields and body then certify (edit and certify; human action)"
+    )
+    p_revise.add_argument("target", metavar="TARGET", help="page path, domain/slug or candidate id")
+    p_revise.add_argument(
+        "--owner", metavar="ROLE",
+        help="owner role (defaults to the domain steward for candidate targets)",
+    )
+    p_revise.add_argument("--domain", metavar="DOMAIN", help="domain for a candidate page")
+    p_revise.add_argument("--page", metavar="SLUG", help="page slug for a candidate page")
+    p_revise.add_argument("--title", metavar="TITLE", help="page title")
+    p_revise.add_argument("--anchors", metavar="ANCHORS", help="comma-separated anchors")
+    p_revise.add_argument("--text", metavar="TEXT", help="replacement text or body paragraph")
+    p_revise.add_argument(
+        "--body-file", metavar="PATH",
+        help="replace the body with a UTF-8 file (use - for stdin)",
+    )
+    p_revise.add_argument("--draft", action="store_true", help="create or keep a draft page")
+    p_revise.add_argument("--json", action="store_true", help="print the JSON envelope")
+
+    p_discard = commands.add_parser(
+        "discard", help="dismiss a candidate proposal permanently (candidate-only)"
+    )
     p_discard.add_argument("candidate_id", metavar="CANDIDATE_ID", help="candidate id")
     p_discard.add_argument("--json", action="store_true", help="print the JSON envelope")
 
@@ -155,10 +187,7 @@ def build_parser():
 
 
 def _check_failure_summary(payload):
-    return "onto: check failed: %d violation(s), %d lint error(s)\n" % (
-        len(payload["violations"]),
-        len(payload["lint"]),
-    )
+    return "onto: check failed: %d lint error(s)\n" % len(payload["lint"])
 
 
 def _certify_dispatch(root, args):
@@ -199,6 +228,32 @@ def _certify_dispatch(root, args):
     )
 
 
+def _revise_dispatch(root, args):
+    body = None
+    body_file = None
+    if args.body_file is not None:
+        if args.body_file == "-":
+            body = sys.stdin.read()
+        else:
+            body_file = args.body_file
+    anchor_list = ()
+    if args.anchors is not None:
+        anchor_list = tuple(part.strip() for part in args.anchors.split(","))
+    return service.revise(
+        root,
+        args.target,
+        owner=args.owner,
+        domain=args.domain,
+        page=args.page,
+        title=args.title,
+        anchors=anchor_list,
+        text=args.text,
+        body=body,
+        body_file=body_file,
+        draft=args.draft,
+    )
+
+
 def _dispatch(args):
     command = args.command
     if command == "ui":
@@ -207,7 +262,17 @@ def _dispatch(args):
     root = os.getcwd()
     if command == "init":
         result = service.init(root, domain=args.domain)
-        sys.stdout.write(render.render_init(result))
+        if args.json:
+            sys.stdout.write(render.dump_json(result))
+        else:
+            sys.stdout.write(render.render_init(result))
+        return 0
+    if command == "inbox":
+        payload = service.inbox(root)
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            sys.stdout.write(render.render_inbox(payload))
         return 0
     if command == "domain":
         if args.domain_command == "show":
@@ -229,7 +294,7 @@ def _dispatch(args):
             sys.stdout.write(render.render_review(payload))
         return 0
     if command == "check":
-        payload = service.check(root, staged=args.staged)
+        payload = service.check(root)
         if args.json:
             sys.stdout.write(render.dump_json(payload))
         else:
@@ -348,6 +413,13 @@ def _dispatch(args):
             sys.stdout.write(render.dump_json(payload))
         else:
             sys.stdout.write(render.render_certify(payload))
+        return 0
+    if command == "revise":
+        payload = _revise_dispatch(root, args)
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            sys.stdout.write(render.render_revise(payload))
         return 0
     if command == "discard":
         payload = service.discard(root, args.candidate_id)

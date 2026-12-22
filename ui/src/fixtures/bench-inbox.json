@@ -1,0 +1,216 @@
+{
+  "schema": "ontopunk.inbox/1",
+  "counts": {
+    "proposals": 0,
+    "needs_review": 3,
+    "new_pages": 1,
+    "total": 4
+  },
+  "sections": {
+    "proposals": [],
+    "needs_review": [
+      {
+        "id": "deploy/old-host",
+        "kind": "page",
+        "path": "memory/deploy/old-host.md",
+        "title": "Retired host configuration",
+        "owner": "deploy-team",
+        "status": "certified",
+        "state": "stale",
+        "reasons": [
+          "symbol-missing src/deploy.py#retired_host"
+        ],
+        "text": "## Facts\n- The retired host listens on port 8080.\n## Decisions\n- The retired host is kept for archive reference only.\n## Invariants and traps\n- Do not route production traffic to port 8080.\n## Open questions\n- None.\n",
+        "anchors": [
+          {
+            "text": "src/deploy.py#retired_host",
+            "path": "src/deploy.py",
+            "symbol": "retired_host",
+            "state": "missing",
+            "exists": true,
+            "reasons": [
+              "symbol-missing src/deploy.py#retired_host"
+            ]
+          }
+        ],
+        "files": [
+          "src/deploy.py"
+        ],
+        "diff": [
+          {
+            "path": "src/deploy.py",
+            "kind": "none",
+            "text": null
+          }
+        ],
+        "defaults": {
+          "domain": "deploy",
+          "slug": "old-host",
+          "title": "Retired host configuration",
+          "owner": "deploy-team",
+          "anchors": [
+            "src/deploy.py#retired_host"
+          ],
+          "ready": false,
+          "missing": [
+            "symbol-missing src/deploy.py#retired_host"
+          ]
+        }
+      },
+      {
+        "id": "ingest/legacy",
+        "kind": "page",
+        "path": "memory/ingest/legacy.md",
+        "title": "Legacy importer limits",
+        "owner": "ingest-team",
+        "status": "certified",
+        "state": "stale",
+        "reasons": [
+          "anchor-missing src/legacy_import.py"
+        ],
+        "text": "## Facts\n- The legacy importer accepted files of up to 500 rows per file.\n## Decisions\n- Legacy files were processed one file at a time.\n## Invariants and traps\n- Legacy imports were not split into batches.\n## Open questions\n- None.\n",
+        "anchors": [
+          {
+            "text": "src/legacy_import.py#run",
+            "path": "src/legacy_import.py",
+            "symbol": "run",
+            "state": "missing",
+            "exists": false,
+            "reasons": [
+              "anchor-missing src/legacy_import.py"
+            ]
+          }
+        ],
+        "files": [
+          "src/legacy_import.py"
+        ],
+        "diff": [
+          {
+            "path": "src/legacy_import.py",
+            "kind": "none",
+            "text": null
+          }
+        ],
+        "defaults": {
+          "domain": "ingest",
+          "slug": "legacy",
+          "title": "Legacy importer limits",
+          "owner": "ingest-team",
+          "anchors": [
+            "src/legacy_import.py#run"
+          ],
+          "ready": false,
+          "missing": [
+            "anchor-missing src/legacy_import.py"
+          ]
+        }
+      },
+      {
+        "id": "deploy/runbook",
+        "kind": "page",
+        "path": "memory/deploy/runbook.md",
+        "title": "Service restart runbook",
+        "owner": "deploy-team",
+        "status": "certified",
+        "state": "needs-review",
+        "reasons": [
+          "anchor-changed src/deploy.py#restart_service"
+        ],
+        "text": "## Facts\n- `restart_service` drains open connections for 30 seconds before stopping the service.\n- Service configuration is read through `load_config` in `src/config.py`.\n## Decisions\n- Restarts drain connections before stopping the process.\n## Invariants and traps\n- Do not stop the service before the drain window finishes.\n## Open questions\n- None.\n",
+        "anchors": [
+          {
+            "text": "src/deploy.py#restart_service",
+            "path": "src/deploy.py",
+            "symbol": "restart_service",
+            "state": "changed",
+            "exists": true,
+            "reasons": [
+              "anchor-changed src/deploy.py#restart_service"
+            ]
+          },
+          {
+            "text": "src/config.py#load_config",
+            "path": "src/config.py",
+            "symbol": "load_config",
+            "state": "fresh",
+            "exists": true,
+            "reasons": []
+          }
+        ],
+        "files": [
+          "src/deploy.py",
+          "src/config.py"
+        ],
+        "diff": [
+          {
+            "path": "src/deploy.py",
+            "kind": "none",
+            "text": null
+          },
+          {
+            "path": "src/config.py",
+            "kind": "none",
+            "text": null
+          }
+        ],
+        "defaults": {
+          "domain": "deploy",
+          "slug": "runbook",
+          "title": "Service restart runbook",
+          "owner": "deploy-team",
+          "anchors": [
+            "src/deploy.py#restart_service",
+            "src/config.py#load_config"
+          ],
+          "ready": true,
+          "missing": []
+        }
+      }
+    ],
+    "new_pages": [
+      {
+        "id": "billing/draft-notes",
+        "kind": "page",
+        "path": "memory/billing/draft-notes.md",
+        "title": "Draft refund notes",
+        "owner": "billing-team",
+        "status": "draft",
+        "state": "draft",
+        "reasons": [],
+        "text": "Draft idea: refunds may be posted once per line item and retries have no cap.\n",
+        "anchors": [
+          {
+            "text": "src/ledger.py#Ledger.post",
+            "path": "src/ledger.py",
+            "symbol": "Ledger.post",
+            "state": "draft",
+            "exists": true,
+            "reasons": []
+          }
+        ],
+        "files": [
+          "src/ledger.py"
+        ],
+        "diff": [
+          {
+            "path": "src/ledger.py",
+            "kind": "none",
+            "text": null
+          }
+        ],
+        "defaults": {
+          "domain": "billing",
+          "slug": "draft-notes",
+          "title": "Draft refund notes",
+          "owner": "billing-team",
+          "anchors": [
+            "src/ledger.py#Ledger.post"
+          ],
+          "ready": true,
+          "missing": []
+        }
+      }
+    ]
+  },
+  "lint": []
+}

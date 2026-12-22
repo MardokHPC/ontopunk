@@ -11,19 +11,21 @@ import export_ui_fixtures
 
 EXPECTED_SCHEMAS = {
     "mini-review.json": "ontopunk.review/1",
+    "mini-inbox.json": "ontopunk.inbox/1",
     "mini-page.json": "ontopunk.page/1",
     "mini-candidates.json": "ontopunk.candidates/1",
     "mini-graph.json": "ontopunk.graph/1",
     "mini-brief.json": "ontopunk.brief/1",
     "mini-search.json": "ontopunk.search/1",
-    "mini-check.json": "ontopunk.check/1",
+    "mini-check.json": "ontopunk.check/2",
     "bench-review.json": "ontopunk.review/1",
+    "bench-inbox.json": "ontopunk.inbox/1",
     "bench-page.json": "ontopunk.page/1",
     "bench-candidates.json": "ontopunk.candidates/1",
     "bench-graph.json": "ontopunk.graph/1",
     "bench-brief.json": "ontopunk.brief/1",
     "bench-search.json": "ontopunk.search/1",
-    "bench-check.json": "ontopunk.check/1",
+    "bench-check.json": "ontopunk.check/2",
     "error-exit1.json": "ontopunk.error/1",
     "error-exit2.json": "ontopunk.error/1",
 }
@@ -35,7 +37,7 @@ class UiFixturesTests(unittest.TestCase):
         self.assertEqual(
             list(export_ui_fixtures.FIXTURE_NAMES), list(EXPECTED_SCHEMAS.keys())
         )
-        self.assertEqual(len(export_ui_fixtures.FIXTURE_NAMES), 16)
+        self.assertEqual(len(export_ui_fixtures.FIXTURE_NAMES), 18)
 
     def test_committed_fixtures_match_regeneration(self):
         mini_before = support.snapshot_tree(str(support.ROOT / "examples" / "mini"))
@@ -94,8 +96,25 @@ class UiFixturesTests(unittest.TestCase):
         self.assertEqual(payloads["mini-search.json"]["query"], "refund")
         self.assertEqual(payloads["bench-search.json"]["query"], "refund")
         self.assertTrue(payloads["mini-check.json"]["ok"])
-        self.assertFalse(payloads["bench-check.json"]["ok"])
-        self.assertTrue(payloads["bench-check.json"]["violations"])
+        self.assertEqual(payloads["mini-check.json"]["lint"], [])
+        self.assertTrue(payloads["bench-check.json"]["ok"])
+        self.assertEqual(payloads["bench-check.json"]["lint"], [])
+        self.assertTrue(payloads["bench-check.json"]["info"])
+        for name in ("mini-inbox.json", "bench-inbox.json"):
+            inbox = payloads[name]
+            counts = inbox["counts"]
+            self.assertEqual(
+                counts["total"],
+                counts["proposals"] + counts["needs_review"] + counts["new_pages"],
+                name,
+            )
+            self.assertEqual(counts["total"], len(inbox["sections"]["proposals"])
+                             + len(inbox["sections"]["needs_review"])
+                             + len(inbox["sections"]["new_pages"]))
+            for section in ("proposals", "needs_review", "new_pages"):
+                for card in inbox["sections"][section]:
+                    for field in ("text", "anchors", "files", "diff"):
+                        self.assertIn(field, card, name)
         self.assertEqual(payloads["mini-review.json"]["counts"]["pages"], 2)
         self.assertEqual(payloads["bench-review.json"]["counts"]["pages"], 6)
         exit1 = payloads["error-exit1.json"]

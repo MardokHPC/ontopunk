@@ -1,4 +1,4 @@
-"""Tests for the M7 gate benchmark and the agent A/B scorer."""
+"""Tests for the brief benchmark and the agent A/B scorer."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import support
 import bench_agent_score
-import bench_gate
+import bench_brief
 
 
 def _read_json(path):
@@ -32,18 +32,6 @@ def _run_main(main_func, argv):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = main_func(argv)
     return code, out.getvalue(), err.getvalue()
-
-
-def _check_payload(ok, violations=(), warnings=(), lint=()):
-    return {
-        "schema": "ontopunk.check/1",
-        "ok": bool(ok),
-        "snapshot": "index",
-        "committed": True,
-        "violations": list(violations),
-        "warnings": list(warnings),
-        "lint": list(lint),
-    }
 
 
 def _agent_document(arm_a_correct, arm_b_correct):
@@ -91,56 +79,11 @@ def _agent_document(arm_a_correct, arm_b_correct):
     }
 
 
-class GateCasesTests(unittest.TestCase):
-    def test_gate_cases_validation_and_minimums(self):
-        document = _read_json(bench_gate.CASES_PATH)
-        self.assertEqual(bench_gate.validate_cases(document), [])
-        cases = document["cases"]
-        counts = {}
-        ids = []
-        ops = set()
-        for case in cases:
-            counts[case["category"]] = counts.get(case["category"], 0) + 1
-            ids.append(case["id"])
-            self.assertEqual(case["expected_exit"], bench_gate.EXPECTED_EXIT[case["category"]])
-            for operation in case["operations"]:
-                ops.add(operation["op"])
-        self.assertEqual(len(ids), len(set(ids)))
-        for category, minimum in bench_gate.MIN_COUNTS.items():
-            self.assertGreaterEqual(counts.get(category, 0), minimum, category)
-        self.assertTrue({"replace", "delete", "rename", "write", "certify"} <= ops)
-        anchor_ops = set()
-        for case in cases:
-            if case["category"] == "anchor-touch":
-                for operation in case["operations"]:
-                    anchor_ops.add(operation["op"])
-        self.assertIn("replace", anchor_ops)
-        self.assertIn("delete", anchor_ops)
-        self.assertIn("rename", anchor_ops)
-
-        bad = copy.deepcopy(document)
-        bad["schema"] = "wrong"
-        self.assertTrue(bench_gate.validate_cases(bad))
-        bad = copy.deepcopy(document)
-        bad["cases"] = [bad["cases"][0]]
-        self.assertTrue(any("minimum" in error for error in bench_gate.validate_cases(bad)))
-        bad = copy.deepcopy(document)
-        bad["cases"][0]["expected_exit"] = 0
-        self.assertTrue(bench_gate.validate_cases(bad))
-        bad = copy.deepcopy(document)
-        bad["cases"][1]["id"] = bad["cases"][0]["id"]
-        self.assertTrue(bench_gate.validate_cases(bad))
-        bad = copy.deepcopy(document)
-        bad["cases"][0]["operations"][0]["path"] = "../escape.py"
-        self.assertTrue(bench_gate.validate_cases(bad))
-        bad = copy.deepcopy(document)
-        bad["cases"][0]["operations"][0]["op"] = "explode"
-        self.assertTrue(bench_gate.validate_cases(bad))
-
+class BriefBenchmarkTests(unittest.TestCase):
     def test_parse_tasks_and_answer_key(self):
-        text = bench_gate.TASKS_PATH.read_text(encoding="utf-8")
-        tasks = bench_gate.parse_tasks(text)
-        self.assertEqual([task["id"] for task in tasks], bench_gate.TASK_IDS)
+        text = bench_brief.TASKS_PATH.read_text(encoding="utf-8")
+        tasks = bench_brief.parse_tasks(text)
+        self.assertEqual([task["id"] for task in tasks], bench_brief.TASK_IDS)
         categories = {}
         for task in tasks:
             self.assertTrue(task["title"])
@@ -149,141 +92,39 @@ class GateCasesTests(unittest.TestCase):
             self.assertTrue(task["answer_key"])
             self.assertTrue(task["authority"])
             categories[task["category"]] = categories.get(task["category"], 0) + 1
-        self.assertEqual(categories, bench_gate.EXPECTED_CATEGORY_COUNTS)
-        with self.assertRaises(bench_gate.BenchError):
-            bench_gate.parse_tasks(
+        self.assertEqual(categories, bench_brief.EXPECTED_CATEGORY_COUNTS)
+        with self.assertRaises(bench_brief.BenchError):
+            bench_brief.parse_tasks(
                 text.replace("### T8 — Restart drain window", "### T8 Restart drain window")
             )
-        with self.assertRaises(bench_gate.BenchError):
-            bench_gate.parse_tasks(
+        with self.assertRaises(bench_brief.BenchError):
+            bench_brief.parse_tasks(
                 text.replace("| T1 | memory-only |", "| T1 | stale-page |")
             )
 
-    def test_synthetic_wrong_block_and_allow_exit_1(self):
-        benign = {
-            "id": "benign-synthetic",
-            "category": "benign",
-            "description": "synthetic benign case",
-            "expected_exit": 0,
-        }
-        anchor = {
-            "id": "anchor-synthetic",
-            "category": "anchor-touch",
-            "description": "synthetic anchor case",
-            "expected_exit": 1,
-        }
-        violation = {
-            "page": "billing/refunds",
-            "rule": "needs-review",
-            "reasons": ["anchor-changed src/ledger.py#Ledger.post"],
-        }
-        blocked = bench_gate.evaluate_result(
-            benign, 1, _check_payload(False, violations=[violation])
-        )
-        self.assertFalse(blocked["match"])
-        blocked_doc = bench_gate.build_gate_document([blocked])
-        self.assertEqual(blocked_doc["summary"]["wrong_blocks"], 1)
-        self.assertEqual(blocked_doc["summary"]["wrong_allows"], 0)
-        self.assertFalse(blocked_doc["summary"]["all_matched"])
-        self.assertEqual(bench_gate.gate_exit_code(blocked_doc), 1)
-
-        allowed = bench_gate.evaluate_result(anchor, 0, _check_payload(True))
-        self.assertFalse(allowed["match"])
-        allowed_doc = bench_gate.build_gate_document([allowed])
-        self.assertEqual(allowed_doc["summary"]["wrong_blocks"], 0)
-        self.assertEqual(allowed_doc["summary"]["wrong_allows"], 1)
-        self.assertFalse(allowed_doc["summary"]["all_matched"])
-        self.assertEqual(bench_gate.gate_exit_code(allowed_doc), 1)
-
-        malformed = bench_gate.evaluate_result(anchor, 1, None)
-        self.assertFalse(malformed["match"])
-        self.assertIsNone(malformed["ok"])
-
-        good_benign = bench_gate.evaluate_result(
-            benign,
-            0,
-            _check_payload(
-                True,
-                warnings=[
-                    {
-                        "page": "deploy/runbook",
-                        "rule": "needs-review",
-                        "reasons": ["anchor-changed src/deploy.py#restart_service"],
-                    }
-                ],
-            ),
-        )
-        good_anchor = bench_gate.evaluate_result(
-            anchor, 1, _check_payload(False, violations=[violation])
-        )
-        good_doc = bench_gate.build_gate_document([good_benign, good_anchor])
-        self.assertTrue(good_doc["summary"]["all_matched"])
-        self.assertEqual(good_doc["summary"]["matched"], 2)
-        self.assertEqual(bench_gate.gate_exit_code(good_doc), 0)
-
-    def test_committed_gate_and_brief_match_regeneration(self):
-        committed_gate = (support.ROOT / "docs" / "bench" / "gate.json").read_bytes()
+    def test_committed_brief_matches_regeneration(self):
         committed_brief = (support.ROOT / "docs" / "bench" / "brief.json").read_bytes()
-        for label, data in (("gate", committed_gate), ("brief", committed_brief)):
-            self.assertTrue(data.endswith(b"\n"), label)
-            self.assertNotIn(b"\r\n", data, label)
-        fixture_before = support.snapshot_tree(str(bench_gate.BENCH_REPO))
+        self.assertTrue(committed_brief.endswith(b"\n"))
+        self.assertNotIn(b"\r\n", committed_brief)
+        fixture_before = support.snapshot_tree(str(bench_brief.BENCH_REPO))
         temp_dir = Path(support.make_temp_dir(self))
-        gate_out = temp_dir / "gate.json"
-        code, out, err = _run_main(bench_gate.main, ["--out", str(gate_out)])
-        self.assertEqual(code, 0, msg=err)
-        self.assertIn("cases matched", out)
-        self.assertEqual(gate_out.read_bytes(), committed_gate)
         brief_out = temp_dir / "brief.json"
-        code, out, err = _run_main(bench_gate.main, ["--brief", "--out", str(brief_out)])
+        code, out, err = _run_main(bench_brief.main, ["--out", str(brief_out)])
         self.assertEqual(code, 0, msg=err)
         self.assertIn("bench_brief:", out)
         self.assertEqual(brief_out.read_bytes(), committed_brief)
-        self.assertEqual(support.snapshot_tree(str(bench_gate.BENCH_REPO)), fixture_before)
-
-    def test_committed_gate_json_contract(self):
-        document = _read_json(support.ROOT / "docs" / "bench" / "gate.json")
-        self.assertEqual(document["schema"], "ontopunk.bench_gate/1")
-        self.assertEqual(document["fixture"], "examples/bench-repo")
-        summary = document["summary"]
-        cases = document["cases"]
-        self.assertEqual(summary["total"], len(cases))
-        self.assertEqual(summary["matched"], len(cases))
-        self.assertEqual(summary["wrong_blocks"], 0)
-        self.assertEqual(summary["wrong_allows"], 0)
-        self.assertTrue(summary["all_matched"])
-        counts = summary["category_counts"]
-        for category, minimum in bench_gate.MIN_COUNTS.items():
-            self.assertGreaterEqual(counts[category], minimum)
-            actual = sum(1 for case in cases if case["category"] == category)
-            self.assertEqual(counts[category], actual)
-        for case in cases:
-            with self.subTest(case=case["id"]):
-                self.assertTrue(case["match"])
-                self.assertEqual(case["expected_exit"], bench_gate.EXPECTED_EXIT[case["category"]])
-                self.assertEqual(case["actual_exit"], case["expected_exit"])
-                self.assertEqual(case["lint_errors"], 0)
-                if case["expected_exit"] == 0:
-                    self.assertTrue(case["ok"])
-                    self.assertEqual(case["violations"], [])
-                else:
-                    self.assertFalse(case["ok"])
-                    self.assertTrue(case["violations"])
-        benign = {case["id"]: case for case in cases}["benign-docs-refunds"]
-        warning_pages = [item["page"] for item in benign["warnings"]]
-        for page in ("deploy/old-host", "deploy/runbook", "ingest/legacy"):
-            self.assertIn(page, warning_pages)
+        self.assertEqual(support.snapshot_tree(str(bench_brief.BENCH_REPO)), fixture_before)
 
     def test_committed_brief_json_contract(self):
         document = _read_json(support.ROOT / "docs" / "bench" / "brief.json")
         self.assertEqual(document["schema"], "ontopunk.bench_brief/1")
         self.assertEqual(document["fixture"], "examples/bench-repo")
         self.assertEqual(document["max_chars"], 6000)
-        tasks = bench_gate.parse_tasks(
-            bench_gate.TASKS_PATH.read_text(encoding="utf-8")
+        tasks = bench_brief.parse_tasks(
+            bench_brief.TASKS_PATH.read_text(encoding="utf-8")
         )
         rows = document["tasks"]
-        self.assertEqual([row["id"] for row in rows], bench_gate.TASK_IDS)
+        self.assertEqual([row["id"] for row in rows], bench_brief.TASK_IDS)
         self.assertEqual(len(rows), 8)
         categories = {}
         for row, task in zip(rows, tasks):
@@ -299,7 +140,7 @@ class GateCasesTests(unittest.TestCase):
                 self.assertGreaterEqual(row["omitted_items"], 0)
                 self.assertGreaterEqual(row["truncated_items"], 0)
                 categories[row["category"]] = categories.get(row["category"], 0) + 1
-        self.assertEqual(categories, bench_gate.EXPECTED_CATEGORY_COUNTS)
+        self.assertEqual(categories, bench_brief.EXPECTED_CATEGORY_COUNTS)
         by_id = {row["id"]: row for row in rows}
         self.assertIn("billing/refunds", by_id["T1"]["included_ids"])
         self.assertIn("deploy/runbook", by_id["T8"]["included_ids"])
@@ -321,7 +162,7 @@ class GateCasesTests(unittest.TestCase):
             ],
             "omitted": [{"id": "a/three", "reason": "budget"}],
         }
-        summary = bench_gate.summarize_brief_task(task, payload)
+        summary = bench_brief.summarize_brief_task(task, payload)
         self.assertEqual(summary["rendered_chars"], 3)
         self.assertEqual(summary["memory_chars"], 12)
         self.assertEqual(summary["included_items"], 2)
@@ -330,12 +171,12 @@ class GateCasesTests(unittest.TestCase):
         self.assertEqual(summary["included_ids"], ["a/one", "a/two"])
         bad = dict(payload)
         bad["schema"] = "wrong"
-        with self.assertRaises(bench_gate.BenchError):
-            bench_gate.summarize_brief_task(task, bad)
+        with self.assertRaises(bench_brief.BenchError):
+            bench_brief.summarize_brief_task(task, bad)
         bad = dict(payload)
         bad["lint_errors"] = 1
-        with self.assertRaises(bench_gate.BenchError):
-            bench_gate.summarize_brief_task(task, bad)
+        with self.assertRaises(bench_brief.BenchError):
+            bench_brief.summarize_brief_task(task, bad)
 
 
 class AgentScoreTests(unittest.TestCase):

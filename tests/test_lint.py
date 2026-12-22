@@ -298,7 +298,7 @@ class LintRuleTests(unittest.TestCase):
         whitespace_body = text + "   \n"
         self.assertEqual(lint_page(self, whitespace_body), expected)
 
-    def test_certified_missing_stamps_and_headings(self):
+    def test_certified_missing_stamps_and_recommended_headings(self):
         text = (
             "---\n"
             "title: Cert\n"
@@ -311,14 +311,10 @@ class LintRuleTests(unittest.TestCase):
         expected = [
             (P, 1, "certified page requires certified_anchors"),
             (P, 1, "certified page requires certified_body"),
-            (P, 7, "missing heading: ## Decisions"),
-            (P, 7, "missing heading: ## Facts"),
-            (P, 7, "missing heading: ## Invariants and traps"),
-            (P, 7, "missing heading: ## Open questions"),
         ]
         self.assertEqual(lint_page(self, text), expected)
 
-    def test_certified_heading_order_and_duplicate(self):
+    def test_headings_are_recommended_not_linted(self):
         body = (
             "## Decisions\n"
             "- d\n"
@@ -327,6 +323,7 @@ class LintRuleTests(unittest.TestCase):
             "## Facts\n"
             "## Invariants and traps\n"
             "## Open questions\n"
+            "## Extra nonsense\n"
         )
         text = support.page_from_pairs(
             [
@@ -339,13 +336,7 @@ class LintRuleTests(unittest.TestCase):
             ],
             body,
         )
-        self.assertEqual(
-            lint_page(self, text),
-            [
-                (P, 11, "heading out of order: ## Facts"),
-                (P, 13, "duplicate heading: ## Facts"),
-            ],
-        )
+        self.assertEqual(lint_page(self, text), [])
 
     def test_certified_stamps_formats(self):
         base = (

@@ -45,6 +45,7 @@ class HelpAndUsageTests(unittest.TestCase):
         self.assertNotIn("\r", result.out)
         for word in (
             "init",
+            "inbox",
             "domain",
             "review",
             "check",
@@ -57,6 +58,7 @@ class HelpAndUsageTests(unittest.TestCase):
             "graph",
             "note",
             "certify",
+            "revise",
             "discard",
             "ui",
         ):
@@ -65,6 +67,7 @@ class HelpAndUsageTests(unittest.TestCase):
     def test_help_for_every_m1_command(self):
         for args in (
             ["init", "--help"],
+            ["inbox", "--help"],
             ["domain", "--help"],
             ["domain", "list", "--help"],
             ["domain", "show", "--help"],
@@ -79,6 +82,7 @@ class HelpAndUsageTests(unittest.TestCase):
             ["graph", "--help"],
             ["note", "--help"],
             ["certify", "--help"],
+            ["revise", "--help"],
             ["discard", "--help"],
             ["ui", "--help"],
         ):
@@ -107,10 +111,10 @@ class HelpAndUsageTests(unittest.TestCase):
             ["candidates", "--status"],
             ["graph", "--domain"],
             ["check", "--bogus"],
+            ["check", "--staged"],
             ["review", "--bogus"],
             ["domain", "bogus"],
             ["domain", "show"],
-            ["init", "--json"],
             ["ui", "--json"],
             ["init", "--domain"],
             ["domain", "show", "a", "b"],
@@ -264,7 +268,7 @@ class ExamplesMiniCliTests(unittest.TestCase):
         self.assertEqual(check.code, 0)
         self.assertEqual(check.err, "")
         self.assertEqual(
-            check.out, "check ok (worktree)\nno violations, no warnings\n"
+            check.out, "check ok\nno lint findings, no info\n"
         )
         assert_no_cr(self, check.out)
 
@@ -272,7 +276,19 @@ class ExamplesMiniCliTests(unittest.TestCase):
         self.assertEqual(check_json.code, 0)
         self.assertEqual(check_json.err, "")
         self.assertEqual(json.loads(check_json.out), service.check(repo))
-        self.assertEqual(json.loads(check_json.out)["schema"], "ontopunk.check/1")
+        self.assertEqual(json.loads(check_json.out)["schema"], "ontopunk.check/2")
+
+        inbox = support.run_cli(["inbox"], repo)
+        self.assertEqual(inbox.code, 0)
+        self.assertEqual(inbox.err, "")
+        self.assertIn("inbox: 1 (proposals 0, needs review 0, new pages 1)", inbox.out)
+        self.assertIn("new pages:", inbox.out)
+        self.assertIn("billing/notes", inbox.out)
+        inbox_json = support.run_cli(["inbox", "--json"], repo)
+        self.assertEqual(inbox_json.code, 0)
+        self.assertEqual(inbox_json.err, "")
+        self.assertEqual(json.loads(inbox_json.out), service.inbox(repo))
+        self.assertEqual(json.loads(inbox_json.out)["schema"], "ontopunk.inbox/1")
 
         domains = support.run_cli(["domain"], repo)
         self.assertEqual(domains.code, 0)
@@ -386,6 +402,7 @@ class MissingMemoryTests(unittest.TestCase):
         message = "onto: memory/ not found (run onto init)\n"
         for args in (
             ["review"],
+            ["inbox"],
             ["domain"],
             ["domain", "list"],
             ["domain", "show", "billing"],
@@ -405,6 +422,7 @@ class MissingMemoryTests(unittest.TestCase):
         }
         for args in (
             ["review", "--json"],
+            ["inbox", "--json"],
             ["domain", "--json"],
             ["domain", "list", "--json"],
             ["domain", "show", "billing", "--json"],
@@ -496,7 +514,23 @@ class InitCliTests(unittest.TestCase):
         self.assertEqual(json.loads(review.out)["counts"]["pages"], 0)
         check = support.run_cli(["check"], root)
         self.assertEqual(check.code, 0)
-        self.assertEqual(check.out, "check ok (worktree)\nno violations, no warnings\n")
+        self.assertEqual(check.out, "check ok\nno lint findings, no info\n")
+
+    def test_init_json_envelope(self):
+        root = support.make_temp_dir(self)
+        result = support.run_cli(["init", "--json"], root)
+        self.assertEqual(result.code, 0, msg=result.err)
+        payload = json.loads(result.out)
+        self.assertEqual(
+            payload,
+            {
+                "schema": "ontopunk.init/1",
+                "created": ["memory/", "memory/README.md", ".onto/"],
+                "existing": [],
+                "gitignore": "created",
+                "domain": None,
+            },
+        )
 
     def test_init_invalid_domain_exit_2(self):
         root = support.make_temp_dir(self)
@@ -524,33 +558,29 @@ class CheckExitTests(unittest.TestCase):
         self.assertEqual(text.code, 1)
         self.assertEqual(
             text.out,
-            "check failed (worktree)\n"
-            "violations:\n"
+            "check failed\n"
+            "lint:\n"
+            "memory/billing/Bad.md:1: invalid page name: Bad\n"
+            "info:\n"
             "  billing/changed needs-review\n"
             "    - anchor-changed src/changed.py#changed\n"
-            "  billing/stale stale\n"
-            "    - anchor-missing src/gone.py\n"
-            "warnings:\n"
             "  billing/draft unresolved-anchor\n"
             "    - anchor-missing src/missing.py\n"
-            "lint:\n"
-            "memory/billing/Bad.md:1: invalid page name: Bad\n",
+            "  billing/stale stale\n"
+            "    - anchor-missing src/gone.py\n",
         )
         self.assertEqual(
-            text.err, "onto: check failed: 2 violation(s), 1 lint error(s)\n"
+            text.err, "onto: check failed: 1 lint error(s)\n"
         )
         as_json = support.run_cli(["check", "--json"], root)
         self.assertEqual(as_json.code, 1)
         payload = json.loads(as_json.out)
         self.assertEqual(payload, service.check(root))
         self.assertFalse(payload["ok"])
-        self.assertEqual(payload["snapshot"], "worktree")
-        self.assertFalse(payload["committed"])
-        self.assertEqual(len(payload["violations"]), 2)
-        self.assertEqual(len(payload["warnings"]), 1)
+        self.assertEqual(len(payload["info"]), 3)
         self.assertEqual(len(payload["lint"]), 1)
         self.assertEqual(
-            as_json.err, "onto: check failed: 2 violation(s), 1 lint error(s)\n"
+            as_json.err, "onto: check failed: 1 lint error(s)\n"
         )
         assert_no_cr(self, text.out + text.err + as_json.out + as_json.err)
         self.assertEqual(support.snapshot_tree(root), before)
@@ -575,25 +605,24 @@ class CheckExitTests(unittest.TestCase):
         self.assertEqual(text.code, 1)
         self.assertEqual(
             text.out,
-            "check failed (worktree)\n"
+            "check failed\n"
             "lint:\n"
             "memory/d/p.md:6: unknown key: color\n",
         )
         self.assertEqual(
-            text.err, "onto: check failed: 0 violation(s), 1 lint error(s)\n"
+            text.err, "onto: check failed: 1 lint error(s)\n"
         )
         as_json = support.run_cli(["check", "--json"], root)
         self.assertEqual(as_json.code, 1)
         payload = json.loads(as_json.out)
         self.assertFalse(payload["ok"])
-        self.assertEqual(payload["violations"], [])
-        self.assertEqual(payload["warnings"], [])
+        self.assertEqual(payload["info"], [])
         self.assertEqual(
             payload["lint"],
             [{"path": "memory/d/p.md", "line": 6, "message": "unknown key: color"}],
         )
 
-    def test_check_draft_warning_only_exits_0(self):
+    def test_check_draft_info_only_exits_0(self):
         root = support.make_temp_repo(
             self,
             {"memory/d/p.md": support.draft_page(anchor_texts=["src/missing.py"])},
@@ -603,8 +632,8 @@ class CheckExitTests(unittest.TestCase):
         self.assertEqual(text.err, "")
         self.assertEqual(
             text.out,
-            "check ok (worktree)\n"
-            "warnings:\n"
+            "check ok\n"
+            "info:\n"
             "  d/p unresolved-anchor\n"
             "    - anchor-missing src/missing.py\n",
         )
@@ -613,9 +642,8 @@ class CheckExitTests(unittest.TestCase):
         self.assertEqual(as_json.err, "")
         payload = json.loads(as_json.out)
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["violations"], [])
         self.assertEqual(
-            payload["warnings"],
+            payload["info"],
             [
                 {
                     "page": "d/p",
@@ -647,31 +675,30 @@ class SpecialAnchorPathTests(unittest.TestCase):
         root = support.make_temp_repo(self, files)
         os.makedirs(os.path.join(root, "src", "pkg"))
         result = support.run_cli(["check", "--json"], root)
-        self.assertEqual(result.code, 1, msg=result.err)
+        self.assertEqual(result.code, 0, msg=result.err)
         payload = json.loads(result.out)
-        self.assertEqual(payload["schema"], "ontopunk.check/1")
-        self.assertFalse(payload["ok"])
+        self.assertEqual(payload["schema"], "ontopunk.check/2")
+        self.assertTrue(payload["ok"])
         self.assertEqual(payload["lint"], [])
-        violations = {item["page"]: item for item in payload["violations"]}
         self.assertEqual(
-            violations,
-            {
-                "d/dev": {
+            payload["info"],
+            [
+                {
                     "page": "d/dev",
                     "rule": "stale",
                     "reasons": ["anchor-missing con", "anchor-missing nul.py"],
                 },
-                "d/dir": {
+                {
                     "page": "d/dir",
                     "rule": "stale",
                     "reasons": ["anchor-missing src/pkg"],
                 },
-                "d/wild": {
+                {
                     "page": "d/wild",
                     "rule": "stale",
                     "reasons": ["anchor-missing src/a*b.py"],
                 },
-            },
+            ],
         )
         review = support.run_cli(["review", "--json"], root)
         self.assertEqual(review.code, 0)

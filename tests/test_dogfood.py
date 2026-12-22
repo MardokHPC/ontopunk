@@ -14,7 +14,7 @@ from ontopunk.core import checks, freshness, service, store
 
 ROOT = support.ROOT
 BENCH = ROOT / "examples" / "bench-repo"
-REQUIRED_DOMAINS = ("cli", "format", "gate", "ranking")
+REQUIRED_DOMAINS = ("cli", "format", "ranking")
 BENCH_STATES = {
     "billing/refunds": ("certified", "fresh", []),
     "ingest/batches": ("certified", "fresh", []),
@@ -48,13 +48,10 @@ class RootMemoryTests(unittest.TestCase):
         self.assertEqual(
             payload,
             {
-                "schema": "ontopunk.check/1",
+                "schema": "ontopunk.check/2",
                 "ok": True,
-                "snapshot": "worktree",
-                "committed": False,
-                "violations": [],
-                "warnings": [],
                 "lint": [],
+                "info": [],
             },
         )
         self.assertEqual((ROOT / ".onto").exists(), onto_before)
@@ -70,7 +67,7 @@ class RootMemoryTests(unittest.TestCase):
                 self.assertTrue(document.steward)
                 pages = [page for page in scan.pages if page.domain == domain]
                 self.assertTrue(pages)
-        self.assertEqual(len(scan.pages), 4)
+        self.assertEqual(len(scan.pages), 3)
         for page in scan.pages:
             with self.subTest(page=page.id):
                 self.assertEqual(page.status, "certified")
@@ -85,20 +82,20 @@ class RootMemoryTests(unittest.TestCase):
         review = service.review(ROOT)
         self.assertEqual(
             [domain["name"] for domain in review["domains"]],
-            ["cli", "format", "gate", "ranking"],
+            ["cli", "format", "ranking"],
         )
         self.assertEqual(
             review["counts"],
-            {"pages": 4, "fresh": 4, "needs_review": 0, "stale": 0, "draft": 0},
+            {"pages": 3, "fresh": 3, "needs_review": 0, "stale": 0, "draft": 0},
         )
         self.assertEqual(review["lint"], [])
         brief = service.brief(
-            ROOT, task="how does the gate decide", max_chars=6000
+            ROOT, task="how do CLI exit codes work", max_chars=6000
         )
         self.assertEqual(brief["lint_errors"], 0)
         ids = [item["id"] for item in brief["items"]]
-        self.assertIn("gate/commit-gate", ids)
-        self.assertIn("memory/gate/commit-gate.md:", brief["markdown"])
+        self.assertIn("cli/exit-codes", ids)
+        self.assertIn("memory/cli/exit-codes.md:", brief["markdown"])
 
     def test_root_check_cli_json_matches_service(self):
         result = support.run_cli(["check", "--json"], ROOT)
@@ -176,13 +173,10 @@ class BenchRepoFixtureTests(unittest.TestCase):
 
     def test_bench_check_review_graph_candidates_and_brief(self):
         payload = service.check(BENCH)
-        self.assertFalse(payload["ok"])
-        self.assertEqual(payload["snapshot"], "worktree")
-        self.assertFalse(payload["committed"])
+        self.assertTrue(payload["ok"])
         self.assertEqual(payload["lint"], [])
-        self.assertEqual(payload["warnings"], [])
         self.assertEqual(
-            payload["violations"],
+            payload["info"],
             [
                 {
                     "page": "deploy/old-host",
@@ -296,16 +290,14 @@ class BenchRepoFixtureTests(unittest.TestCase):
         before = support.snapshot_tree(copy_root)
         expected_check = service.check(BENCH)
         result = support.run_cli(["check", "--json"], copy_root)
-        self.assertEqual(result.code, 1)
+        self.assertEqual(result.code, 0)
         self.assertEqual(json.loads(result.out), expected_check)
         text = support.run_cli(["check"], copy_root)
-        self.assertEqual(text.code, 1)
-        self.assertIn("check failed (worktree)\n", text.out)
-        self.assertIn("deploy/runbook needs-review\n", text.out)
+        self.assertEqual(text.code, 0)
+        self.assertEqual(text.err, "")
+        self.assertIn("check ok\n", text.out)
+        self.assertIn("  deploy/runbook needs-review\n", text.out)
         self.assertIn("    - anchor-changed src/deploy.py#restart_service\n", text.out)
-        self.assertEqual(
-            text.err, "onto: check failed: 3 violation(s), 0 lint error(s)\n"
-        )
         review = support.run_cli(["review", "--json"], copy_root)
         self.assertEqual(review.code, 0)
         self.assertEqual(json.loads(review.out), service.review(BENCH))

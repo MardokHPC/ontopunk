@@ -1,21 +1,24 @@
-# ontopunk contracts (M1–M8)
+# ontopunk contracts (core, v2)
 
 This file is the source of truth for the current Python service API and JSON
-payloads (M1 read/check, M2 write loop, M3 ranking, brief, search, feedback,
-page/candidates/graph views, M4 learn, M5 commit gate). The M8 desktop app consumes the same `--json`
-envelopes through the CLI; read models and write commands share these shapes.
+payloads (read/check, write loop, ranking, brief, search, feedback,
+page/candidates/graph views, learn, the inbox, certify defaults and revise).
+The desktop app consumes the same `--json` envelopes through the CLI; read
+models and write commands share these shapes.
 
 ## Versioning
 
 Every JSON document has a top-level `"schema": "ontopunk.<name>/1"` string
-built by one function in `ontopunk/core/jsonfmt.py`. Within major version `1`
+built by one function in `ontopunk/core/jsonfmt.py`. Within a major version
 fields may be added; removing, renaming, retyping or changing the meaning of a
-field requires a new major (`ontopunk.<name>/2`) and updated contract tests
+field requires a new major (`ontopunk.check/2` replaces `ontopunk.check/1`
+because the gate payload fields were removed) and updated contract tests
 (`tests/test_contracts.py`). Payloads are JSON objects serialized with
 `ensure_ascii=True`, two-space indentation and a trailing newline.
 
 Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
-`ontopunk.domain/1`, `ontopunk.check/1`, `ontopunk.note/1`,
+`ontopunk.domain/1`, `ontopunk.check/2`, `ontopunk.inbox/1`,
+`ontopunk.init/1`, `ontopunk.revise/1`, `ontopunk.note/1`,
 `ontopunk.certify/1`, `ontopunk.discard/1`, `ontopunk.page/1`,
 `ontopunk.candidates/1`, `ontopunk.graph/1`, `ontopunk.brief/1`,
 `ontopunk.search/1`, `ontopunk.feedback/1`, `ontopunk.usage/1`,
@@ -25,18 +28,19 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 
 | exit | meaning |
 |---|---|
-| 0 | success; check passed (worktree or staged gate); brief assembled; learn rebuilt `.onto/learned/snippets.jsonl` |
-| 1 | violation: check failed (lint findings, certified page in `needs-review`/`stale` for full check, or staged gate violation), a write validation failure or existing page target, or `onto brief` on memory with structural lint errors (payload still printed) |
-| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input, corrupt local state on write, IO failure, staged check outside a git top-level repository or git failure, `onto ui` launch failure (invalid `--repo`, missing binary, spawn error) |
+| 0 | success; `check` passed (no structural lint, even with informational rows in `info`); brief assembled; learn rebuilt `.onto/learned/snippets.jsonl` |
+| 1 | violation: `check` failed (structural lint findings), a write validation failure or existing page target, or `onto brief` on memory with structural lint errors (payload still printed) |
+| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input or unresolvable certify defaults, corrupt local state on write, IO failure, `onto ui` launch failure (invalid `--repo`, missing binary, spawn error) |
 
 - Data goes to stdout; diagnostics go to stderr. Every non-zero exit writes a
   reason line to stderr (`onto: <message>`, a check summary, or the brief lint
   summary).
-- `--json` exists on `domain`, `review`, `check`, `note`, `certify`,
-  `discard`, `brief`, `search`, `learn`, `feedback`, `page`, `candidates` and
-  `graph` (not on `init` or `ui`; passing it there is an unknown option, exit 2).
+- `--json` exists on every command except `ui` (`init`, `inbox`, `domain`,
+  `review`, `check`, `note`, `certify`, `revise`, `discard`, `brief`, `search`,
+  `learn`, `feedback`, `page`, `candidates`, `graph`); passing it to `ui` is an
+  unknown option, exit 2.
 - With `--json`, stdout is exactly one JSON object plus newline. For exit 0,
-  for `check` exit 1 (`ontopunk.check/1` with `"ok": false`) and for `brief`
+  for `check` exit 1 (`ontopunk.check/2` with `"ok": false`) and for `brief`
   exit 1 (`ontopunk.brief/1` with `"lint_errors"` > 0) this is the command's
   payload. When a service function raises `OntoError`, stdout is an
   `ontopunk.error/1` envelope (category `"violation"` for exit 1,
@@ -46,12 +50,14 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   reason. Usage warnings are one `onto: warning: <text>` line on stderr per
   distinct warning; they never change the exit code.
 - Commands so far:
-  - `onto init [--domain NAME]`
+  - `onto init [--domain NAME] [--json]`
+  - `onto inbox [--json]`
   - `onto domain [list | show NAME] [--json]`
   - `onto review [--json]`
-  - `onto check [--staged] [--json]`
-  - `onto note "<text>" [--domain D] [--page P] [--anchor A]... [--source S]... [--json]`
+  - `onto check [--json]`
+  - `onto note "<text>" --domain D --anchor A [--anchor A]... [--page P] [--source S]... [--json]`
   - `onto certify <target> [--owner ROLE] [--domain D] [--page SLUG] [--title T] [--anchors A,...] [--draft] [--json]`
+  - `onto revise <target> [--owner ROLE] [--domain D] [--page SLUG] [--title T] [--anchors A,...] [--text TEXT | --body-file PATH] [--draft] [--json]`
   - `onto discard <candidate-id> [--json]`
   - `onto brief [--task T] [--domain D] [--max-chars N] [--json] [--no-usage]`
   - `onto search <query> [--domain D] [--status S] [--kind page|candidate] [--limit N] [--json]`
@@ -125,38 +131,36 @@ candidates whose
 by a domain filter. Filters with a valid but absent domain return empty
 results (exit 0).
 
-### `onto check --staged`
-
-`onto check --staged` calls `check(root, staged=True)`: it lints the git index
-snapshot and runs gate rules 1–4 on certified pages in the index (full rules
-and payload fields are below under the `check` service function and
-`ontopunk.check/1`; `docs/gate.md` holds a summary and the pre-commit wiring).
-Text mode prints the same violation/warning/lint lines as full check
-with `check ok (index)` / `check failed (index)`; `--json` prints
-`ontopunk.check/1` with `"snapshot": "index"`, `"committed": true`. Exit 0 pass
-(including warnings only), exit 1 lint error or gate violation, exit 2 cannot
-judge (not a git top-level repository, missing `memory/`, git failure, usage
-error). The command is read-only. It never exits 1 for a pre-existing
-stale/needs-review certified page whose anchors are untouched and page is
-unstaged (warning only, rule 4); full `onto check` still exits 1 for it.
-
-### `onto certify` target routing
+### `onto certify` and `onto revise` target routing
 
 A target containing `/` or ending in `.md` is a **page target**; anything else
 is a **candidate id**.
 
 - Page target: accepted forms are `<domain>/<slug>` and
   `memory/<domain>/<slug>.md` (leading/trailing whitespace trimmed). With
-  `--draft` the command calls `demote_page`; otherwise it calls `certify_page`
-  with optional `--owner`. Combining a page target with `--domain`, `--page`,
-  `--title` or `--anchors` exits 2 with `--domain, --page, --title and
-  --anchors apply to candidate targets only`; combining `--draft` with
+  `--draft` the command calls `demote_page` (certify) or keeps a draft
+  (revise); otherwise it calls `certify_page` (certify) or revises and
+  certifies (`revise`). On `certify`, combining a page target with `--domain`,
+  `--page`, `--title` or `--anchors` exits 2 with `--domain, --page, --title
+  and --anchors apply to candidate targets only`; combining `--draft` with
   `--owner` exits 2 with `--owner cannot be combined with --draft on a page
-  target`.
-- Candidate id: calls `certify_candidate`. `--owner` is required; `--anchors`
-  is a comma-separated list split on `,` and trimmed (empty items are invalid
-  anchors, exit 2). Without `--anchors` the candidate's own anchors are used.
-  `--draft` creates a draft page.
+  target`. On `revise`, page targets accept `--owner`, `--title`, `--anchors`
+  and body overrides; `--domain` and `--page` apply to candidate targets only
+  (`--domain and --page apply to candidate targets only`, exit 2).
+- Candidate id: calls `certify_candidate` or `revise`. `--owner`, `--domain`,
+  `--page`, `--title` and `--anchors` resolve the same defaults (below);
+  `--anchors` is a comma-separated list split on `,` and trimmed (empty items
+  are invalid anchors, exit 2). Without `--anchors` the candidate's own
+  anchors are used. `--draft` creates a draft page.
+- `revise` body overrides: `--text TEXT` and `--body-file PATH` (with `-` for
+  stdin UTF-8) are mutually exclusive (exit 2). On a candidate target `--text`
+  replaces the normalized candidate text used in the Facts bullet; on a page
+  target it replaces the body as a single paragraph. `--body-file` supplies a
+  full replacement body. An empty body is a validation failure (exit 1);
+  unreadable or non-UTF-8 files exit 2.
+- `onto check` has no `--staged` option: passing it is an unknown option
+  (exit 2). Freshness states are informational; the gate is removed from the
+  product.
 
 ## Service functions
 
@@ -171,7 +175,7 @@ is the repository directory (any absolute or relative path).
 (exit 1) or `"cannot-judge"` (exit 2), a human-readable `message` and the
 matching `exit_code`.
 
-### `init(root, domain=None) -> dict`
+### `init(root, domain=None) -> dict` (schema `ontopunk.init/1`)
 
 Writes: creates `memory/`, `memory/README.md` (only if absent), `.onto/`, and
 with `domain` also `memory/<domain>/`. Appends `.onto/` to `<root>/.gitignore`
@@ -179,11 +183,11 @@ when missing (creating the file when absent); never touches `.git/info/exclude`
 or any git metadata. Idempotent: existing directories and `memory/README.md`
 are left unchanged; a `.gitignore` line equal to `.onto/`, `.onto`, `/.onto/`
 or `/.onto` counts as already ignored (a leading UTF-8 BOM on `.gitignore` is
-ignored when matching). Returns plain data (no envelope, because
-`init` has no `--json`):
+ignored when matching). Returns the `ontopunk.init/1` envelope:
 
 | field | type | meaning |
 |---|---|---|
+| `schema` | string | `"ontopunk.init/1"` |
 | `created` | array of string | paths created, relative POSIX, directories end with `/`, in order `memory/`, `memory/README.md`, `.onto/`, `memory/<domain>/` |
 | `existing` | array of string | same path labels that already existed |
 | `gitignore` | string | `"created"`, `"updated"` or `"unchanged"` |
@@ -191,7 +195,43 @@ ignored when matching). Returns plain data (no envelope, because
 
 Raises `OntoError("cannot-judge", ..., 2)` for an invalid domain name
 (`^[a-z0-9][a-z0-9-]*$`), a missing root directory, or IO failure. It never
-raises exit 1.
+raises exit 1. `onto init --json` prints this envelope.
+
+### `inbox(root) -> dict` (schema `ontopunk.inbox/1`)
+
+Read-only and pure; requires `memory/` (missing exits 2). The single producer
+of the inbox and count N used by CLI `onto inbox`, UI bridge `inbox` and chat
+`/onto-status`. `N = P + R + D` exactly:
+
+- `P`: pending usable candidate views (notes + snippets) from
+  `.onto/notes.jsonl` and `.onto/learned/snippets.jsonl` (notes win on
+  duplicate ids; malformed/invalid records skipped; suppressed ids removed) —
+  the same set as `candidates --status pending`.
+- `R`: pages whose working-tree state is `needs-review` or `stale`.
+- `D`: pages whose state is `draft` (status not exactly `certified`,
+  including invalid/missing status; lint reports structure).
+
+Payload: `{"schema": "ontopunk.inbox/1", "counts": {"proposals": P,
+"needs_review": R, "new_pages": D, "total": N}, "sections": {"proposals":
+[...], "needs_review": [...], "new_pages": [...]}, "lint": [...]}`.
+Sections: `needs_review` sorted by `stale` before `needs-review`, then page id;
+`proposals` and `new_pages` sorted by id; no fresh page appears. Every card
+carries `text`, `anchors`, `files` and `diff`:
+
+- Proposal card: `{id, kind: "note"|"snippet", text, title, source, sources,
+  domain, page_hint, anchors: [anchor strings], files, diff: [], state,
+  reasons, defaults: {domain, slug, title, owner, anchors, ready, missing}}`.
+  `files` holds unique anchor paths and/or the snippet `source_path`. Defaults
+  resolve domain from the candidate record, owner from the domain steward in
+  `memory/<domain>/_domain.md`, slug from the candidate id, title from the
+  first six words and anchors from the note's stored anchors; `missing` lists
+  the unresolved reasons and `ready` is true iff `missing` is empty.
+- Page card: `{id, kind: "page", path, title, owner, status, state, reasons,
+  text (body), anchors: [{text, path, symbol, state, exists, reasons}], files,
+  diff: [{path, kind, text}], defaults}`. `diff` comes from
+  `gitscan.anchor_view(root, path)` per unique anchor path. Page defaults use
+  `owner` = page owner or `_domain.md` steward, `anchors` = page anchors, and
+  are not ready when an anchor does not resolve.
 
 ### `review(root) -> dict` (schema `ontopunk.review/1`)
 
@@ -211,69 +251,34 @@ one created by `onto init --domain NAME`). Raises `OntoError("cannot-judge",
 Read-only; one domain and its pages. Unknown or invalid domain names raise
 `OntoError("cannot-judge", "unknown domain: <name>", 2)`.
 
-### `check(root, staged=False) -> dict` (schema `ontopunk.check/1`)
+### `check(root) -> dict` (schema `ontopunk.check/2`)
 
-Read-only. With `staged=False` (default) it runs the full working-tree check:
-lint findings or a certified page in `needs-review`/`stale` are reported in the
-payload with `"ok": false` (CLI exit 1), not raised as `OntoError`.
+Read-only, working tree only, structural lint only. No `--staged` option and
+no git index reads. Payload:
 
-With `staged=True` it judges the git index snapshot:
+```json
+{
+  "schema": "ontopunk.check/2",
+  "ok": true,
+  "lint": [],
+  "info": [{"page": "deploy/runbook", "rule": "needs-review", "reasons": ["anchor-changed src/deploy.py#restart_service"]}]
+}
+```
 
-- Requires the `memory/` directory in the working tree (else
-  `OntoError("cannot-judge", "memory/ not found (run onto init)", 2)`), even
-  when the index contains `memory/` paths, and `root` itself as the git top
-  level (`git rev-parse --show-toplevel` must resolve to `root`; a
-  non-repository or a project nested inside a parent repository raises
-  `OntoError("cannot-judge", "not a git repository", 2)`). Any git command
-  failure (ls-files, show, diff, git unavailable or timeout) raises
-  `OntoError("cannot-judge", "git failed (<step>): <detail>", 2)`.
-- Reads every tracked `memory/**/*.md` page, `_domain.md` and anchor file from
-  the index (`git ls-files -z -- memory/`, `git show :<path>`) through a cached
-  `IndexSnapshot`; parsing, lint and freshness hashing (CRLF→LF) are identical
-  to the working tree. A path absent from the index is a missing anchor
-  (`stale`), not a git failure.
-- Changed set: `git -c core.quotepath=false diff --cached --name-status -z -M`,
-  parsed as NUL-separated `<status>\0<path>\0` records and
-  `<status>\0<old>\0<new>\0` for renames/copies (`R###`, `C###`); A, M and D
-  count and both paths of a rename/copy count as changed. Paths are raw UTF-8
-  (`-z`), so spaces and non-ASCII paths work.
-- Lint: same structural lint on the index snapshot; any finding makes `ok`
-  false (CLI exit 1). Missing anchor paths/symbols are not lint.
-- Gate rules (certified pages in the index; the index is the snapshot;
-  violations and warnings are sorted by page id; `rule` is always the page's
-  index state `needs-review` or `stale`, `reasons` are the §5.2 freshness
-  reasons):
-  1. For every certified page in the index whose anchor paths intersect the
-     changed set:
-     - page in the changed set and `fresh` in the index -> pass;
-     - page in the changed set and not `fresh` -> violation
-       `{"page": "<d>/<p>", "rule": <state>, "reasons": <freshness reasons>}`;
-     - page not in the changed set and `fresh` in the index -> pass (the staged
-       anchor bytes already match the certified hashes);
-     - page not in the changed set and not `fresh` in the index -> violation
-       with `rule` = index state and freshness reasons (a staged deletion
-       leaves `anchor-missing`, so the rule is `stale`, not `needs-review`).
-  2. A staged certified page (page path in the changed set) whose own anchor
-     paths did not intersect the changed set must be `fresh` in the index; if
-     not, violation with `rule` = index state (`needs-review` or `stale`; a
-     staged certified page that is `stale` reports `"stale"`) and `reasons` =
-     freshness reasons. A body edit without `onto certify` is the
-     `needs-review` (`body-changed`) case.
-  3. Draft pages, `_domain.md`, candidates and files outside `memory/` never
-     gate; deleted certified pages do not gate (removal is a human act). Draft
-     pages with unresolved anchors still produce `unresolved-anchor` warnings
-     in the index payload, like full check.
-  4. A certified page already `needs-review` or `stale` in the index whose
-     anchor paths are untouched and whose page path is not staged produces a
-     warning `{"page": "<d>/<p>", "rule": <state>, "reasons": <freshness
-     reasons>}` instead of a violation; exit 0 unless another rule or lint
-     fires (full `onto check` still exits 1).
-- `ok` is false iff `lint` or `violations` is non-empty; warnings do not fail.
-  Payload has `"snapshot": "index"`, `"committed": true`. CLI exit 0 pass, 1
-  `ok` false, 2 cannot judge.
-
-Wiring as a pre-commit delegate and the Q-PROTOKOL chain order are documented
-in `docs/gate.md`.
+- `ok` is true iff `lint` is empty; informational rows never change `ok` or
+  the CLI exit code.
+- `lint`: structural findings as in `lint_finding` (header grammar, keys,
+  status, anchor syntax/duplicates, stamp keys/formats, certified required
+  stamps and at least one anchor, draft non-empty body and no stamps, domain
+  file header, path/name violations). The four page sections are recommended,
+  not linted.
+- `info` entries are sorted by page id then rule: `rule` is `needs-review` or
+  `stale` for certified pages with those states, and `unresolved-anchor` for
+  draft pages with unresolved anchors.
+- Exit codes: 0 when `ok` is true (even with `info`), 1 when structural lint
+  exists (stderr `onto: check failed: <n> lint error(s)`), 2 cannot judge
+  (missing `memory/`, usage error, IO failure). `--json` prints the envelope
+  for exits 0 and 1; `OntoError` prints `ontopunk.error/1` on exit 2.
 
 ### `note(root, text, domain=None, page=None, anchors=(), sources=()) -> dict` (schema `ontopunk.note/1`)
 
@@ -286,14 +291,14 @@ Write; requires `memory/` (exit 2 when missing). Steps:
    be 1..1000 characters after whitespace normalization` or `note text must
    not contain control characters`.
 2. Validate inputs (all invalid input exits 2, nothing written):
-   - `domain` must match `^[a-z0-9][a-z0-9-]*$`.
+   - `domain` is required and must match `^[a-z0-9][a-z0-9-]*$`; missing
+     `domain` exits 2 with `domain is required (use --domain)`.
    - `page`: either `<domain>/<slug>` or a bare `<slug>` with `domain` given;
-     the result is stored as `<domain>/<slug>`. When `domain` is omitted and
-     `page` carries a domain, that domain becomes the note's `domain`; when
-     both are given the page domain must equal `domain`.
-   - each anchor (after trimming) must be a valid anchor string (see States and
-     reasons) and must not contain `,`; duplicates are dropped keeping the
-     first occurrence.
+     the result is stored as `<domain>/<slug>`; the page domain must equal
+     `domain`.
+   - at least one anchor is required (after trimming, comma-free, valid anchor
+     strings, duplicates dropped keeping the first occurrence); missing
+     anchors exit 2 with `at least one anchor is required (use --anchor)`.
    - each source (after trimming) must be non-empty, contain no `,` and no
      control characters or newlines; duplicates are dropped keeping the first
      occurrence.
@@ -330,18 +335,18 @@ call appended the record and false on the idempotent no-op. The stored `page`
 is a hint only: `certify_candidate` never uses it for the slug (the slug
 defaults to the candidate id unless `--page` is given).
 
-### `certify_candidate(root, candidate_id, owner, domain=None, page=None, title=None, anchors=(), draft=False) -> dict` (schema `ontopunk.certify/1`)
+### `certify_candidate(root, candidate_id, owner=None, domain=None, page=None, title=None, anchors=(), draft=False) -> dict` (schema `ontopunk.certify/1`)
 
 Write; requires `memory/`. Never modifies the candidate record. Steps and exit
 codes:
 
-1. Validate inputs (exit 2 on failure): `owner` is required and must be a
-   non-empty single-line value (`owner is required (use --owner)` when absent
-   or empty); `domain` when given must be a valid name; `page` when given must
-   be a valid slug; `title` when given must be a non-empty single-line value;
-   `anchors` when non-empty (after trimming, no `,`, valid anchor strings,
-   duplicates dropped) overrides the candidate's anchors. An empty `anchors`
-   argument falls back to the candidate's own anchors.
+1. Validate inputs (exit 2 on failure): `owner` when given must be a
+   non-empty single-line value; `domain` when given must be a valid name;
+   `page` when given must be a valid slug; `title` when given must be a
+   non-empty single-line value; `anchors` when non-empty (after trimming, no
+   `,`, valid anchor strings, duplicates dropped) overrides the candidate's
+   anchors. An empty `anchors` argument falls back to the candidate's own
+   anchors.
 2. Load `.onto/decisions.json` strictly (see Local state) and check decisions
    before candidate lookup: if `candidate_id` is in `promoted` → exit 2
    `candidate already promoted: <id> -> <page>`; if in `dismissed` → exit 2
@@ -360,9 +365,17 @@ codes:
    - snippet: `text` (string, normalized non-empty), `source_ref` (non-empty
      single-line string without `,` or control characters). Snippets have no
      stored anchors; only `--anchors` can supply anchors for them.
-4. Resolve: `slug = page or candidate_id` (must be a valid name); `domain =
-   domain argument, else candidate record's domain` (valid name); when neither
-   exists → exit 2 `domain is required (use --domain)`.
+4. Resolve defaults: `slug = page or candidate_id` (must be a valid name);
+   `domain = --domain, else the candidate record's domain` (valid name; when
+   neither exists → exit 2 `domain is required (use --domain)`); `owner =
+   --owner, else the domain steward in memory/<domain>/_domain.md` (when
+   neither exists → exit 2 `owner is required (use --owner)`); `title =
+   --title, else the first six words`; `anchors = --anchors, else the
+   candidate's stored anchors`; for a certified page an empty anchor list exits
+   2 with `at least one anchor is required (use --anchors)` (draft pages may
+   have no anchors). Stored notes without `domain`/`anchors` remain readable,
+   listable and discardable; they fail these defaults until the human supplies
+   the fields.
 5. Target `memory/<domain>/<slug>.md` (id `<domain>/<slug>`): if any file,
    directory or symlink already exists there → exit 1 `page already exists:
    memory/<domain>/<slug>.md` (nothing written).
@@ -394,18 +407,17 @@ Source label and header `sources`:
 8. Draft (`draft=True`): header `title`, `owner`, `status: draft`, `anchors`
    (possibly empty), `sources` when non-empty; no `certified_*` keys. Anchors
    are optional and are not resolved.
-9. Certified (`draft=False`): anchors are required; if the resolved anchor list
-   is empty → exit 1 `validation failed: certified page requires at least one
-   anchor`. Every anchor path must exist as a regular file and every symbol
-   must resolve on the working tree; otherwise exit 1 `validation failed:
-   <anchor-missing <path> / symbol-missing <anchor> ...>` (reasons in anchor
-   order, joined by `; `). Nothing is written on any validation failure.
-   Hashes are computed from working-tree bytes (LF-normalized anchors, body
-   bytes as rendered). Header canonical order: `title`, `owner`, `status`,
-   `anchors`, optional `sources`, `certified_anchors` (`<anchor>=<hash>` in
-   anchor order), `certified_body`, optional `certified_commit`. The page is
-   re-parsed and linted; any finding aborts with exit 1 `validation failed:
-   <path:line: message ...>`.
+9. Certified (`draft=False`): anchors are required (missing anchors are
+   rejected at default resolution with exit 2). Every anchor path must exist as
+   a regular file and every symbol must resolve on the working tree; otherwise
+   exit 1 `validation failed: <anchor-missing <path> / symbol-missing <anchor>
+   ...>` (reasons in anchor order, joined by `; `). Nothing is written on any
+   validation failure. Hashes are computed from working-tree bytes
+   (LF-normalized anchors, body bytes as rendered). Header canonical order:
+   `title`, `owner`, `status`, `anchors`, optional `sources`,
+   `certified_anchors` (`<anchor>=<hash>` in anchor order), `certified_body`,
+   optional `certified_commit`. The page is re-parsed and linted; any finding
+   aborts with exit 1 `validation failed: <path:line: message ...>`.
 10. Write the page atomically, then add `promoted[candidate_id] =
     "<domain>/<slug>"` to `.onto/decisions.json` (canonical atomic write). If
     the decisions write fails, the new page file is removed best-effort and
@@ -432,11 +444,11 @@ any such finding exits 1 `validation failed: <path:line: message ...>`
 
 Stamp findings from an earlier certification (`certified_anchors` mismatches
 or entries/keys, missing, empty or invalid `certified_body`/`certified_commit`
-or `certified_anchors` lines) and body heading findings are not input errors
-here: `certify_page` regenerates all stamps and the rewritten page is
-lint-checked in full before writing, so adding, removing or renaming an anchor
-in the header (for example after code moved) and running `certify_page`
-re-stamps the page `fresh`.
+or `certified_anchors` lines) are not input errors here: `certify_page`
+regenerates all stamps and the rewritten page is lint-checked in full before
+writing, so adding, removing or renaming an anchor in the header (for example
+after code moved) and running `certify_page` re-stamps the page `fresh`. The
+four body section headings are recommended and never lint errors.
 
 The page must have at least one usable anchor and every anchor path/symbol
 must resolve on the working tree, else exit 1 `validation failed: ...`. It then
@@ -450,6 +462,50 @@ normalization; files are written as UTF-8 LF via temp file and `os.replace`.
 The rewritten page is lint-checked before writing. Returns
 `ontopunk.certify/1` with `action: "certified"`, `candidate_id` null,
 `status: "certified"`, `state: "fresh"`.
+
+### `revise(root, target, owner=None, domain=None, page=None, title=None, anchors=(), text=None, body=None, body_file=None, draft=False) -> dict` (schema `ontopunk.revise/1`)
+
+Write; requires `memory/`. The Edit and certify service call: edits fields
+and body then certifies (or creates/keeps a draft with `--draft`) in one
+atomic service call. Target routing follows `certify`: a target containing `/`
+or ending in `.md` is a page target, anything else is a candidate id.
+
+- Candidate target: `--domain`, `--page`, `--title`, `--anchors`, `--owner`
+  override the same defaults as `certify_candidate`; unresolvable domain,
+  owner or certified anchors exit 2. `--text` replaces the normalized candidate
+  text used in the Facts bullet (1..1000 chars, no control characters; exit 2
+  on invalid text) and the default title follows that text; `--body-file`
+  supplies a full replacement body instead of the generated template. The page
+  is created, the candidate is marked promoted, and the two-write rollback
+  rule of `certify_candidate` applies. `--draft` creates a draft page.
+- Page target: edits `--owner`, `--title`, `--anchors` and/or body
+  (`--body-file`, or `--text` as a single normalized paragraph) then validates,
+  stamps `certified`, writes the canonical header and fresh hashes; `--draft`
+  demotes the page. `--domain` and `--page` are rejected on a page target
+  (exit 2). Structural validation failures, unresolved anchors and an empty
+  body exit 1 and write nothing.
+- Envelope `ontopunk.revise/1`:
+
+```json
+{
+  "schema": "ontopunk.revise/1",
+  "action": "revised",
+  "target": "<target argument>",
+  "page": "<domain>/<slug>",
+  "path": "memory/<domain>/<slug>.md",
+  "status": "certified",
+  "state": "fresh",
+  "candidate_id": null,
+  "certified_commit": null
+}
+```
+
+  `status` is `"certified"` or `"draft"`, `state` is `"fresh"` or `"draft"`,
+  `candidate_id` is the candidate id for a candidate target or null,
+  `certified_commit` is the 7-hex HEAD or null. Body overrides are mutually
+  exclusive: `--text` with `--body-file` exits 2. Validation of fields mirrors
+  the CLI: names, owner/title limits, anchors as safe tokens, body non-empty
+  and UTF-8.
 
 ### `demote_page(root, page_id) -> dict` (schema `ontopunk.certify/1`)
 
@@ -686,18 +742,18 @@ candidate status, brief, search, learn).
 
 ### Atomic writes
 
-`note`, `certify_candidate`, `certify_page`, `demote_page`, `discard`,
-`record_brief`, `feedback` and `learn` write through
+`note`, `certify_candidate`, `certify_page`, `demote_page`, `revise`,
+`discard`, `record_brief`, `feedback` and `learn` write through
 `ontopunk/core/store.py:write_atomic`: bytes go to a sibling `<name>.tmp` file
 and are then moved over the target with `os.replace`. Missing parent
 directories (`memory/<domain>/`, `.onto/`, `.onto/learned/`) are created. IO failures raise
 `OntoError("cannot-judge", "cannot write <relative path>: <reason>", 2)` and
 leave no `.tmp` file behind. Validation failures happen before any file is
-touched. The one two-file write, `certify_candidate`, removes the new page file
-best-effort if the subsequent `.onto/decisions.json` write fails (an empty
-`memory/<domain>/` directory may remain) before re-raising the same
-`OntoError`. `brief`, `search`, `check` (both modes) and the
-page/candidates/graph views never write. `learn` writes only
+touched. The one two-file write, `certify_candidate` (and `revise` on a
+candidate target), removes the new page file best-effort if the subsequent
+`.onto/decisions.json` write fails (an empty `memory/<domain>/` directory may
+remain) before re-raising the same `OntoError`. `brief`, `search`, `check`,
+`inbox` and the page/candidates/graph views never write. `learn` writes only
 `.onto/learned/snippets.jsonl`.
 
 ## Shared shapes
@@ -760,19 +816,22 @@ non-`memory/<domain>/<slug>.md` path such as `memory/top.md` or
 | field | type | meaning |
 |---|---|---|
 | `path` | string | repo-relative POSIX path |
-| `line` | int | 1-based line number: 1 for path/file-level and missing-key findings, the key line for header findings, the body start line (closing `---` line + 1) for body findings |
+| `line` | int | 1-based line number: 1 for path/file-level and missing-key findings, the key line for header findings, the body start line (closing `---` line + 1) for draft empty-body findings |
 | `message` | string | finding text |
 
 Findings are sorted by `(path, line, message)` and never include anchor
-existence or hash mismatches. Text lines render as `path:line: message`.
+existence, hash mismatches or body headings. Text lines render as
+`path:line: message`.
 
-### `violation` and `warning`
+### `info`
 
 | field | type | meaning |
 |---|---|---|
 | `page` | string | page id `<domain>/<slug>` |
-| `rule` | string | `"needs-review"` or `"stale"` for violations (full check and staged gate); `"unresolved-anchor"`, `"needs-review"` or `"stale"` for warnings |
-| `reasons` | array of string | state/freshness reason strings for that page (`anchor-changed <anchor>`, `body-changed`, `anchor-missing <path>`, `symbol-missing <anchor>`, `unresolved-anchor` reasons) |
+| `rule` | string | `"needs-review"` or `"stale"` for certified pages; `"unresolved-anchor"` for draft pages with unresolved anchors |
+| `reasons` | array of string | state/freshness reason strings for that page (`anchor-changed <anchor>`, `body-changed`, `anchor-missing <path>`, `symbol-missing <anchor>`, unresolved-anchor reasons) |
+
+Informational rows never change `ontopunk.check/2` `ok` or the CLI exit code.
 
 ### `pending_candidates`
 
@@ -943,7 +1002,7 @@ Source: memory/<domain>/<slug>.md:<line>
 
 ## States and reasons
 
-Computed against a snapshot: working tree or git index (`--staged`, M5). Hash = first 12
+Computed against the working-tree snapshot. Hash = first 12
 lowercase hex of sha256 over bytes with CRLF replaced by LF; anchor hash covers
 the anchor file, body hash covers the page bytes after the closing `---` line.
 Python anchors resolve symbols through the AST (module-level `class`, `def`,
@@ -964,18 +1023,18 @@ hash (`anchor-changed` / `body-changed`); malformed anchor syntax is ignored by
 freshness and reported by lint, which makes `check` fail regardless.
 
 A certified page must carry at least one usable anchor (an `anchors` item of
-valid syntax); without one it could never become `stale` or be gated, so lint
-reports `certified page requires at least one anchor` (line 1), and
-`certify_candidate` refuses to create one (exit 1). Draft pages may have no
-anchors. Re-certifying a `needs-review` page with `certify_page` regenerates
-fresh hashes (`fresh`). Editing the page's `anchors` line (adding, removing or
-renaming anchors to point at existing code) and running `certify_page` also
-regenerates every stamp and makes the page `fresh`; stale or mismatched old
-stamp entries never block re-certification. Deleting an anchor file makes the
-page `stale`, and re-certifying while that anchor is still missing fails with
-exit 1 until the anchor is restored or the page's `anchors` line is edited to
-existing code. Demoting with `onto certify <page> --draft` removes the stamps
-and the gate no longer protects the page (state `draft`).
+valid syntax); lint reports `certified page requires at least one anchor`
+(line 1), and candidate default resolution requires anchors (exit 2). Draft
+pages may have no anchors. Re-certifying a `needs-review` page with
+`certify_page` regenerates fresh hashes (`fresh`). Editing the page's `anchors`
+line (adding, removing or renaming anchors to point at existing code) and
+running `certify_page` also regenerates every stamp and makes the page `fresh`;
+stale or mismatched old stamp entries never block re-certification. Deleting an
+anchor file makes the page `stale`, and re-certifying while that anchor is
+still missing fails with exit 1 until the anchor is restored or the page's
+`anchors` line is edited to existing code. Demoting with `onto certify <page>
+--draft` removes the stamps and the page becomes a draft ("New pages" in the
+inbox); freshness states are informational and never block a commit.
 
 ### `anchor_view` (page detail anchor panel)
 
@@ -1027,22 +1086,52 @@ deleted from the worktree is still shown as `diff`.
 | `pages` | array of `page_summary` for this domain, sorted by `id` |
 | `lint` | array of `lint_finding` whose `path` starts with `memory/<name>/` |
 
-### `ontopunk.check/1`
+### `ontopunk.check/2`
 
 | field | type | meaning |
 |---|---|---|
-| `schema` | string, exactly `"ontopunk.check/1"` | |
-| `ok` | bool | true iff `violations` and `lint` are both empty; warnings do not fail |
-| `snapshot` | string | `"worktree"` for full check; `"index"` for `--staged` |
-| `committed` | bool | false for the working-tree snapshot; true for the staged index snapshot a commit would record |
-| `violations` | array of `violation` | full check: certified pages with state `needs-review` or `stale`; staged gate: gate rules 1–2 violations; sorted by page id |
-| `warnings` | array of `warning` | full check: draft pages with unresolved anchors; staged: draft unresolved anchors plus rule 4 pre-existing stale/needs-review certified pages with untouched anchors and page not staged; sorted by page id |
-| `lint` | array of `lint_finding` | structural findings for pages and `_domain.md` files in the judged snapshot |
+| `schema` | string, exactly `"ontopunk.check/2"` | |
+| `ok` | bool | true iff structural `lint` is empty; `info` never fails |
+| `lint` | array of `lint_finding` | structural findings for pages and `_domain.md` files in the working tree |
+| `info` | array of `info` | informational freshness/unresolved-anchor rows sorted by page id then rule |
 
-Exit 0 when `ok` is true (drafts pass unless lint fails; unresolved draft
-anchors and staged rule 4 warnings do not fail); exit 1 when `ok` is false;
-exit 2 when the check cannot be judged (missing `memory/`, IO failure, usage
-error; for `--staged` also not a git top-level repository or git failure).
+Exit 0 when `ok` is true (even with `info`); exit 1 when `ok` is false; exit 2
+when the check cannot be judged (missing `memory/`, IO failure, usage error).
+Breaking change from `ontopunk.check/1`: `snapshot`, `committed`, `violations`
+and `warnings` are removed.
+
+### `ontopunk.init/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.init/1"` | |
+| `created` | array of string | paths created in order |
+| `existing` | array of string | paths that already existed |
+| `gitignore` | string | `"created"`, `"updated"` or `"unchanged"` |
+| `domain` | string or null | the requested domain or null |
+
+### `ontopunk.inbox/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.inbox/1"` | |
+| `counts` | object | `{"proposals": int, "needs_review": int, "new_pages": int, "total": int}` with `total = proposals + needs_review + new_pages` |
+| `sections` | object | `{"proposals": [proposal card], "needs_review": [page card], "new_pages": [page card]}` sorted as specified under `inbox(root)` |
+| `lint` | array of `lint_finding` | structural findings in `memory/` |
+
+### `ontopunk.revise/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.revise/1"` | |
+| `action` | string | `"revised"` |
+| `target` | string | target argument as passed |
+| `page` | string | page id `<domain>/<slug>` |
+| `path` | string | repo-relative POSIX `memory/<domain>/<slug>.md` |
+| `status` | string | resulting page status: `"certified"` or `"draft"` |
+| `state` | string | resulting state: `"fresh"` for certified, `"draft"` for draft |
+| `candidate_id` | string or null | candidate id for a candidate target, null for a page target |
+| `certified_commit` | string or null | 7-hex HEAD written into `certified_commit`, or null for drafts |
 
 ### `ontopunk.note/1`
 
@@ -1315,6 +1404,11 @@ Snippet object: `{"id", "kind": "snippet", "source_kind": "doc"|"comment"|"commi
 | invalid anchor input | cannot-judge | 2 | `invalid anchor: <item>` or `invalid anchor: <item> (<reason>)` |
 | invalid source input | cannot-judge | 2 | `invalid source: <item>` |
 | missing/empty owner for candidate | cannot-judge | 2 | `owner is required (use --owner)` |
+| missing anchors for certified candidate | cannot-judge | 2 | `at least one anchor is required (use --anchors)` |
+| missing `--domain` on note | cannot-judge | 2 | `domain is required (use --domain)` |
+| missing `--anchor` on note | cannot-judge | 2 | `at least one anchor is required (use --anchor)` |
+| `--text` and `--body-file` together | cannot-judge | 2 | `--text and --body-file are mutually exclusive` |
+| unreadable or non-UTF-8 body file | cannot-judge | 2 | `cannot read body file <path>: <reason>` / `body file is not UTF-8: <path>` |
 | invalid owner / title | cannot-judge | 2 | `invalid owner: <value>` / `invalid title: <value>` |
 | unknown candidate | cannot-judge | 2 | `unknown candidate: <id>` |
 | unknown page target or missing page file | cannot-judge | 2 | `unknown page: <target>` |
@@ -1324,7 +1418,7 @@ Snippet object: `{"id", "kind": "snippet", "source_kind": "doc"|"comment"|"commi
 | malformed candidate record | cannot-judge | 2 | `invalid candidate record: <id>` |
 | corrupt `decisions.json` / `notes.jsonl` on write | cannot-judge | 2 | `invalid .onto/decisions.json: <detail>` / `invalid .onto/notes.jsonl: ...` |
 | page target already exists (candidate promotion) | violation | 1 | `page already exists: memory/<domain>/<slug>.md` |
-| validation failure (anchors, symbols, lint, headings) | violation | 1 | `validation failed: <reason(s)>` |
+| validation failure (anchors, symbols, lint, empty body) | violation | 1 | `validation failed: <reason(s)>` |
 | unsupported option combination on page target | cannot-judge | 2 | see `onto certify` target routing |
 | invalid task / max_chars for brief | cannot-judge | 2 | `task must be a string` / `max_chars must be a positive integer` |
 | invalid record_brief ids | cannot-judge | 2 | `ids must be a sequence of ids` / `invalid usage id: <repr>` |
@@ -1336,7 +1430,9 @@ Snippet object: `{"id", "kind": "snippet", "source_kind": "doc"|"comment"|"commi
 | invalid learn `history` | cannot-judge | 2 | `history must be a positive integer` |
 | invalid learn include/exclude | cannot-judge | 2 | `include must be a sequence of glob patterns` / `exclude must be a sequence of glob patterns` / `invalid include glob: <repr>` / `invalid exclude glob: <repr>` |
 | learn write failure | cannot-judge | 2 | `cannot write .onto/learned/snippets.jsonl: <reason>` |
-| staged check outside git top level / git failure | cannot-judge | 2 | `not a git repository` / `git failed (<step>): <detail>` |
+
+The commit gate (staged index checks, index reads, gate rules) is removed:
+there is no staged check error category.
 
 Validation details use the same reason strings as freshness
 (`anchor-missing <path>`, `symbol-missing <anchor>`), the lint rule message
@@ -1371,10 +1467,8 @@ one of these exact messages (`<...>` are substituted values) at `path:line`:
   `certified_anchors key is not an anchor: <anchor>`,
   `duplicate certified_anchors entry: <anchor>`,
   `certified_anchors must match anchors in order`,
-  `invalid certified_body hash`, `invalid certified_commit: <value>`,
-  `missing heading: ## <name>`, `duplicate heading: ## <name>`,
-  `heading out of order: ## <name>` (headings: `Facts`, `Decisions`,
-  `Invariants and traps`, `Open questions`).
+  `invalid certified_body hash`, `invalid certified_commit: <value>`.
+  The four body section headings are recommended and never linted.
 - Domain files (`_domain.md`): `unknown key: <key>` (including `status`),
   `missing key: steward`, plus the shared header grammar messages.
 

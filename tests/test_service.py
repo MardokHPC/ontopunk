@@ -21,9 +21,11 @@ class CoreExportsTests(unittest.TestCase):
             "domain_list",
             "domain_detail",
             "check",
+            "inbox",
             "note",
             "certify_candidate",
             "certify_page",
+            "revise",
             "demote_page",
             "discard",
             "brief",
@@ -50,6 +52,7 @@ class CoreExportsTests(unittest.TestCase):
                 "domain_list",
                 "feedback",
                 "graph",
+                "inbox",
                 "init",
                 "learn",
                 "list_candidates",
@@ -57,6 +60,7 @@ class CoreExportsTests(unittest.TestCase):
                 "page_detail",
                 "record_brief",
                 "review",
+                "revise",
                 "search",
             ],
         )
@@ -69,6 +73,7 @@ class InitTests(unittest.TestCase):
         self.assertEqual(
             result,
             {
+                "schema": "ontopunk.init/1",
                 "created": ["memory/", "memory/README.md", ".onto/"],
                 "existing": [],
                 "gitignore": "created",
@@ -87,6 +92,7 @@ class InitTests(unittest.TestCase):
         self.assertEqual(
             second,
             {
+                "schema": "ontopunk.init/1",
                 "created": [],
                 "existing": ["memory/", "memory/README.md", ".onto/"],
                 "gitignore": "unchanged",
@@ -429,12 +435,10 @@ class RichFixtureTests(unittest.TestCase):
 
     def test_check_payload(self):
         payload = service.check(self.root)
-        self.assertEqual(payload["schema"], "ontopunk.check/1")
+        self.assertEqual(payload["schema"], "ontopunk.check/2")
         self.assertFalse(payload["ok"])
-        self.assertEqual(payload["snapshot"], "worktree")
-        self.assertFalse(payload["committed"])
         self.assertEqual(
-            payload["violations"],
+            payload["info"],
             [
                 {
                     "page": "billing/changed",
@@ -442,20 +446,15 @@ class RichFixtureTests(unittest.TestCase):
                     "reasons": ["anchor-changed src/changed.py#changed"],
                 },
                 {
+                    "page": "billing/draft",
+                    "rule": "unresolved-anchor",
+                    "reasons": ["anchor-missing src/missing.py"],
+                },
+                {
                     "page": "billing/stale",
                     "rule": "stale",
                     "reasons": ["anchor-missing src/gone.py"],
                 },
-            ],
-        )
-        self.assertEqual(
-            payload["warnings"],
-            [
-                {
-                    "page": "billing/draft",
-                    "rule": "unresolved-anchor",
-                    "reasons": ["anchor-missing src/missing.py"],
-                }
             ],
         )
         self.assertEqual(
@@ -520,13 +519,10 @@ class ExamplesMiniTests(unittest.TestCase):
         self.assertEqual(
             payload,
             {
-                "schema": "ontopunk.check/1",
+                "schema": "ontopunk.check/2",
                 "ok": True,
-                "snapshot": "worktree",
-                "committed": False,
-                "violations": [],
-                "warnings": [],
                 "lint": [],
+                "info": [],
             },
         )
 
@@ -547,16 +543,6 @@ class CheckAndReadSemanticsTests(unittest.TestCase):
             self.assertEqual(
                 raised.exception.message, "memory/ not found (run onto init)"
             )
-
-    def test_check_staged_requires_memory(self):
-        root = support.make_temp_dir(self)
-        with self.assertRaises(model.OntoError) as raised:
-            service.check(root, staged=True)
-        self.assertEqual(raised.exception.category, "cannot-judge")
-        self.assertEqual(raised.exception.exit_code, 2)
-        self.assertEqual(
-            raised.exception.message, "memory/ not found (run onto init)"
-        )
 
     def test_empty_memory_passes(self):
         root = support.make_temp_dir(self)
@@ -595,25 +581,26 @@ class CheckAndReadSemanticsTests(unittest.TestCase):
         )
         payload = service.check(root)
         self.assertFalse(payload["ok"])
-        self.assertEqual(payload["violations"], [])
-        self.assertEqual(payload["warnings"], [])
+        self.assertEqual(payload["info"], [])
         self.assertEqual(payload["lint"], review["lint"])
 
-    def test_draft_unresolved_anchor_is_warning_only(self):
+    def test_draft_unresolved_anchor_is_info_only(self):
         root = support.make_temp_repo(
             self,
             {"memory/d/p.md": support.draft_page(anchor_texts=["src/missing.py"])},
         )
         payload = service.check(root)
         self.assertTrue(payload["ok"])
-        self.assertEqual(payload["violations"], [])
-        self.assertEqual(payload["warnings"], [
-            {
-                "page": "d/p",
-                "rule": "unresolved-anchor",
-                "reasons": ["anchor-missing src/missing.py"],
-            }
-        ])
+        self.assertEqual(
+            payload["info"],
+            [
+                {
+                    "page": "d/p",
+                    "rule": "unresolved-anchor",
+                    "reasons": ["anchor-missing src/missing.py"],
+                }
+            ],
+        )
         self.assertEqual(payload["lint"], [])
 
     def test_stale_wins_over_body_change_in_check(self):
@@ -625,9 +612,9 @@ class CheckAndReadSemanticsTests(unittest.TestCase):
             {"src/calc.py": "def other():\n    return 1\n", "memory/d/p.md": edited},
         )
         payload = service.check(root)
-        self.assertFalse(payload["ok"])
+        self.assertTrue(payload["ok"])
         self.assertEqual(
-            payload["violations"],
+            payload["info"],
             [
                 {
                     "page": "d/p",

@@ -113,7 +113,7 @@ export function DashboardView({ payload }: { payload: ReviewPayload }) {
         <PageTable
           pages={payload.by_state.draft}
           emptyTitle="No draft pages"
-          emptyText="Draft pages never block the commit gate."
+          emptyText="Draft pages wait in the inbox under New pages until certified."
         />
       </section>
 

@@ -43,7 +43,7 @@ export const STATE_META: Record<BadgeState, StateMeta> = {
     label: 'Draft',
     shape: 'square',
     tone: 'draft',
-    description: 'Not certified; never blocks the commit gate.',
+    description: 'Not certified; waits in the inbox under New pages until a human certifies it.',
   },
   changed: {
     label: 'Changed',

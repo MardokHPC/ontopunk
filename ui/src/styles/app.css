@@ -1540,6 +1540,80 @@ table.reg tbody tr.is-clickable:hover td {
   white-space: pre;
 }
 
+/* ---------- Inbox (ordered memory) ---------- */
+
+.inbox-card__title {
+  margin: 0;
+}
+
+.inbox-card__text-block {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.inbox-card__text-block summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--brass-hi);
+  margin-bottom: var(--space-2);
+}
+
+.inbox-card__meta {
+  line-height: 1.5;
+}
+
+.inbox-card__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-3);
+}
+
+.inbox-anchors,
+.inbox-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.inbox-anchors__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.inbox-diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.inbox-editor__body {
+  min-height: 200px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.inbox-info-row {
+  padding: var(--space-1) var(--space-2);
+  border-left: 3px solid var(--patina);
+  background: var(--iron);
+  color: var(--text-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
 /* ---------- Brief ---------- */
 
 .brief-output {

@@ -1,4 +1,4 @@
-import type { ReviewPayload } from '../lib/envelopes';
+import type { InboxPayload, ReviewPayload } from '../lib/envelopes';
 import { basename } from '../lib/format';
 import { NAV_ROUTES, routeHref, type Route } from '../routes';
 import { ThemeToggle } from './ThemeToggle';
@@ -27,6 +27,7 @@ function ReadoutItem({
 export function Header({
   repo,
   review,
+  inbox,
   cliLabel,
   activeRoute,
   onRefresh,
@@ -34,6 +35,7 @@ export function Header({
 }: {
   repo: string | null;
   review: ReviewPayload | null;
+  inbox: InboxPayload | null;
   cliLabel: string | null;
   activeRoute: Route;
   onRefresh: () => void;
@@ -41,6 +43,8 @@ export function Header({
 }) {
   const isActive = (item: Route): boolean =>
     item.name === activeRoute.name || (item.name === 'pages' && activeRoute.name === 'page');
+  // The inbox is the landing route; the dashboard stays reachable at #/dashboard.
+  const navRoutes = NAV_ROUTES;
   return (
     <header className="app-header">
       <div className="app-header__band">
@@ -61,16 +65,30 @@ export function Header({
           )}
         </div>
         <div className="readout" data-testid="memory-state" aria-label="Memory state">
-          {review === null ? (
+          {review === null && inbox === null ? (
             <span className="readout__unavailable">Memory state unavailable</span>
           ) : (
             <>
-              <ReadoutItem label="pages" value={review.counts.pages} />
-              <ReadoutItem label="fresh" value={review.counts.fresh} />
-              <ReadoutItem label="needs-review" value={review.counts.needs_review} tone="review" />
-              <ReadoutItem label="stale" value={review.counts.stale} tone="stale" />
-              <ReadoutItem label="draft" value={review.counts.draft} />
-              <ReadoutItem label="pending" value={review.pending_candidates.total} tone="review" />
+              {inbox !== null && (
+                <ReadoutItem
+                  label="to certify"
+                  value={inbox.counts.total}
+                  tone="review"
+                />
+              )}
+              {review !== null && (
+                <>
+                  <ReadoutItem label="pages" value={review.counts.pages} />
+                  <ReadoutItem label="fresh" value={review.counts.fresh} />
+                  <ReadoutItem
+                    label="needs-review"
+                    value={review.counts.needs_review}
+                    tone="review"
+                  />
+                  <ReadoutItem label="stale" value={review.counts.stale} tone="stale" />
+                  <ReadoutItem label="draft" value={review.counts.draft} />
+                </>
+              )}
             </>
           )}
         </div>
@@ -87,7 +105,7 @@ export function Header({
       </div>
       <div className="app-header__band app-header__band--tabs">
         <nav className="app-nav" aria-label="Views">
-          {NAV_ROUTES.map((item) => (
+          {navRoutes.map((item) => (
             <a
               key={item.route.name}
               className="app-nav__link"

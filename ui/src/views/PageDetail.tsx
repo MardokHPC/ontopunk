@@ -166,7 +166,7 @@ export function PageDetailView({
         </div>
         <p className="field__hint">
           Re-certify stamps fresh anchor and body hashes. Demote removes certification so the page
-          becomes a draft and no longer blocks the commit gate. Feedback is stored in
+          becomes a draft and waits in the inbox under New pages. Feedback is stored in
           .onto/usage.json.
         </p>
       </section>
@@ -379,7 +379,7 @@ export function PageDetailScreen({ pageId }: { pageId: string }) {
         <p>
           Demoting <code>{payload.id}</code> removes <code>certified_anchors</code>,{' '}
           <code>certified_body</code> and <code>certified_commit</code>. The page becomes a draft and
-          the commit gate stops protecting its anchors until it is re-certified.
+          waits in the inbox under New pages until it is re-certified.
         </p>
       </ConfirmDialog>
     </>

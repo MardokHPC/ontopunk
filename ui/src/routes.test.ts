@@ -3,6 +3,7 @@ import { NAV_ROUTES, parseRoute, routeHref, routeTitle, type Route } from './rou
 
 describe('routeHref / parseRoute round trip', () => {
   const routes: Route[] = [
+    { name: 'inbox' },
     { name: 'dashboard' },
     { name: 'pages' },
     { name: 'pages', domain: 'billing' },
@@ -23,7 +24,8 @@ describe('routeHref / parseRoute round trip', () => {
   }
 
   it('builds exact hash hrefs', () => {
-    expect(routeHref({ name: 'dashboard' })).toBe('#/');
+    expect(routeHref({ name: 'inbox' })).toBe('#/');
+    expect(routeHref({ name: 'dashboard' })).toBe('#/dashboard');
     expect(routeHref({ name: 'pages' })).toBe('#/pages');
     expect(routeHref({ name: 'pages', domain: 'billing' })).toBe('#/pages?domain=billing');
     expect(routeHref({ name: 'pages', domain: 'billing', state: 'stale' })).toBe(
@@ -33,13 +35,13 @@ describe('routeHref / parseRoute round trip', () => {
     expect(routeHref({ name: 'search', query: 'refund posting' })).toBe('#/search?q=refund+posting');
   });
 
-  it('tolerates missing hash and unknown routes', () => {
-    expect(parseRoute('')).toEqual({ name: 'dashboard' });
-    expect(parseRoute('#')).toEqual({ name: 'dashboard' });
-    expect(parseRoute('#/unknown')).toEqual({ name: 'dashboard' });
-    expect(parseRoute('#/page/bad')).toEqual({ name: 'dashboard' });
-    expect(parseRoute('#/page/Billing/refunds')).toEqual({ name: 'dashboard' });
-    expect(parseRoute('#/page/deploy/runbook/extra')).toEqual({ name: 'dashboard' });
+  it('tolerates missing hash and unknown routes as inbox', () => {
+    expect(parseRoute('')).toEqual({ name: 'inbox' });
+    expect(parseRoute('#')).toEqual({ name: 'inbox' });
+    expect(parseRoute('#/unknown')).toEqual({ name: 'inbox' });
+    expect(parseRoute('#/page/bad')).toEqual({ name: 'inbox' });
+    expect(parseRoute('#/page/Billing/refunds')).toEqual({ name: 'inbox' });
+    expect(parseRoute('#/page/deploy/runbook/extra')).toEqual({ name: 'inbox' });
   });
 
   it('drops invalid query values', () => {
@@ -54,13 +56,15 @@ describe('routeHref / parseRoute round trip', () => {
 
   it('exposes the six navigation tabs and titles', () => {
     expect(NAV_ROUTES.map((item) => item.label)).toEqual([
-      'Dashboard',
+      'Inbox',
       'Pages & domains',
       'Review queue',
       'Brief',
       'Search',
       'Memory map',
     ]);
+    expect(NAV_ROUTES[0].route).toEqual({ name: 'inbox' });
+    expect(routeTitle({ name: 'inbox' })).toBe('Inbox');
     expect(routeTitle({ name: 'dashboard' })).toBe('Dashboard');
     expect(routeTitle({ name: 'page', pageId: 'a/b' })).toBe('Page a/b');
     expect(routeTitle({ name: 'graph' })).toBe('Memory map');

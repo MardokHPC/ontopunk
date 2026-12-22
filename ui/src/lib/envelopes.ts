@@ -36,13 +36,11 @@ export interface LintFinding {
   message: string;
 }
 
-export interface Violation {
+export interface CheckInfo {
   page: string;
   rule: string;
   reasons: string[];
 }
-
-export type Warning = Violation;
 
 export interface PendingCandidates {
   notes: number;
@@ -79,13 +77,136 @@ export interface DomainPayload {
 }
 
 export interface CheckPayload {
-  schema: 'ontopunk.check/1';
+  schema: 'ontopunk.check/2';
   ok: boolean;
-  snapshot: string;
-  committed: boolean;
-  violations: Violation[];
-  warnings: Warning[];
   lint: LintFinding[];
+  info: CheckInfo[];
+}
+
+export interface InboxCounts {
+  proposals: number;
+  needs_review: number;
+  new_pages: number;
+  total: number;
+}
+
+export interface InboxDefaults {
+  domain: string | null;
+  slug: string;
+  title: string | null;
+  owner: string | null;
+  anchors: string[];
+  ready: boolean;
+  missing: string[];
+}
+
+export interface InboxDiff {
+  path: string;
+  kind: 'diff' | 'commit' | 'none';
+  text: string | null;
+}
+
+export interface InboxAnchor {
+  text: string;
+  path: string;
+  symbol: string | null;
+  state: AnchorState;
+  exists: boolean;
+  reasons: string[];
+}
+
+export interface ProposalCard {
+  id: string;
+  kind: 'note' | 'snippet';
+  text: string;
+  title: string;
+  source: string;
+  sources: string[];
+  domain: string | null;
+  page_hint: string | null;
+  anchors: string[];
+  files: string[];
+  diff: InboxDiff[];
+  state: 'fresh' | 'stale';
+  reasons: string[];
+  defaults: InboxDefaults;
+}
+
+export interface PageCard {
+  id: string;
+  kind: 'page';
+  path: string;
+  title: string | null;
+  owner: string | null;
+  status: string | null;
+  state: StateName;
+  reasons: string[];
+  text: string;
+  anchors: InboxAnchor[];
+  files: string[];
+  diff: InboxDiff[];
+  defaults: InboxDefaults;
+}
+
+export type InboxCard = ProposalCard | PageCard;
+
+export interface InboxPayload {
+  schema: 'ontopunk.inbox/1';
+  counts: InboxCounts;
+  sections: {
+    proposals: ProposalCard[];
+    needs_review: PageCard[];
+    new_pages: PageCard[];
+  };
+  lint: LintFinding[];
+}
+
+export interface RevisePayload {
+  schema: 'ontopunk.revise/1';
+  action: 'revised';
+  target: string;
+  page: string;
+  path: string;
+  status: 'certified' | 'draft';
+  state: 'fresh' | 'draft';
+  candidate_id: string | null;
+  certified_commit: string | null;
+}
+
+export interface InitPayload {
+  schema: 'ontopunk.init/1';
+  created: string[];
+  existing: string[];
+  gitignore: 'created' | 'updated' | 'unchanged';
+  domain: string | null;
+}
+
+export interface LearnSnippet {
+  id: string;
+  kind: 'snippet';
+  source_kind: 'doc' | 'comment' | 'commit';
+  source_path: string;
+  source_ref: string;
+  source_sha256: string;
+  source_time: number;
+  text: string;
+  term: string;
+}
+
+export interface LearnPayload {
+  schema: 'ontopunk.learn/1';
+  history: number;
+  include: string[];
+  exclude: string[];
+  path: string;
+  counts: {
+    total: number;
+    doc: number;
+    comment: number;
+    commit: number;
+    suppressed: number;
+  };
+  snippets: LearnSnippet[];
 }
 
 export interface AnchorView {
@@ -354,6 +475,10 @@ export type Envelope =
   | DomainsPayload
   | DomainPayload
   | CheckPayload
+  | InboxPayload
+  | RevisePayload
+  | InitPayload
+  | LearnPayload
   | PagePayload
   | CandidatesPayload
   | GraphPayload
@@ -440,7 +565,7 @@ export function isLintFinding(value: unknown): value is LintFinding {
   );
 }
 
-export function isViolation(value: unknown): value is Violation {
+export function isCheckInfo(value: unknown): value is CheckInfo {
   return (
     isRecord(value) &&
     isString(value.page) &&
@@ -497,13 +622,160 @@ export function isDomainPayload(value: unknown): value is DomainPayload {
 export function isCheckPayload(value: unknown): value is CheckPayload {
   return (
     isRecord(value) &&
-    value.schema === 'ontopunk.check/1' &&
+    value.schema === 'ontopunk.check/2' &&
     isBoolean(value.ok) &&
-    isString(value.snapshot) &&
-    isBoolean(value.committed) &&
-    arrayOf(isViolation)(value.violations) &&
-    arrayOf(isViolation)(value.warnings) &&
+    arrayOf(isLintFinding)(value.lint) &&
+    arrayOf(isCheckInfo)(value.info)
+  );
+}
+
+export function isInboxDefaults(value: unknown): value is InboxDefaults {
+  return (
+    isRecord(value) &&
+    isStringOrNull(value.domain) &&
+    isString(value.slug) &&
+    isStringOrNull(value.title) &&
+    isStringOrNull(value.owner) &&
+    isStringArray(value.anchors) &&
+    isBoolean(value.ready) &&
+    isStringArray(value.missing)
+  );
+}
+
+export function isInboxDiff(value: unknown): value is InboxDiff {
+  return (
+    isRecord(value) &&
+    isString(value.path) &&
+    oneOf(['diff', 'commit', 'none'] as const)(value.kind) &&
+    isStringOrNull(value.text)
+  );
+}
+
+export function isInboxAnchor(value: unknown): value is InboxAnchor {
+  return (
+    isRecord(value) &&
+    isString(value.text) &&
+    isString(value.path) &&
+    isStringOrNull(value.symbol) &&
+    isAnchorState(value.state) &&
+    isBoolean(value.exists) &&
+    isStringArray(value.reasons)
+  );
+}
+
+export function isProposalCard(value: unknown): value is ProposalCard {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    oneOf(['note', 'snippet'] as const)(value.kind) &&
+    isString(value.text) &&
+    isString(value.title) &&
+    isString(value.source) &&
+    isStringArray(value.sources) &&
+    isStringOrNull(value.domain) &&
+    isStringOrNull(value.page_hint) &&
+    isStringArray(value.anchors) &&
+    isStringArray(value.files) &&
+    arrayOf(isInboxDiff)(value.diff) &&
+    oneOf(['fresh', 'stale'] as const)(value.state) &&
+    isStringArray(value.reasons) &&
+    isInboxDefaults(value.defaults)
+  );
+}
+
+export function isPageCard(value: unknown): value is PageCard {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    value.kind === 'page' &&
+    isString(value.path) &&
+    isStringOrNull(value.title) &&
+    isStringOrNull(value.owner) &&
+    isStringOrNull(value.status) &&
+    isStateName(value.state) &&
+    isStringArray(value.reasons) &&
+    isString(value.text) &&
+    arrayOf(isInboxAnchor)(value.anchors) &&
+    isStringArray(value.files) &&
+    arrayOf(isInboxDiff)(value.diff) &&
+    isInboxDefaults(value.defaults)
+  );
+}
+
+export function isInboxPayload(value: unknown): value is InboxPayload {
+  if (!isRecord(value) || value.schema !== 'ontopunk.inbox/1') return false;
+  const counts = value.counts;
+  const sections = value.sections;
+  return (
+    isRecord(counts) &&
+    isFiniteNumber(counts.proposals) &&
+    isFiniteNumber(counts.needs_review) &&
+    isFiniteNumber(counts.new_pages) &&
+    isFiniteNumber(counts.total) &&
+    isRecord(sections) &&
+    arrayOf(isProposalCard)(sections.proposals) &&
+    arrayOf(isPageCard)(sections.needs_review) &&
+    arrayOf(isPageCard)(sections.new_pages) &&
     arrayOf(isLintFinding)(value.lint)
+  );
+}
+
+export function isRevisePayload(value: unknown): value is RevisePayload {
+  return (
+    isRecord(value) &&
+    value.schema === 'ontopunk.revise/1' &&
+    value.action === 'revised' &&
+    isString(value.target) &&
+    isString(value.page) &&
+    isString(value.path) &&
+    oneOf(['certified', 'draft'] as const)(value.status) &&
+    oneOf(['fresh', 'draft'] as const)(value.state) &&
+    isStringOrNull(value.candidate_id) &&
+    isStringOrNull(value.certified_commit)
+  );
+}
+
+export function isInitPayload(value: unknown): value is InitPayload {
+  return (
+    isRecord(value) &&
+    value.schema === 'ontopunk.init/1' &&
+    isStringArray(value.created) &&
+    isStringArray(value.existing) &&
+    oneOf(['created', 'updated', 'unchanged'] as const)(value.gitignore) &&
+    isStringOrNull(value.domain)
+  );
+}
+
+export function isLearnSnippet(value: unknown): value is LearnSnippet {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    value.kind === 'snippet' &&
+    oneOf(['doc', 'comment', 'commit'] as const)(value.source_kind) &&
+    isString(value.source_path) &&
+    isString(value.source_ref) &&
+    isString(value.source_sha256) &&
+    isFiniteNumber(value.source_time) &&
+    isString(value.text) &&
+    isString(value.term)
+  );
+}
+
+export function isLearnPayload(value: unknown): value is LearnPayload {
+  if (!isRecord(value) || value.schema !== 'ontopunk.learn/1') return false;
+  const counts = value.counts;
+  return (
+    isFiniteNumber(value.history) &&
+    isStringArray(value.include) &&
+    isStringArray(value.exclude) &&
+    isString(value.path) &&
+    isRecord(counts) &&
+    isFiniteNumber(counts.total) &&
+    isFiniteNumber(counts.doc) &&
+    isFiniteNumber(counts.comment) &&
+    isFiniteNumber(counts.commit) &&
+    isFiniteNumber(counts.suppressed) &&
+    arrayOf(isLearnSnippet)(value.snippets)
   );
 }
 
@@ -830,7 +1102,11 @@ export const SCHEMA_GUARDS: Record<SchemaName, Guard<Envelope>> = {
   'ontopunk.review/1': isReviewPayload,
   'ontopunk.domains/1': isDomainsPayload,
   'ontopunk.domain/1': isDomainPayload,
-  'ontopunk.check/1': isCheckPayload,
+  'ontopunk.check/2': isCheckPayload,
+  'ontopunk.inbox/1': isInboxPayload,
+  'ontopunk.revise/1': isRevisePayload,
+  'ontopunk.init/1': isInitPayload,
+  'ontopunk.learn/1': isLearnPayload,
   'ontopunk.page/1': isPagePayload,
   'ontopunk.candidates/1': isCandidatesPayload,
   'ontopunk.graph/1': isGraphPayload,

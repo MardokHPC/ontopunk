@@ -3,7 +3,7 @@ import { describeReason } from '../lib/format';
 import { EmptyState } from './EmptyState';
 import { StateBadge } from './StateBadge';
 
-function DiffLines({ text }: { text: string }) {
+export function DiffLines({ text }: { text: string }) {
   return (
     <pre className="diff-view">
       {text.split('\n').map((line, index) => {

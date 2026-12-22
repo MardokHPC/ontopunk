@@ -1,6 +1,6 @@
 // Pure form validation and preview of the page a promotion would create.
 
-import type { Candidate } from './envelopes';
+import type { Candidate, InboxCard } from './envelopes';
 import { parsePositiveInt, splitAnchors, suggestSlug } from './format';
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -312,6 +312,117 @@ export function buildPromotionPreview(candidate: Candidate, values: PromoteFormV
     content: `${lines.join('\n')}\n`,
     errors,
   };
+}
+
+// ---- Edit and certify (onto revise) ----
+
+export interface ReviseFormValues {
+  title: string;
+  owner: string;
+  domain: string;
+  slug: string;
+  anchors: string;
+  body: string;
+  draft: boolean;
+}
+
+export interface ReviseParams {
+  target: string;
+  owner: string;
+  title: string;
+  draft: boolean;
+  anchors?: string[];
+  domain?: string;
+  page?: string;
+  text?: string;
+  body?: string;
+}
+
+export function initialReviseForm(card: InboxCard): ReviseFormValues {
+  const defaults = card.defaults;
+  return {
+    title: defaults.title ?? card.title ?? '',
+    owner: defaults.owner ?? '',
+    domain: defaults.domain ?? '',
+    slug: defaults.slug,
+    anchors: defaults.anchors.join(', '),
+    body: card.text,
+    draft: false,
+  };
+}
+
+function normalizeSingleLine(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+export function buildReviseParams(
+  card: InboxCard,
+  values: ReviseFormValues,
+): { params?: ReviseParams; errors: string[] } {
+  const errors: string[] = [];
+  const proposal = card.kind !== 'page';
+
+  const owner = values.owner.trim();
+  if (owner.length === 0) errors.push('Owner is required.');
+  else if (owner.length > 80 || !ROLE_PATTERN.test(owner) || hasControlCharacters(owner)) {
+    errors.push('Owner must be 1-80 characters: letters, digits, spaces or . _ @ + / -');
+  }
+
+  const title = values.title.trim();
+  if (title.length === 0) errors.push('Title is required.');
+  else if (title.length > 200) errors.push('Title must be at most 200 characters.');
+  else if (hasControlCharacters(title)) errors.push('Title must be a single line without control characters.');
+  else if (title.startsWith('-')) errors.push('Title must not start with "-".');
+
+  let domain = '';
+  let slug = '';
+  if (proposal) {
+    domain = values.domain.trim();
+    if (domain.length === 0) errors.push('Domain is required.');
+    else if (!isValidName(domain)) errors.push(`Invalid domain name: ${domain}`);
+    slug = values.slug.trim();
+    if (slug.length === 0) errors.push('Slug is required.');
+    else if (!isValidName(slug)) errors.push(`Invalid page name: ${slug}`);
+  }
+
+  const anchors = splitAnchors(values.anchors);
+  for (const anchor of anchors) {
+    if (!isSafeAnchor(anchor)) errors.push(`Invalid anchor: ${anchor}`);
+  }
+  if (!values.draft && anchors.length === 0) {
+    errors.push('A certified page requires at least one anchor.');
+  }
+
+  if (proposal) {
+    const normalized = normalizeSingleLine(values.body);
+    if (normalized.length === 0) errors.push('Text is required.');
+    else if (normalized.length > 1000) errors.push('Text must be at most 1000 characters.');
+    else if (/[\u0000-\u001f\u007f]/.test(normalized)) {
+      errors.push('Text must not contain control characters.');
+    } else if (normalized.startsWith('-')) errors.push('Text must not start with "-".');
+  } else {
+    const body = values.body.trim();
+    if (body.length === 0) errors.push('Body is required.');
+    else if (values.body.includes('\u0000')) errors.push('Body must not contain control characters.');
+  }
+
+  if (errors.length > 0) return { errors };
+
+  const params: ReviseParams = {
+    target: card.id,
+    owner,
+    title,
+    draft: values.draft,
+  };
+  if (proposal) {
+    params.domain = domain;
+    params.page = slug;
+    params.text = normalizeSingleLine(values.body);
+  } else {
+    params.body = values.body;
+  }
+  if (anchors.length > 0) params.anchors = anchors;
+  return { params, errors: [] };
 }
 
 // ---- Setup / settings ----

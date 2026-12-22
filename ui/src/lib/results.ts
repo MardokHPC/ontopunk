@@ -13,6 +13,7 @@ import {
 
 export const METHOD_SCHEMAS = {
   review: 'ontopunk.review/1',
+  inbox: 'ontopunk.inbox/1',
   page: 'ontopunk.page/1',
   candidates: 'ontopunk.candidates/1',
   graph: 'ontopunk.graph/1',
@@ -20,13 +21,16 @@ export const METHOD_SCHEMAS = {
   domain: 'ontopunk.domain/1',
   brief_preview: 'ontopunk.brief/1',
   search: 'ontopunk.search/1',
-  check: 'ontopunk.check/1',
+  check: 'ontopunk.check/2',
   certify_candidate: 'ontopunk.certify/1',
   certify_page: 'ontopunk.certify/1',
   demote_page: 'ontopunk.certify/1',
+  revise: 'ontopunk.revise/1',
   discard: 'ontopunk.discard/1',
   feedback: 'ontopunk.feedback/1',
   brief_mark_used: 'ontopunk.brief/1',
+  init: 'ontopunk.init/1',
+  learn: 'ontopunk.learn/1',
 } as const;
 
 export type OntoMethod = keyof typeof METHOD_SCHEMAS;
@@ -81,12 +85,11 @@ function blocked(
 
 function describeCheckViolation(payload: CheckPayload, stderr: string): string {
   const stderrLine = firstLine(stderr);
-  if (payload.violations.length > 0 || payload.lint.length > 0) {
-    const violations = payload.violations.length;
+  if (payload.lint.length > 0) {
     const lint = payload.lint.length;
-    return `Check failed: ${violations} violation${violations === 1 ? '' : 's'}, ${lint} lint error${lint === 1 ? '' : 's'}.`;
+    return `Check failed: ${lint} lint error${lint === 1 ? '' : 's'}.`;
   }
-  return stderrLine ?? 'The check reported a violation.';
+  return stderrLine ?? 'The check reported structural lint findings.';
 }
 
 function describeBriefViolation(payload: BriefPayload, stderr: string): string {

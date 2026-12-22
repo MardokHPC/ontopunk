@@ -95,9 +95,28 @@ fn argv_err(method: &str, params: Value) -> String {
     }
 }
 
+fn stdin_for(method: &str, params: Value) -> Result<Option<String>, String> {
+    let parsed = Method::parse(method).expect("known method");
+    let map = params.as_object().expect("params object");
+    onto::build_stdin(parsed, map)
+}
+
 #[test]
 fn allowlist_maps_every_method_to_fixed_argv() {
     expect_argv("review", json!({}), &["review", "--json"]);
+    expect_argv("inbox", json!({}), &["inbox", "--json"]);
+    expect_argv("init", json!({}), &["init", "--json"]);
+    expect_argv(
+        "init",
+        json!({"domain": "billing"}),
+        &["init", "--domain", "billing", "--json"],
+    );
+    expect_argv("learn", json!({}), &["learn", "--json"]);
+    expect_argv(
+        "learn",
+        json!({"history": 25}),
+        &["learn", "--history", "25", "--json"],
+    );
     expect_argv(
         "page",
         json!({"page_id": "deploy/runbook"}),
@@ -159,7 +178,48 @@ fn allowlist_maps_every_method_to_fixed_argv() {
         ],
     );
     expect_argv("check", json!({}), &["check", "--json"]);
-    expect_argv("check", json!({"staged": true}), &["check", "--staged", "--json"]);
+    expect_argv(
+        "revise",
+        json!({
+            "target": "90394b59a266",
+            "owner": "billing-team",
+            "domain": "billing",
+            "page": "retry-budget",
+            "title": "Retry budget",
+            "anchors": ["src/config.py#load_config", "docs/retry.md"],
+            "text": "Retry budget is per tenant.",
+            "draft": false
+        }),
+        &[
+            "revise",
+            "90394b59a266",
+            "--owner",
+            "billing-team",
+            "--domain",
+            "billing",
+            "--page",
+            "retry-budget",
+            "--title",
+            "Retry budget",
+            "--anchors",
+            "src/config.py#load_config,docs/retry.md",
+            "--text",
+            "Retry budget is per tenant.",
+            "--json",
+        ],
+    );
+    expect_argv(
+        "revise",
+        json!({"target": "deploy/runbook", "body": "## Facts\n- x\n", "draft": true}),
+        &[
+            "revise",
+            "deploy/runbook",
+            "--body-file",
+            "-",
+            "--draft",
+            "--json",
+        ],
+    );
     expect_argv(
         "certify_candidate",
         json!({
@@ -228,6 +288,7 @@ fn allowlist_maps_every_method_to_fixed_argv() {
 fn allowlist_declares_expected_schemas_and_read_write_split() {
     let expected = [
         ("review", "ontopunk.review/1", false),
+        ("inbox", "ontopunk.inbox/1", false),
         ("page", "ontopunk.page/1", false),
         ("candidates", "ontopunk.candidates/1", false),
         ("graph", "ontopunk.graph/1", false),
@@ -235,13 +296,16 @@ fn allowlist_declares_expected_schemas_and_read_write_split() {
         ("domain", "ontopunk.domain/1", false),
         ("brief_preview", "ontopunk.brief/1", false),
         ("search", "ontopunk.search/1", false),
-        ("check", "ontopunk.check/1", false),
+        ("check", "ontopunk.check/2", false),
         ("certify_candidate", "ontopunk.certify/1", true),
         ("certify_page", "ontopunk.certify/1", true),
         ("demote_page", "ontopunk.certify/1", true),
+        ("revise", "ontopunk.revise/1", true),
         ("discard", "ontopunk.discard/1", true),
         ("feedback", "ontopunk.feedback/1", true),
         ("brief_mark_used", "ontopunk.brief/1", true),
+        ("init", "ontopunk.init/1", true),
+        ("learn", "ontopunk.learn/1", true),
     ];
     for (name, schema, is_write) in expected {
         let method = Method::parse(name).expect("method parses");
@@ -347,8 +411,36 @@ fn validation_rejects_bad_slugs_ids_and_injected_flags() {
     assert!(argv_err("brief_mark_used", json!({"task": "--no-usage"})).contains("must not start"));
     assert!(argv_err("feedback", json!({"target": "billing/refunds", "kind": "great"})).contains("kind"));
     assert!(argv_err("feedback", json!({"target": "bad target", "kind": "helpful"})).contains("target"));
-    assert!(argv_err("check", json!({"staged": "true"})).contains("boolean"));
+    assert!(argv_err("check", json!({"staged": true})).contains("unknown parameter"));
     assert!(argv_err("graph", json!({"domain": "bad_domain"})).contains("invalid domain"));
+    assert!(argv_err("revise", json!({})).contains("missing parameter"));
+    assert!(argv_err("revise", json!({"target": "Bad_Target"})).contains("invalid target"));
+    assert!(argv_err("revise", json!({"target": "okid", "owner": "-evil"})).contains("owner"));
+    assert!(argv_err("revise", json!({"target": "okid", "title": "--draft"})).contains("title"));
+    assert!(argv_err("revise", json!({"target": "okid", "anchors": ["--draft"]})).contains("invalid anchor"));
+    assert!(argv_err("revise", json!({"target": "okid", "text": "   "})).contains("must not be empty"));
+    assert!(argv_err("revise", json!({"target": "okid", "text": "line\nbreak"})).contains("control"));
+    assert!(argv_err("revise", json!({"target": "okid", "body": "  \n"})).contains("body"));
+    assert!(argv_err(
+        "revise",
+        json!({"target": "okid", "text": "x", "body": "y"})
+    )
+    .contains("mutually exclusive"));
+    assert!(argv_err("revise", json!({"target": "okid", "draft": "yes"})).contains("boolean"));
+    assert!(argv_err("revise", json!({"target": "okid", "extra": 1})).contains("unknown parameter"));
+    assert!(argv_err("init", json!({"domain": "Bad"})).contains("invalid domain"));
+    assert!(argv_err("learn", json!({"history": 0})).contains("history"));
+    assert!(argv_err("learn", json!({"history": "10"})).contains("integer"));
+    assert!(argv_err("inbox", json!({"extra": 1})).contains("unknown parameter"));
+
+    assert_eq!(
+        stdin_for("revise", json!({"target": "deploy/runbook", "body": "## Facts\n- x\n"}))
+            .expect("stdin body"),
+        Some("## Facts\n- x\n".to_string())
+    );
+    assert_eq!(stdin_for("revise", json!({"target": "okid", "text": "x"})).expect("no stdin"), None);
+    assert!(stdin_for("revise", json!({"target": "okid", "body": " "})).is_err());
+    assert_eq!(stdin_for("inbox", json!({})).expect("no stdin"), None);
 }
 
 #[test]
@@ -437,13 +529,14 @@ fn interpret_maps_exit_zero_to_ok_payload() {
 
 #[test]
 fn interpret_maps_exit_one_payload_and_error_envelope() {
-    let check = r#"{"schema":"ontopunk.check/1","ok":false,"snapshot":"worktree","committed":false,"violations":[{"page":"a/b","rule":"stale","reasons":["anchor-missing x.py"]}],"warnings":[],"lint":[]}"#;
+    let check = r#"{"schema":"ontopunk.check/2","ok":false,"lint":[{"path":"memory/a/b.md","line":1,"message":"bad header"}],"info":[{"page":"a/b","rule":"stale","reasons":["anchor-missing x.py"]}]}"#;
     let result = onto::interpret(Method::Check, outcome(Some(1), check, "onto: check failed\n"));
     assert!(!result.ok);
     assert_eq!(result.exit_code, Some(1));
-    assert_eq!(result.schema.as_deref(), Some("ontopunk.check/1"));
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.check/2"));
     let payload = result.payload.expect("check payload kept on exit 1");
-    assert_eq!(payload["violations"][0]["page"], "a/b");
+    assert_eq!(payload["lint"][0]["path"], "memory/a/b.md");
+    assert_eq!(payload["info"][0]["rule"], "stale");
     assert!(result.stderr.contains("check failed"));
 
     let error = r#"{"schema":"ontopunk.error/1","category":"violation","message":"validation failed: x","exit_code":1}"#;
@@ -664,8 +757,11 @@ fn stub_exit_one_and_two_results_keep_envelopes() {
     let result = onto::call_cli("check", &json!({}), repo.to_string_lossy().as_ref(), None);
     assert!(!result.ok);
     assert_eq!(result.exit_code, Some(1));
-    assert_eq!(result.schema.as_deref(), Some("ontopunk.check/1"));
-    assert_eq!(result.payload.as_ref().unwrap()["violations"][0]["page"], "billing/refunds");
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.check/2"));
+    assert_eq!(
+        result.payload.as_ref().unwrap()["lint"][0]["path"],
+        "memory/billing/refunds.md"
+    );
     assert!(result.stderr.contains("check failed"));
 
     env.set("ONTO_STUB_MODE", Some("error_exit1"));
@@ -760,6 +856,64 @@ fn stub_validation_error_never_spawns_the_cli() {
     assert!(result.stderr.contains("invalid request"));
     assert!(result.stderr.contains("invalid anchor"));
     assert!(!log.exists(), "validation failure must not spawn the stub");
+    let _ = fs::remove_dir_all(&repo);
+}
+
+#[test]
+fn stub_new_methods_return_their_envelopes_and_log_argv() {
+    let mut env = StubEnv::new();
+    let repo = temp_repo("stub-v2");
+    let log = repo.join("argv.log");
+    env.set("ONTO_BIN", Some(&stub_path()));
+    env.set("ONTO_STUB_LOG", Some(log.to_string_lossy().as_ref()));
+
+    env.set("ONTO_STUB_MODE", Some("inbox_ok"));
+    let result = onto::call_cli("inbox", &json!({}), repo.to_string_lossy().as_ref(), None);
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.inbox/1"));
+    assert_eq!(result.payload.as_ref().unwrap()["counts"]["total"], 0);
+
+    env.set("ONTO_STUB_MODE", Some("revise_ok"));
+    let result = onto::call_cli(
+        "revise",
+        &json!({"target": "deploy/runbook", "body": "## Facts\n- edited\n", "draft": false}),
+        repo.to_string_lossy().as_ref(),
+        None,
+    );
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.revise/1"));
+    assert_eq!(result.payload.as_ref().unwrap()["target"], "deploy/runbook");
+
+    env.set("ONTO_STUB_MODE", Some("init_ok"));
+    let result = onto::call_cli("init", &json!({}), repo.to_string_lossy().as_ref(), None);
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.init/1"));
+    assert_eq!(result.payload.as_ref().unwrap()["gitignore"], "created");
+
+    env.set("ONTO_STUB_MODE", Some("learn_ok"));
+    let result = onto::call_cli("learn", &json!({}), repo.to_string_lossy().as_ref(), None);
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.learn/1"));
+    assert_eq!(result.payload.as_ref().unwrap()["counts"]["total"], 0);
+
+    let logged = read_log(&log);
+    assert!(logged
+        .iter()
+        .any(|argv| argv == &vec!["inbox".to_string(), "--json".to_string()]));
+    assert!(logged.iter().any(|argv| argv
+        == &vec![
+            "revise".to_string(),
+            "deploy/runbook".to_string(),
+            "--body-file".to_string(),
+            "-".to_string(),
+            "--json".to_string(),
+        ]));
+    assert!(logged
+        .iter()
+        .any(|argv| argv == &vec!["init".to_string(), "--json".to_string()]));
+    assert!(logged
+        .iter()
+        .any(|argv| argv == &vec!["learn".to_string(), "--json".to_string()]));
     let _ = fs::remove_dir_all(&repo);
 }
 

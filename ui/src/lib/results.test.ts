@@ -27,6 +27,7 @@ function bridgeResult(overrides: Partial<BridgeResult>): BridgeResult {
 describe('method to expected schema map', () => {
   it('covers read and write methods', () => {
     expect(METHOD_SCHEMAS.review).toBe('ontopunk.review/1');
+    expect(METHOD_SCHEMAS.inbox).toBe('ontopunk.inbox/1');
     expect(METHOD_SCHEMAS.page).toBe('ontopunk.page/1');
     expect(METHOD_SCHEMAS.candidates).toBe('ontopunk.candidates/1');
     expect(METHOD_SCHEMAS.graph).toBe('ontopunk.graph/1');
@@ -35,13 +36,16 @@ describe('method to expected schema map', () => {
     expect(METHOD_SCHEMAS.brief_preview).toBe('ontopunk.brief/1');
     expect(METHOD_SCHEMAS.brief_mark_used).toBe('ontopunk.brief/1');
     expect(METHOD_SCHEMAS.search).toBe('ontopunk.search/1');
-    expect(METHOD_SCHEMAS.check).toBe('ontopunk.check/1');
+    expect(METHOD_SCHEMAS.check).toBe('ontopunk.check/2');
     expect(METHOD_SCHEMAS.certify_candidate).toBe('ontopunk.certify/1');
     expect(METHOD_SCHEMAS.certify_page).toBe('ontopunk.certify/1');
     expect(METHOD_SCHEMAS.demote_page).toBe('ontopunk.certify/1');
+    expect(METHOD_SCHEMAS.revise).toBe('ontopunk.revise/1');
     expect(METHOD_SCHEMAS.discard).toBe('ontopunk.discard/1');
     expect(METHOD_SCHEMAS.feedback).toBe('ontopunk.feedback/1');
-    expect(Object.keys(METHOD_SCHEMAS)).toHaveLength(15);
+    expect(METHOD_SCHEMAS.init).toBe('ontopunk.init/1');
+    expect(METHOD_SCHEMAS.learn).toBe('ontopunk.learn/1');
+    expect(Object.keys(METHOD_SCHEMAS)).toHaveLength(19);
   });
 });
 
@@ -125,7 +129,7 @@ describe('exit 0 mapping', () => {
   });
 });
 
-describe('exit 1 mapping (validation and gate state)', () => {
+describe('exit 1 mapping (validation and structural lint)', () => {
   it('maps a violation error envelope to an in-place violation', () => {
     const outcome = mapBridgeResult(
       bridgeResult({
@@ -144,20 +148,39 @@ describe('exit 1 mapping (validation and gate state)', () => {
   });
 
   it('maps a failed check envelope to a violation with its payload kept', () => {
+    const failedCheck = {
+      ...(benchCheckRaw as Record<string, unknown>),
+      ok: false,
+      lint: [{ path: 'memory/a/b.md', line: 2, message: 'missing title key' }],
+    };
     const outcome = mapBridgeResult(
       bridgeResult({
         ok: false,
         exit_code: 1,
-        schema: 'ontopunk.check/1',
-        payload: benchCheckRaw,
-        stderr: 'onto: check failed: 3 violation(s), 0 lint error(s)\n',
+        schema: 'ontopunk.check/2',
+        payload: failedCheck,
+        stderr: 'onto: check failed: 1 lint error(s)\n',
       }),
     );
     expect(outcome.kind).toBe('violation');
     if (outcome.kind === 'violation') {
       expect(isCheckPayload(outcome.payload)).toBe(true);
-      expect(outcome.message).toContain('3 violations');
-      expect(outcome.message).toContain('0 lint errors');
+      expect(outcome.message).toBe('Check failed: 1 lint error.');
+    }
+  });
+
+  it('accepts check/2 informational rows on exit 0', () => {
+    const outcome = mapBridgeResult(
+      bridgeResult({
+        ok: true,
+        exit_code: 0,
+        schema: 'ontopunk.check/2',
+        payload: benchCheckRaw,
+      }),
+    );
+    expect(outcome.kind).toBe('ok');
+    if (outcome.kind === 'ok') {
+      expect(isCheckPayload(outcome.payload)).toBe(true);
     }
   });
 

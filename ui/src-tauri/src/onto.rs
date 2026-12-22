@@ -5,7 +5,7 @@
 //! with cwd = repository root and is killed after the timeout by polling try_wait (std only).
 
 use std::env;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -23,6 +23,7 @@ pub const MAX_OWNER_LENGTH: usize = 80;
 pub const MAX_TITLE_LENGTH: usize = 200;
 pub const MAX_TASK_LENGTH: usize = 2000;
 pub const MAX_QUERY_LENGTH: usize = 500;
+pub const MAX_REVISE_TEXT_LENGTH: usize = 1000;
 pub const MAX_CHARS_LIMIT: u64 = 1_000_000;
 pub const SEARCH_LIMIT_MAX: u64 = 200;
 
@@ -51,6 +52,7 @@ impl CallResult {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Method {
     Review,
+    Inbox,
     Page,
     Candidates,
     Graph,
@@ -62,15 +64,19 @@ pub enum Method {
     CertifyCandidate,
     CertifyPage,
     DemotePage,
+    Revise,
     Discard,
     Feedback,
     BriefMarkUsed,
+    Init,
+    Learn,
 }
 
 impl Method {
     pub fn parse(name: &str) -> Result<Method, String> {
         match name {
             "review" => Ok(Method::Review),
+            "inbox" => Ok(Method::Inbox),
             "page" => Ok(Method::Page),
             "candidates" => Ok(Method::Candidates),
             "graph" => Ok(Method::Graph),
@@ -82,9 +88,12 @@ impl Method {
             "certify_candidate" => Ok(Method::CertifyCandidate),
             "certify_page" => Ok(Method::CertifyPage),
             "demote_page" => Ok(Method::DemotePage),
+            "revise" => Ok(Method::Revise),
             "discard" => Ok(Method::Discard),
             "feedback" => Ok(Method::Feedback),
             "brief_mark_used" => Ok(Method::BriefMarkUsed),
+            "init" => Ok(Method::Init),
+            "learn" => Ok(Method::Learn),
             other => Err(format!("unknown method: {other}")),
         }
     }
@@ -92,6 +101,7 @@ impl Method {
     pub fn name(self) -> &'static str {
         match self {
             Method::Review => "review",
+            Method::Inbox => "inbox",
             Method::Page => "page",
             Method::Candidates => "candidates",
             Method::Graph => "graph",
@@ -103,15 +113,19 @@ impl Method {
             Method::CertifyCandidate => "certify_candidate",
             Method::CertifyPage => "certify_page",
             Method::DemotePage => "demote_page",
+            Method::Revise => "revise",
             Method::Discard => "discard",
             Method::Feedback => "feedback",
             Method::BriefMarkUsed => "brief_mark_used",
+            Method::Init => "init",
+            Method::Learn => "learn",
         }
     }
 
     pub fn expected_schema(self) -> &'static str {
         match self {
             Method::Review => "ontopunk.review/1",
+            Method::Inbox => "ontopunk.inbox/1",
             Method::Page => "ontopunk.page/1",
             Method::Candidates => "ontopunk.candidates/1",
             Method::Graph => "ontopunk.graph/1",
@@ -119,10 +133,13 @@ impl Method {
             Method::Domain => "ontopunk.domain/1",
             Method::BriefPreview | Method::BriefMarkUsed => "ontopunk.brief/1",
             Method::Search => "ontopunk.search/1",
-            Method::Check => "ontopunk.check/1",
+            Method::Check => "ontopunk.check/2",
             Method::CertifyCandidate | Method::CertifyPage | Method::DemotePage => "ontopunk.certify/1",
+            Method::Revise => "ontopunk.revise/1",
             Method::Discard => "ontopunk.discard/1",
             Method::Feedback => "ontopunk.feedback/1",
+            Method::Init => "ontopunk.init/1",
+            Method::Learn => "ontopunk.learn/1",
         }
     }
 
@@ -132,9 +149,12 @@ impl Method {
             Method::CertifyCandidate
                 | Method::CertifyPage
                 | Method::DemotePage
+                | Method::Revise
                 | Method::Discard
                 | Method::Feedback
                 | Method::BriefMarkUsed
+                | Method::Init
+                | Method::Learn
         )
     }
 }
@@ -232,6 +252,16 @@ fn is_identifier_part(part: &str) -> bool {
         _ => return false,
     }
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn require_body(value: &str) -> Result<String, String> {
+    if value.trim().is_empty() {
+        return Err("body must not be empty".to_string());
+    }
+    if value.contains('\u{0}') {
+        return Err("body must not contain control characters".to_string());
+    }
+    Ok(value.to_string())
 }
 
 fn require_anchor(value: &str) -> Result<String, String> {
@@ -354,6 +384,36 @@ pub fn build_argv(method: Method, params: &Map<String, Value>) -> Result<Vec<Str
             expect_keys(params, &[])?;
             argv.extend(["review", "--json"].map(String::from));
         }
+        Method::Inbox => {
+            expect_keys(params, &[])?;
+            argv.extend(["inbox", "--json"].map(String::from));
+        }
+        Method::Init => {
+            expect_keys(params, &["domain"])?;
+            let domain = opt_name(params, "domain")?;
+            argv.push("init".to_string());
+            if let Some(name) = domain {
+                argv.extend(["--domain".to_string(), name]);
+            }
+            argv.push("--json".to_string());
+        }
+        Method::Learn => {
+            expect_keys(params, &["history"])?;
+            let history = match opt_int(params, "history")? {
+                Some(value) => {
+                    if value < 1 {
+                        return Err("history must be a positive integer".to_string());
+                    }
+                    Some(value)
+                }
+                None => None,
+            };
+            argv.push("learn".to_string());
+            if let Some(value) = history {
+                argv.extend(["--history".to_string(), value.to_string()]);
+            }
+            argv.push("--json".to_string());
+        }
         Method::Page => {
             expect_keys(params, &["page_id"])?;
             let page_id = require_page_id(&req_string(params, "page_id")?, "page_id")?;
@@ -465,10 +525,80 @@ pub fn build_argv(method: Method, params: &Map<String, Value>) -> Result<Vec<Str
             argv.push("--json".to_string());
         }
         Method::Check => {
-            expect_keys(params, &["staged"])?;
-            argv.push("check".to_string());
-            if opt_bool(params, "staged")?.unwrap_or(false) {
-                argv.push("--staged".to_string());
+            expect_keys(params, &[])?;
+            argv.extend(["check", "--json"].map(String::from));
+        }
+        Method::Revise => {
+            expect_keys(
+                params,
+                &[
+                    "target", "owner", "domain", "page", "title", "anchors", "text", "body", "draft",
+                ],
+            )?;
+            let target = require_target(&req_string(params, "target")?, "target")?;
+            let owner = match opt_string(params, "owner")? {
+                Some(text) => Some(require_owner(&text)?),
+                None => None,
+            };
+            let domain = opt_name(params, "domain")?;
+            let page = match opt_string(params, "page")? {
+                Some(slug) => Some(require_name(&slug, "page")?),
+                None => None,
+            };
+            let title = match opt_string(params, "title")? {
+                Some(text) => Some(require_title(&text)?),
+                None => None,
+            };
+            let anchors = match opt_string_list(params, "anchors")? {
+                Some(items) => {
+                    let mut validated = Vec::with_capacity(items.len());
+                    for item in items {
+                        validated.push(require_anchor(&item)?);
+                    }
+                    if validated.is_empty() {
+                        None
+                    } else {
+                        Some(validated.join(","))
+                    }
+                }
+                None => None,
+            };
+            let text = match opt_string(params, "text")? {
+                Some(value) => Some(require_text(&value, "text", MAX_REVISE_TEXT_LENGTH)?),
+                None => None,
+            };
+            let body = match opt_string(params, "body")? {
+                Some(value) => Some(require_body(&value)?),
+                None => None,
+            };
+            if text.is_some() && body.is_some() {
+                return Err("text and body are mutually exclusive".to_string());
+            }
+            let draft = opt_bool(params, "draft")?.unwrap_or(false);
+            argv.extend(["revise".to_string(), target]);
+            if let Some(role) = owner {
+                argv.extend(["--owner".to_string(), role]);
+            }
+            if let Some(name) = domain {
+                argv.extend(["--domain".to_string(), name]);
+            }
+            if let Some(slug) = page {
+                argv.extend(["--page".to_string(), slug]);
+            }
+            if let Some(value) = title {
+                argv.extend(["--title".to_string(), value]);
+            }
+            if let Some(list) = anchors {
+                argv.extend(["--anchors".to_string(), list]);
+            }
+            if let Some(value) = text {
+                argv.extend(["--text".to_string(), value]);
+            }
+            if body.is_some() {
+                argv.extend(["--body-file".to_string(), "-".to_string()]);
+            }
+            if draft {
+                argv.push("--draft".to_string());
             }
             argv.push("--json".to_string());
         }
@@ -560,6 +690,17 @@ pub fn build_argv(method: Method, params: &Map<String, Value>) -> Result<Vec<Str
         }
     }
     Ok(argv)
+}
+
+// Stdin payload for methods that transport a body without a repository temp file.
+pub fn build_stdin(method: Method, params: &Map<String, Value>) -> Result<Option<String>, String> {
+    match method {
+        Method::Revise => match opt_string(params, "body")? {
+            Some(value) => Ok(Some(require_body(&value)?)),
+            None => Ok(None),
+        },
+        _ => Ok(None),
+    }
 }
 
 // ---- Process execution (std only) ----
@@ -673,13 +814,27 @@ pub fn run_process(
     cwd: Option<&Path>,
     timeout: Duration,
 ) -> ProcessOutcome {
+    run_process_with_input(spec, extra_args, cwd, timeout, None)
+}
+
+pub fn run_process_with_input(
+    spec: &CliSpec,
+    extra_args: &[String],
+    cwd: Option<&Path>,
+    timeout: Duration,
+    input: Option<&str>,
+) -> ProcessOutcome {
     let mut command = Command::new(&spec.program);
     command.args(&spec.args).args(extra_args);
     if let Some(dir) = cwd {
         command.current_dir(dir);
     }
     command
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
@@ -701,6 +856,16 @@ pub fn run_process(
             };
         }
     };
+
+    if let Some(text) = input {
+        if let Some(mut pipe) = child.stdin.take() {
+            let bytes = text.as_bytes().to_vec();
+            thread::spawn(move || {
+                let _ = pipe.write_all(&bytes);
+                let _ = pipe.flush();
+            });
+        }
+    }
 
     let (sender, receiver) = mpsc::channel::<(StreamTag, Vec<u8>)>();
     if let Some(mut pipe) = child.stdout.take() {
@@ -969,6 +1134,10 @@ pub fn execute_with_candidates(
         Ok(argv) => argv,
         Err(error) => return CallResult::failure(format!("invalid request: {error}")),
     };
+    let stdin = match build_stdin(method, map) {
+        Ok(value) => value,
+        Err(error) => return CallResult::failure(format!("invalid request: {error}")),
+    };
 
     let mut diagnostics: Vec<String> = Vec::new();
     let mut chosen: Option<&CliSpec> = None;
@@ -996,7 +1165,13 @@ pub fn execute_with_candidates(
         };
     };
 
-    let outcome = run_process(spec, &argv, Some(&repo_path), timeout);
+    let outcome = run_process_with_input(
+        spec,
+        &argv,
+        Some(&repo_path),
+        timeout,
+        stdin.as_deref(),
+    );
     interpret(method, outcome)
 }
 

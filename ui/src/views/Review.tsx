@@ -398,7 +398,7 @@ export function ReviewView({
     <div className="stack">
       <div className="view-header">
         <div>
-          <p className="eyebrow">Human gate</p>
+          <p className="eyebrow">Human decision</p>
           <h1 className="view-title" tabIndex={-1}>
             Review queue
           </h1>

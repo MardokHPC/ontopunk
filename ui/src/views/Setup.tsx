@@ -3,7 +3,9 @@ import { useClient } from '../client';
 import { CopyButton } from '../components/CopyButton';
 import { InlineNotice } from '../components/ErrorPanel';
 import type { PingResult, SettingsUpdate } from '../lib/bridge';
+import { isInitPayload } from '../lib/envelopes';
 import { validateSetupForm } from '../lib/forms';
+import type { CallOutcome } from '../lib/results';
 import { routeHref } from '../routes';
 
 export const INSTALL_COMMANDS = [
@@ -18,15 +20,19 @@ export const RESOLUTION_ORDER = 'onto_bin → ONTO_BIN → onto on PATH → pyth
 export function SetupPanel({
   ping,
   onSave,
+  onInit,
 }: {
   ping: PingResult | null;
   onSave: (update: SettingsUpdate) => Promise<PingResult>;
+  onInit?: () => Promise<CallOutcome>;
 }) {
   const [repo, setRepo] = useState(ping?.repo ?? '');
   const [ontoBin, setOntoBin] = useState(ping?.onto_bin ?? '');
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [savedOk, setSavedOk] = useState(false);
+  const [initPending, setInitPending] = useState(false);
+  const [initOutcome, setInitOutcome] = useState<CallOutcome | null>(null);
   const summaryRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -48,6 +54,15 @@ export function SetupPanel({
     });
     setPending(false);
     setSavedOk(result.ok);
+  };
+
+  const runInit = async () => {
+    if (!onInit) return;
+    setInitPending(true);
+    setInitOutcome(null);
+    const result = await onInit();
+    setInitPending(false);
+    setInitOutcome(result);
   };
 
   return (
@@ -115,6 +130,47 @@ export function SetupPanel({
           PYTHONPATH so python -m ontopunk --version answers. The app never runs installers or
           downloads.
         </p>
+      </section>
+
+      <section className="panel stack" aria-label="Initialize repository">
+        <div className="panel__head">
+          <div>
+            <p className="eyebrow">Scaffold</p>
+            <h2>Initialize repository</h2>
+          </div>
+          <button
+            type="button"
+            className="btn btn--small"
+            disabled={initPending || !onInit}
+            onClick={() => {
+              void runInit();
+            }}
+          >
+            {initPending ? 'Initializing...' : 'Initialize repository'}
+          </button>
+        </div>
+        <p className="field__hint">
+          Calls <code>onto init --json</code>: creates memory/, memory/README.md, .onto/ and the
+          .gitignore entry when missing. Existing files are left unchanged.
+        </p>
+        {initOutcome !== null && initOutcome.kind === 'ok' && isInitPayload(initOutcome.payload) && (
+          <InlineNotice tone="success" title="Repository initialized">
+            <p>
+              Created: {initOutcome.payload.created.length > 0 ? initOutcome.payload.created.join(', ') : 'none'} · Existing:{' '}
+              {initOutcome.payload.existing.length > 0 ? initOutcome.payload.existing.join(', ') : 'none'} · gitignore:{' '}
+              {initOutcome.payload.gitignore}.
+            </p>
+          </InlineNotice>
+        )}
+        {initOutcome !== null && initOutcome.kind !== 'ok' && (
+          <InlineNotice tone="error" title="Initialize failed">
+            <p>
+              {initOutcome.kind === 'violation'
+                ? initOutcome.message
+                : `${initOutcome.title}: ${initOutcome.message}`}
+            </p>
+          </InlineNotice>
+        )}
       </section>
 
       <form
@@ -186,8 +242,8 @@ export function SetupPanel({
           <button type="submit" className="btn btn--primary" disabled={pending}>
             {pending ? 'Testing CLI...' : 'Save & test CLI'}
           </button>
-          <a className="btn" href={routeHref({ name: 'dashboard' })}>
-            Open dashboard
+          <a className="btn" href={routeHref({ name: 'inbox' })}>
+            Open inbox
           </a>
         </div>
         {savedOk && (
@@ -206,5 +262,11 @@ export function SetupPanel({
 
 export function SetupScreen() {
   const client = useClient();
-  return <SetupPanel ping={client.ping} onSave={client.saveSettings} />;
+  return (
+    <SetupPanel
+      ping={client.ping}
+      onSave={client.saveSettings}
+      onInit={() => client.call('init', {})}
+    />
+  );
 }

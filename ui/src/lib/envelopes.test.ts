@@ -3,6 +3,7 @@ import benchBriefRaw from '../fixtures/bench-brief.json';
 import benchCandidatesRaw from '../fixtures/bench-candidates.json';
 import benchCheckRaw from '../fixtures/bench-check.json';
 import benchGraphRaw from '../fixtures/bench-graph.json';
+import benchInboxRaw from '../fixtures/bench-inbox.json';
 import benchPageRaw from '../fixtures/bench-page.json';
 import benchReviewRaw from '../fixtures/bench-review.json';
 import benchSearchRaw from '../fixtures/bench-search.json';
@@ -12,6 +13,7 @@ import miniBriefRaw from '../fixtures/mini-brief.json';
 import miniCandidatesRaw from '../fixtures/mini-candidates.json';
 import miniCheckRaw from '../fixtures/mini-check.json';
 import miniGraphRaw from '../fixtures/mini-graph.json';
+import miniInboxRaw from '../fixtures/mini-inbox.json';
 import miniPageRaw from '../fixtures/mini-page.json';
 import miniReviewRaw from '../fixtures/mini-review.json';
 import miniSearchRaw from '../fixtures/mini-search.json';
@@ -26,8 +28,12 @@ import {
   isEnvelope,
   isErrorPayload,
   isGraphPayload,
+  isInboxPayload,
+  isInitPayload,
+  isLearnPayload,
   isPagePayload,
   isReviewPayload,
+  isRevisePayload,
   isSchemaName,
   isSearchPayload,
   isStateName,
@@ -44,14 +50,16 @@ const FIXTURES: Array<[string, unknown, SchemaName]> = [
   ['mini-graph', miniGraphRaw, 'ontopunk.graph/1'],
   ['mini-brief', miniBriefRaw, 'ontopunk.brief/1'],
   ['mini-search', miniSearchRaw, 'ontopunk.search/1'],
-  ['mini-check', miniCheckRaw, 'ontopunk.check/1'],
+  ['mini-check', miniCheckRaw, 'ontopunk.check/2'],
+  ['mini-inbox', miniInboxRaw, 'ontopunk.inbox/1'],
   ['bench-review', benchReviewRaw, 'ontopunk.review/1'],
   ['bench-page', benchPageRaw, 'ontopunk.page/1'],
   ['bench-candidates', benchCandidatesRaw, 'ontopunk.candidates/1'],
   ['bench-graph', benchGraphRaw, 'ontopunk.graph/1'],
   ['bench-brief', benchBriefRaw, 'ontopunk.brief/1'],
   ['bench-search', benchSearchRaw, 'ontopunk.search/1'],
-  ['bench-check', benchCheckRaw, 'ontopunk.check/1'],
+  ['bench-check', benchCheckRaw, 'ontopunk.check/2'],
+  ['bench-inbox', benchInboxRaw, 'ontopunk.inbox/1'],
   ['error-exit1', errorExit1Raw, 'ontopunk.error/1'],
   ['error-exit2', errorExit2Raw, 'ontopunk.error/1'],
 ];
@@ -156,7 +164,104 @@ describe('envelope guards reject malformed payloads', () => {
 
     expect(isCheckPayload(benchCheckRaw)).toBe(true);
     const check = benchCheckRaw as Record<string, unknown>;
-    expect(isCheckPayload({ ...check, violations: [{ page: 'a/b', rule: 'stale', reasons: 'x' }] })).toBe(false);
+    expect(isCheckPayload({ ...check, ok: 'yes' })).toBe(false);
+    expect(isCheckPayload({ ...check, info: [{ page: 'a/b', rule: 'stale', reasons: 'x' }] })).toBe(false);
+    expect(isCheckPayload({ ...check, schema: 'ontopunk.check/1' })).toBe(false);
+  });
+
+  it('checks inbox counts, sections and cards', () => {
+    expect(isInboxPayload(miniInboxRaw)).toBe(true);
+    expect(isInboxPayload(benchInboxRaw)).toBe(true);
+    const base = benchInboxRaw as Record<string, unknown>;
+    const counts = base.counts as Record<string, unknown>;
+    expect(isInboxPayload({ ...base, counts: { ...counts, total: '4' } })).toBe(false);
+    expect(isInboxPayload({ ...base, sections: { proposals: [], needs_review: [] } })).toBe(false);
+    const sections = base.sections as {
+      needs_review: Array<Record<string, unknown>>;
+    };
+    const pageCard = sections.needs_review[0];
+    expect(isInboxPayload({ ...base, sections: { ...(base.sections as object), needs_review: [{ ...pageCard, kind: 'note' }] } })).toBe(false);
+    expect(
+      isInboxPayload({
+        ...base,
+        sections: {
+          ...(base.sections as object),
+          needs_review: [{ ...pageCard, anchors: [{ text: 'x' }] }],
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isInboxPayload({
+        ...base,
+        sections: {
+          ...(base.sections as object),
+          needs_review: [{ ...pageCard, defaults: { ...(pageCard.defaults as object), ready: 'yes' } }],
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isInboxPayload({
+        ...base,
+        sections: {
+          ...(base.sections as object),
+          needs_review: [{ ...pageCard, diff: [{ path: 'src/x.py', kind: 'blame', text: null }] }],
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it('checks revise, init and learn payloads', () => {
+    const revise = {
+      schema: 'ontopunk.revise/1',
+      action: 'revised',
+      target: 'deploy/runbook',
+      page: 'deploy/runbook',
+      path: 'memory/deploy/runbook.md',
+      status: 'certified',
+      state: 'fresh',
+      candidate_id: null,
+      certified_commit: 'abc1234',
+    };
+    expect(isRevisePayload(revise)).toBe(true);
+    expect(isRevisePayload({ ...revise, action: 'created' })).toBe(false);
+    expect(isRevisePayload({ ...revise, status: 'draft' })).toBe(true);
+    expect(isRevisePayload({ ...revise, state: 'stale' })).toBe(false);
+
+    const init = {
+      schema: 'ontopunk.init/1',
+      created: ['memory/', 'memory/README.md', '.onto/'],
+      existing: [],
+      gitignore: 'created',
+      domain: null,
+    };
+    expect(isInitPayload(init)).toBe(true);
+    expect(isInitPayload({ ...init, gitignore: 'removed' })).toBe(false);
+    expect(isInitPayload({ ...init, domain: 5 })).toBe(false);
+
+    const learn = {
+      schema: 'ontopunk.learn/1',
+      history: 200,
+      include: [],
+      exclude: [],
+      path: '.onto/learned/snippets.jsonl',
+      counts: { total: 1, doc: 1, comment: 0, commit: 0, suppressed: 0 },
+      snippets: [
+        {
+          id: 'abc',
+          kind: 'snippet',
+          source_kind: 'doc',
+          source_path: 'docs/a.md',
+          source_ref: 'docs/a.md:1',
+          source_sha256: 'deadbeef',
+          source_time: 1,
+          text: 'line',
+          term: '',
+        },
+      ],
+    };
+    expect(isLearnPayload(learn)).toBe(true);
+    expect(isLearnPayload({ ...learn, counts: { total: 1 } })).toBe(false);
+    expect(isLearnPayload({ ...learn, snippets: [{ id: 'x', kind: 'note' }] })).toBe(false);
   });
 
   it('does not confuse payloads with another schema guard', () => {
@@ -168,6 +273,7 @@ describe('envelope guards reject malformed payloads', () => {
       ['brief', isBriefPayload],
       ['search', isSearchPayload],
       ['check', isCheckPayload],
+      ['inbox', isInboxPayload],
     ];
     const fixtureByName: Record<string, unknown> = {
       review: benchReviewRaw,
@@ -177,6 +283,7 @@ describe('envelope guards reject malformed payloads', () => {
       brief: benchBriefRaw,
       search: benchSearchRaw,
       check: benchCheckRaw,
+      inbox: benchInboxRaw,
     };
     for (const [name, guard] of pairs) {
       for (const [other, raw] of Object.entries(fixtureByName)) {

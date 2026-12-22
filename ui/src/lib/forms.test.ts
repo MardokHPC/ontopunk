@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { Candidate } from './envelopes';
+import benchInboxRaw from '../fixtures/bench-inbox.json';
+import type { Candidate, InboxCard, PageCard, ProposalCard } from './envelopes';
 import {
   buildBriefParams,
   buildPromoteParams,
   buildPromotionPreview,
+  buildReviseParams,
   buildSearchParams,
   hasControlCharacters,
   initialPromoteForm,
+  initialReviseForm,
   isSafeAnchor,
   isValidName,
   isValidPageId,
@@ -14,6 +17,7 @@ import {
   validatePromoteForm,
   validateSetupForm,
   type PromoteFormValues,
+  type ReviseFormValues,
 } from './forms';
 
 const noteCandidate: Candidate = {
@@ -315,5 +319,149 @@ describe('setup form', () => {
     expect(validateSetupForm({ repo: '/repo', ontoBin: 'onto\n--evil' }).join(' ')).toContain(
       'control characters',
     );
+  });
+});
+
+const proposalCard: ProposalCard = {
+  id: '90394b59a266',
+  kind: 'note',
+  text: 'Retry budget is per tenant and capped at 5 attempts.',
+  title: 'Retry budget is per tenant and',
+  source: 'uncommitted',
+  sources: ['docs/retry.md'],
+  domain: 'billing',
+  page_hint: null,
+  anchors: ['src/config.py#load_config'],
+  files: ['src/config.py'],
+  diff: [],
+  state: 'fresh',
+  reasons: [],
+  defaults: {
+    domain: 'billing',
+    slug: '90394b59a266',
+    title: 'Retry budget is per tenant and',
+    owner: 'billing-team',
+    anchors: ['src/config.py#load_config'],
+    ready: true,
+    missing: [],
+  },
+};
+
+const benchInbox = benchInboxRaw as { sections: { new_pages: PageCard[] } };
+const pageCard: PageCard = benchInbox.sections.new_pages[0];
+
+const validRevise: ReviseFormValues = {
+  title: 'Retry budget',
+  owner: 'billing-team',
+  domain: 'billing',
+  slug: 'retry-budget',
+  anchors: 'src/config.py#load_config, docs/retry.md',
+  body: 'Retry budget is per tenant and capped at 5 attempts.',
+  draft: false,
+};
+
+describe('edit and certify (revise) form', () => {
+  it('prefills the form from card defaults and text', () => {
+    expect(initialReviseForm(proposalCard)).toEqual({
+      title: 'Retry budget is per tenant and',
+      owner: 'billing-team',
+      domain: 'billing',
+      slug: '90394b59a266',
+      anchors: 'src/config.py#load_config',
+      body: 'Retry budget is per tenant and capped at 5 attempts.',
+      draft: false,
+    });
+    const pageForm = initialReviseForm(pageCard);
+    expect(pageForm.domain).toBe('billing');
+    expect(pageForm.slug).toBe('draft-notes');
+    expect(pageForm.owner).toBe('billing-team');
+    expect(pageForm.body).toBe(pageCard.text);
+    expect(pageForm.draft).toBe(false);
+  });
+
+  it('builds candidate revise params with text and defaults', () => {
+    const built = buildReviseParams(proposalCard, validRevise);
+    expect(built.errors).toEqual([]);
+    expect(built.params).toEqual({
+      target: '90394b59a266',
+      owner: 'billing-team',
+      title: 'Retry budget',
+      domain: 'billing',
+      page: 'retry-budget',
+      anchors: ['src/config.py#load_config', 'docs/retry.md'],
+      text: 'Retry budget is per tenant and capped at 5 attempts.',
+      draft: false,
+    });
+  });
+
+  it('builds page revise params with body and without domain/page', () => {
+    const built = buildReviseParams(pageCard, {
+      ...validRevise,
+      title: 'Draft refund notes',
+      domain: 'ignored',
+      slug: 'ignored',
+      body: '## Facts\n- Edited body.\n',
+    });
+    expect(built.errors).toEqual([]);
+    expect(built.params).toEqual({
+      target: 'billing/draft-notes',
+      owner: 'billing-team',
+      title: 'Draft refund notes',
+      anchors: ['src/config.py#load_config', 'docs/retry.md'],
+      body: '## Facts\n- Edited body.\n',
+      draft: false,
+    });
+    expect('domain' in (built.params ?? {})).toBe(false);
+    expect('page' in (built.params ?? {})).toBe(false);
+    expect('text' in (built.params ?? {})).toBe(false);
+  });
+
+  it('validates fields, anchors, text and body', () => {
+    expect(buildReviseParams(proposalCard, { ...validRevise, title: '' }).errors.join(' ')).toContain(
+      'Title is required',
+    );
+    expect(buildReviseParams(proposalCard, { ...validRevise, owner: '-team' }).errors.join(' ')).toContain(
+      'Owner must be',
+    );
+    expect(buildReviseParams(proposalCard, { ...validRevise, domain: 'Bad' }).errors.join(' ')).toContain(
+      'Invalid domain',
+    );
+    expect(buildReviseParams(proposalCard, { ...validRevise, slug: 'Bad_Slug' }).errors.join(' ')).toContain(
+      'Invalid page name',
+    );
+    expect(buildReviseParams(proposalCard, { ...validRevise, anchors: '--draft' }).errors.join(' ')).toContain(
+      'Invalid anchor',
+    );
+    expect(buildReviseParams(proposalCard, { ...validRevise, anchors: '' }).errors.join(' ')).toContain(
+      'at least one anchor',
+    );
+    expect(
+      buildReviseParams(proposalCard, { ...validRevise, anchors: '', draft: true }).errors,
+    ).toEqual([]);
+    expect(buildReviseParams(proposalCard, { ...validRevise, body: '   ' }).errors.join(' ')).toContain(
+      'Text is required',
+    );
+    expect(
+      buildReviseParams(proposalCard, { ...validRevise, body: 'x'.repeat(1001) }).errors.join(' '),
+    ).toContain('at most 1000');
+    expect(
+      buildReviseParams(proposalCard, { ...validRevise, body: 'line one\nline two' }).params?.text,
+    ).toBe('line one line two');
+    expect(buildReviseParams(pageCard, { ...validRevise, body: '  \n' }).errors.join(' ')).toContain(
+      'Body is required',
+    );
+    const draftPage = buildReviseParams(pageCard, {
+      ...validRevise,
+      anchors: '',
+      draft: true,
+    });
+    expect(draftPage.errors).toEqual([]);
+    expect('anchors' in (draftPage.params ?? {})).toBe(false);
+    expect(draftPage.params?.draft).toBe(true);
+  });
+
+  it('accepts both card kinds through the InboxCard union', () => {
+    const cards: InboxCard[] = [proposalCard, pageCard];
+    expect(cards.map((card) => initialReviseForm(card).slug)).toEqual(['90394b59a266', 'draft-notes']);
   });
 });

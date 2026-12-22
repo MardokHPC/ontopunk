@@ -79,7 +79,7 @@ export function BlockedOutcomePanel({
   );
 }
 
-// Validation or gate error (exit 1): inline callout, never silently retried.
+// Validation error (exit 1): inline callout, never silently retried.
 export function ViolationBanner({
   message,
   stderr,

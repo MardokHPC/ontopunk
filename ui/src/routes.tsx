@@ -5,6 +5,7 @@ import { ALL_STATES } from './lib/format';
 import { isValidName, isValidPageId } from './lib/forms';
 
 export type Route =
+  | { name: 'inbox' }
   | { name: 'dashboard' }
   | { name: 'pages'; domain?: string; state?: StateName }
   | { name: 'page'; pageId: string }
@@ -15,7 +16,7 @@ export type Route =
   | { name: 'setup' };
 
 export const NAV_ROUTES: Array<{ route: Route; label: string }> = [
-  { route: { name: 'dashboard' }, label: 'Dashboard' },
+  { route: { name: 'inbox' }, label: 'Inbox' },
   { route: { name: 'pages' }, label: 'Pages & domains' },
   { route: { name: 'review' }, label: 'Review queue' },
   { route: { name: 'brief' }, label: 'Brief' },
@@ -34,8 +35,10 @@ function withQuery(path: string, params: Array<[string, string | undefined]>): s
 
 export function routeHref(route: Route): string {
   switch (route.name) {
-    case 'dashboard':
+    case 'inbox':
       return '#/';
+    case 'dashboard':
+      return '#/dashboard';
     case 'pages':
       return withQuery('#/pages', [
         ['domain', route.domain],
@@ -71,8 +74,12 @@ export function parseRoute(hash: string): Route {
   const segments = path.split('/').filter((segment) => segment.length > 0).map(safeDecode);
   const params = new URLSearchParams(queryPart);
 
-  if (segments.length === 0) return { name: 'dashboard' };
+  if (segments.length === 0) return { name: 'inbox' };
   switch (segments[0]) {
+    case 'inbox':
+      return { name: 'inbox' };
+    case 'dashboard':
+      return { name: 'dashboard' };
     case 'pages': {
       const domain = params.get('domain') ?? undefined;
       const state = params.get('state') ?? undefined;
@@ -89,7 +96,7 @@ export function parseRoute(hash: string): Route {
         const pageId = `${segments[1]}/${segments[2]}`;
         if (isValidPageId(pageId)) return { name: 'page', pageId };
       }
-      return { name: 'dashboard' };
+      return { name: 'inbox' };
     }
     case 'review':
       return { name: 'review' };
@@ -104,12 +111,14 @@ export function parseRoute(hash: string): Route {
     case 'setup':
       return { name: 'setup' };
     default:
-      return { name: 'dashboard' };
+      return { name: 'inbox' };
   }
 }
 
 export function routeTitle(route: Route): string {
   switch (route.name) {
+    case 'inbox':
+      return 'Inbox';
     case 'dashboard':
       return 'Dashboard';
     case 'pages':

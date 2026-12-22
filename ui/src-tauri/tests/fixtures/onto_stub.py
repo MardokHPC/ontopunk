@@ -49,15 +49,55 @@ PAGE = {
 }
 
 CHECK_FAILED = {
-    "schema": "ontopunk.check/1",
+    "schema": "ontopunk.check/2",
     "ok": False,
-    "snapshot": "worktree",
-    "committed": False,
-    "violations": [
+    "lint": [
+        {
+            "path": "memory/billing/refunds.md",
+            "line": 1,
+            "message": "missing title key",
+        }
+    ],
+    "info": [
         {"page": "billing/refunds", "rule": "stale", "reasons": ["anchor-missing src/gone.py"]}
     ],
-    "warnings": [],
+}
+
+INBOX = {
+    "schema": "ontopunk.inbox/1",
+    "counts": {"proposals": 0, "needs_review": 0, "new_pages": 0, "total": 0},
+    "sections": {"proposals": [], "needs_review": [], "new_pages": []},
     "lint": [],
+}
+
+REVISE = {
+    "schema": "ontopunk.revise/1",
+    "action": "revised",
+    "target": "billing/refunds",
+    "page": "billing/refunds",
+    "path": "memory/billing/refunds.md",
+    "status": "certified",
+    "state": "fresh",
+    "candidate_id": None,
+    "certified_commit": "abc1234",
+}
+
+INIT = {
+    "schema": "ontopunk.init/1",
+    "created": ["memory/", "memory/README.md", ".onto/"],
+    "existing": [],
+    "gitignore": "created",
+    "domain": None,
+}
+
+LEARN = {
+    "schema": "ontopunk.learn/1",
+    "history": 200,
+    "include": [],
+    "exclude": [],
+    "path": ".onto/learned/snippets.jsonl",
+    "counts": {"total": 0, "doc": 0, "comment": 0, "commit": 0, "suppressed": 0},
+    "snippets": [],
 }
 
 ERROR1 = {
@@ -97,10 +137,26 @@ def main():
         return 0
     if mode == "review_ok":
         return emit(REVIEW, 0, "onto: warning: stub warning\n")
+    if mode == "inbox_ok":
+        return emit(INBOX, 0)
     if mode == "page_ok":
         return emit(PAGE, 0)
+    if mode == "revise_ok":
+        if "--body-file" in args:
+            data = sys.stdin.read()
+            if not data.strip():
+                sys.stderr.write("onto: body must not be empty\n")
+                return 2
+        payload = dict(REVISE)
+        if len(args) > 1:
+            payload["target"] = args[1]
+        return emit(payload, 0)
+    if mode == "init_ok":
+        return emit(INIT, 0)
+    if mode == "learn_ok":
+        return emit(LEARN, 0)
     if mode == "check_exit1":
-        return emit(CHECK_FAILED, 1, "onto: check failed: 1 violation(s), 0 lint error(s)\n")
+        return emit(CHECK_FAILED, 1, "onto: check failed: 1 lint error(s)\n")
     if mode == "error_exit1":
         return emit(ERROR1, 1, "onto: validation failed: anchor-missing src/missing.py\n")
     if mode == "error_exit2":

@@ -4,13 +4,19 @@ import { Header } from './components/Header';
 import { LoadingState } from './components/LoadingState';
 import { ThemeToggle } from './components/ThemeToggle';
 import { createTauriBridge, type OntoBridge, type PingResult, type SettingsUpdate } from './lib/bridge';
-import { isReviewPayload, type ReviewPayload } from './lib/envelopes';
+import {
+  isInboxPayload,
+  isReviewPayload,
+  type InboxPayload,
+  type ReviewPayload,
+} from './lib/envelopes';
 import { basename } from './lib/format';
 import { mapBridgeResult, type CallOutcome, type OntoMethod } from './lib/results';
 import { parseRoute, routeHref, routeTitle, type Route } from './routes';
 import { BriefScreen } from './views/Brief';
 import { DashboardScreen } from './views/Dashboard';
 import { GraphScreen } from './views/Graph';
+import { InboxScreen } from './views/Inbox';
 import { PageDetailScreen } from './views/PageDetail';
 import { PagesScreen } from './views/Pages';
 import { ReviewScreen } from './views/Review';
@@ -29,6 +35,8 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [reviewOutcome, setReviewOutcome] = useState<CallOutcome | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
+  const [inboxOutcome, setInboxOutcome] = useState<CallOutcome | null>(null);
+  const [inboxLoading, setInboxLoading] = useState(false);
 
   useEffect(() => {
     const onHash = () => setRoute(parseRoute(readHash()));
@@ -65,18 +73,25 @@ export default function App() {
 
   const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
-  // Fetch review for the header and dashboard on every repository/refresh change.
+  // Fetch the single inbox envelope and the review dashboard on repository/refresh changes.
   useEffect(() => {
     if (!ready) {
       setReviewOutcome(null);
+      setInboxOutcome(null);
       return;
     }
     let cancelled = false;
     setReviewLoading(true);
+    setInboxLoading(true);
     bridge.call('review', {}, repo).then((result) => {
       if (cancelled) return;
       setReviewOutcome(mapBridgeResult(result));
       setReviewLoading(false);
+    });
+    bridge.call('inbox', {}, repo).then((result) => {
+      if (cancelled) return;
+      setInboxOutcome(mapBridgeResult(result));
+      setInboxLoading(false);
     });
     return () => {
       cancelled = true;
@@ -110,7 +125,7 @@ export default function App() {
       const result = await bridge.ping(update);
       setPing(result);
       if (result.ok && result.repo !== null && !wasReady) {
-        window.location.hash = routeHref({ name: 'dashboard' });
+        window.location.hash = routeHref({ name: 'inbox' });
       }
       return result;
     },
@@ -123,12 +138,21 @@ export default function App() {
     isReviewPayload(reviewOutcome.payload)
       ? reviewOutcome.payload
       : null;
+  const inbox: InboxPayload | null =
+    inboxOutcome !== null &&
+    inboxOutcome.kind === 'ok' &&
+    isInboxPayload(inboxOutcome.payload)
+      ? inboxOutcome.payload
+      : null;
 
   const client = useMemo<OntoClient>(
     () => ({
       repo,
       cliLabel,
       bridge,
+      inbox,
+      inboxOutcome,
+      inboxLoading,
       review,
       reviewOutcome,
       reviewLoading,
@@ -144,6 +168,9 @@ export default function App() {
       repo,
       cliLabel,
       bridge,
+      inbox,
+      inboxOutcome,
+      inboxLoading,
       review,
       reviewOutcome,
       reviewLoading,
@@ -195,6 +222,9 @@ export default function App() {
 
   let content: ReactNode;
   switch (route.name) {
+    case 'inbox':
+      content = <InboxScreen />;
+      break;
     case 'dashboard':
       content = <DashboardScreen />;
       break;
@@ -230,10 +260,11 @@ export default function App() {
         <Header
           repo={repo}
           review={review}
+          inbox={inbox}
           cliLabel={cliLabel}
           activeRoute={route}
           onRefresh={refresh}
-          busy={reviewLoading}
+          busy={reviewLoading || inboxLoading}
         />
         <main className="app-main" id="main-content" tabIndex={-1}>
           {content}

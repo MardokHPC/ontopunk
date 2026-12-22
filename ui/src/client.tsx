@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { OntoBridge, PingResult, SettingsUpdate } from './lib/bridge';
-import type { ReviewPayload } from './lib/envelopes';
+import type { InboxPayload, ReviewPayload } from './lib/envelopes';
 import type { CallOutcome, OntoMethod } from './lib/results';
 import type { Route } from './routes';
 
@@ -10,6 +10,9 @@ export interface OntoClient {
   repo: string;
   cliLabel: string | null;
   bridge: OntoBridge;
+  inbox: InboxPayload | null;
+  inboxOutcome: CallOutcome | null;
+  inboxLoading: boolean;
   review: ReviewPayload | null;
   reviewOutcome: CallOutcome | null;
   reviewLoading: boolean;

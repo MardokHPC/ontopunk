@@ -1,8 +1,11 @@
-# ontopunk desktop app — M8 (built)
+# ontopunk desktop app — v2.0.0 ordered memory (phase F3)
 
-**Status: built in M8 and released in `v1.0.0` (tag `v1.0.0`, GitHub release, green CI on the tagged commit; owner visual sign-off, 2026-12-21).** The app
-lives in `ui/` (Tauri 2 + React + TypeScript + React Flow) and
-`onto ui [--repo PATH]` launches it.
+**Status: the v1.0.0 M8 app shipped on 2026-12-21 (owner visual sign-off, tag
+`v1.0.0`); phase F3 updates it for v2.0.0 ordered memory.** The app lives in
+`ui/` (Tauri 2 + React + TypeScript + React Flow) and `onto ui [--repo PATH]`
+launches it. Initial screen is the single inbox ("Needs certification");
+owner visual check of the v2 inbox is pending (the v1 screenshots in
+`showcase/screenshots/` remain v1 history).
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
@@ -23,9 +26,10 @@ ui/
 ├── package.json  package-lock.json  tsconfig*.json  vite.config.ts  index.html  .gitignore
 ├── src/
 │   ├── main.tsx  App.tsx  client.tsx  routes.tsx  routes.test.ts
-│   ├── views/       Dashboard, Pages, PageDetail, Review, Brief, Search, Graph, Setup (+ views.test.tsx)
+│   ├── views/       Inbox (initial), InboxEditor, Dashboard, Pages, PageDetail, Review, Brief,
+│   │                Search, Graph, Setup (+ views.test.tsx, inbox.test.tsx)
 │   ├── components/  AnchorPanel, ConfirmDialog, CopyButton, EmptyState, ErrorPanel, GraphLegend,
-│   │                Header, LintFindings, LoadingState, PageTable, StateBadge, StateShape
+│   │                Header, InboxCard, LintFindings, LoadingState, PageTable, StateBadge, StateShape
 │   ├── graph/       buildGraph.ts, layout.ts (+ buildGraph.test.ts, layout.test.ts)
 │   ├── lib/         bridge.ts, envelopes.ts, filters.ts, format.ts, forms.ts, results.ts, shapes.ts (+ tests)
 │   ├── styles/      tokens.css, app.css, tokens.test.ts (contrast ledger)
@@ -99,24 +103,28 @@ they drift.
   `onto_call(method, params, repo)` and `onto_ping(options?)`; the webview can
   call nothing else (`capabilities/default.json` lists only `core:default`
   for the main window).
-- `onto_call` maps a fixed 15-method allowlist to fixed argv templates:
-  read `review`, `page`, `candidates`, `graph`, `domains`, `domain`,
-  `brief_preview`, `search`, `check`; write `certify_candidate`,
-  `certify_page`, `demote_page`, `discard`, `feedback`, `brief_mark_used`.
-  Every field is validated server-side (ids and slugs `^[a-z0-9][a-z0-9-]*$`;
-  owner 1..80 characters safe role token; title <= 200, task <= 2000,
-  query <= 500, anchor <= 300; `max_chars` <= 1,000,000; search limit <= 200;
-  `repo` an existing directory). No raw argv or shell string crosses the
-  bridge.
+- `onto_call` maps a fixed 19-method allowlist to fixed argv templates:
+  read `review`, `inbox`, `page`, `candidates`, `graph`, `domains`, `domain`,
+  `brief_preview`, `search`, `check` (no `staged` parameter); write
+  `certify_candidate`, `certify_page`, `demote_page`, `revise`, `discard`,
+  `feedback`, `brief_mark_used`, `init`, `learn`. Every field is validated
+  server-side (ids and slugs `^[a-z0-9][a-z0-9-]*$`; owner 1..80 characters
+  safe role token; title <= 200, task <= 2000, query <= 500, revise text <=
+  1000, anchor <= 300; `max_chars` <= 1,000,000; search limit <= 200; `repo`
+  an existing directory). No raw argv or shell string crosses the bridge.
+  `revise` passes the replacement body through child stdin with
+  `--body-file -`, so the app writes no temporary file into the repository.
 - Spawn: `std::process::Command` (no shell), `cwd` = repository root; stdout
   and stderr are drained on two reader threads while the parent polls
   `try_wait()` and kills the child after 60 s (probe timeout 10 s); stdout
   must be one JSON object whose schema matches the method's expected envelope.
   Result: `{ok, exit_code, schema, payload, stderr}`.
-- Exit mapping: exit 0 renders the payload; exit 1 shows lint/violations in
-  place (never silently retried); exit 2, non-JSON output, missing envelope or
-  spawn failure shows a blocking error panel with stderr and a "check CLI"
-  hint; `ontopunk.error/1` messages are shown as text.
+- Exit mapping: exit 0 renders the payload; exit 1 shows structural lint or
+  validation findings in place (never silently retried); exit 2, non-JSON
+  output, missing envelope or spawn failure shows a blocking error panel with
+  stderr and a "check CLI" hint; `ontopunk.error/1` messages are shown as
+  text. `ontopunk.check/2` `info` rows (needs-review/stale/unresolved-anchor)
+  are informational and never block.
 - CLI resolution order: `onto_bin` setting -> `ONTO_BIN` environment variable
   -> `onto` on `PATH` -> `python -m ontopunk` (`python`, then `python3`). No
   Python is bundled. `onto_ping` runs `onto --version` and reports which
@@ -140,15 +148,15 @@ they drift.
 - Core: 480 `unittest` tests OK (Python 3.14.8) at `v1.0.0`;
   `tests/test_ui_fixtures.py` proves the committed fixtures match regenerated
   core envelopes. The v2 core adds `ontopunk.inbox/1`, `ontopunk.revise/1`,
-  `ontopunk.init/1` and `ontopunk.check/2`; the desktop views and Rust bridge
-  follow in phase F3.
-- Frontend (`cd ui`): `npm test` (Vitest) 154 tests in 11 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 54.82 kB,
-  JS 571.97 kB (179.92 kB gzip).
-- Rust (`cd ui`): `cargo test --manifest-path src-tauri/Cargo.toml` 27 tests OK
-  (8 unit + 19 integration); `cargo check --manifest-path
-  src-tauri/Cargo.toml` OK; `npm run tauri build -- --no-bundle` OK (unsigned
-  executable about 3.39 MB).
+  `ontopunk.init/1` and `ontopunk.check/2` (F1/F2).
+- Frontend (`cd ui`, v2 F3): `npm test` (Vitest) 173 tests in 12 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 55.95 kB,
+  JS 595.23 kB (184.37 kB gzip).
+- Rust (`cd ui`, v2 F3): `cargo test --manifest-path src-tauri/Cargo.toml`
+  28 tests OK (8 unit + 20 integration); `cargo check --manifest-path
+  src-tauri/Cargo.toml` OK. `npm run tauri build -- --no-bundle` is the F3
+  product-gate smoke; the v1.0.0 build was an unsigned executable about
+  3.39 MB.
 - CI: the `ui` job in `.github/workflows/ci.yml` (ubuntu-22.04, Node 26,
   pinned Rust, `webkit2gtk-4.1` and Tauri build packages) runs `npm ci`,
   `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
@@ -159,7 +167,8 @@ they drift.
 
 ### Screenshots
 
-Captured from the running app on Windows (in `showcase/screenshots/`):
+The screenshots captured for v1.0.0 remain in `showcase/screenshots/` as
+history; v2 inbox screenshots are pending the owner visual check.
 
 | view | screenshot |
 |---|---|
@@ -183,19 +192,23 @@ file watcher).
 
 | view | envelope / bridge method | what it shows and does |
 |---|---|---|
-| Dashboard | `review` (`ontopunk.review/1`) | Counts by state and domain; `stale` and `needs-review` pages first, with their reasons; pending candidate count; quick links to pages, review queue, brief and graph |
+| **Inbox (initial, `#/`)** | `inbox` (`ontopunk.inbox/1`), `learn`, `check` (`ontopunk.check/2`) | "Needs certification": total N and counts straight from the one inbox envelope (no recount in TypeScript). Tabs Proposals / Needs review / New pages; each card shows `text`, `anchors`, `files` and `diff` (collapsible long text). Actions Certify (one-click defaults; disabled with the reason when `defaults.ready` is false), Edit and certify (minimal editor), Discard on proposal cards only with confirmation. Refresh, Refresh snippets (`learn`) and Run check (lint findings plus informational freshness rows, never blocking). Shows inbox lint findings. |
+| Minimal editor (inbox panel) | `revise` (`ontopunk.revise/1`) | Prefilled from card defaults; fields title, owner, domain, slug, anchors and body text (candidate text for proposals, full page body for pages), plus "Save as draft"; inline validation errors; submits one `revise` call (body via stdin `--body-file -`) and returns to the inbox refreshed |
 | Pages / Domains | `domains`, `domain` (`ontopunk.domains/1`, `ontopunk.domain/1`) | Domains with steward, scope and counts; pages filtered by domain and state; state badges (`fresh`, `needs-review`, `stale`, `draft`) with text labels and shapes besides colour |
 | Page detail | `page` (`ontopunk.page/1`) | Header metadata; the four sections with `path:line` citations; anchor panel with per-anchor state, reasons and `git diff HEAD -- <path>` (or the last-commit summary when clean); actions re-certify, demote to draft, feedback helpful/unhelpful |
-| Review queue | `candidates` (`ontopunk.candidates/1`) | Pending notes and snippets with source ref; preview of the page a promotion would create; promote form (owner, domain, slug, title, anchors, certified-or-draft mode) calling the `certify_candidate` bridge method (`onto certify <candidate-id> ...`); discard button with confirmation; lists of needs-review and stale pages |
+| Dashboard (secondary, `#/dashboard`) | `review` (`ontopunk.review/1`) | Counts by state and domain; attention first; draft/fresh tables and domains. No gate wording |
+| Review queue | `candidates` (`ontopunk.candidates/1`) | Pending notes and snippets with source ref; preview of the page a promotion would create; promote form (owner, domain, slug, title, anchors, certified-or-draft mode) calling the `certify_candidate` bridge method; discard button with confirmation; lists of needs-review and stale pages. Secondary to the inbox |
 | Brief builder | `brief_preview`, `brief_mark_used` (`ontopunk.brief/1`) | Task, domain, max-chars inputs; preview calls `brief_preview` (`onto brief ... --no-usage --json`) and never writes usage; "mark used" calls `brief_mark_used` (`onto brief ... --json`); copy button; omitted list; lint errors shown as an error state |
 | Search | `search` (`ontopunk.search/1`) | Query with domain, status, kind and limit filters; ranked results with score, state, tier and unverified label; click opens the page |
 | Memory map | `graph` (`ontopunk.graph/1`) | The React Flow graph described below |
-| Setup / Repository & CLI | `onto_ping` | Repository path and `onto_bin` fields, CLI probe result (`onto --version`), install instructions when no CLI candidate answers; the app installs and downloads nothing |
+| Setup / Repository & CLI | `onto_ping`, `init` (`ontopunk.init/1`) | Repository path and `onto_bin` fields, CLI probe result (`onto --version`), Initialize repository action (`onto init --json`), install instructions when no CLI candidate answers; the app installs and downloads nothing |
 
-There is no prose editor and no page deletion: pages are edited in the user's
-editor and re-certified from the page detail or with the CLI. The review queue
-creates a new page only through `certify`; the human clicks the action that
-runs the command.
+The editor is the minimal edit-and-certify form only: there is no full prose
+editor and no page deletion. Discard applies to proposal cards only; pages are
+never deleted in the app or CLI. Certifying, revising and discarding are
+human actions in the app or CLI; no agent chat command certifies, and no tray
+badge or popup exists. The app never commits and never writes repository
+files itself.
 
 ## Memory map (React Flow)
 
@@ -248,11 +261,17 @@ validated scalar fields:
   query positional;
 - `repo`: an existing directory; no free-form extra flags.
 
-Read methods: `review`, `page`, `candidates`, `graph`, `domains`, `domain`,
-`brief_preview` (`onto brief ... --no-usage --json`), `search`, `check`.
-Write methods: `certify_candidate`, `certify_page`, `demote_page`, `discard`,
-`feedback`, `brief_mark_used` (`onto brief ... --json`). The frontend never
-passes raw argv or a shell string.
+Read methods: `review`, `inbox`, `page`, `candidates`, `graph`, `domains`,
+`domain`, `brief_preview` (`onto brief ... --no-usage --json`), `search`,
+`check` (`onto check --json`, no `staged` parameter). Write methods:
+`certify_candidate`, `certify_page`, `demote_page`, `revise` (body via stdin
+with `--body-file -`), `discard`, `feedback`, `brief_mark_used`
+(`onto brief ... --json`), `init` (`onto init --json`), `learn`
+(`onto learn --json`). The frontend never passes raw argv or a shell string.
+
+Expected schemas: `check` expects `ontopunk.check/2`; `inbox` expects
+`ontopunk.inbox/1`; `revise` expects `ontopunk.revise/1`; `init` expects
+`ontopunk.init/1`; `learn` expects `ontopunk.learn/1`.
 
 Spawn and parsing:
 
@@ -268,9 +287,9 @@ Mapping to UI states:
 
 - **exit 0** -> render `payload`.
 - **exit 1** -> validation state: the payload's `lint` is shown in place;
-  never silently retried. `check` exit 1 is structural lint only; the `check/2`
-  `info` rows (needs-review/stale/unresolved-anchor) are informational and never
-  fail.
+  never silently retried. `check` exit 1 is structural lint only; the
+  `ontopunk.check/2` `info` rows (needs-review/stale/unresolved-anchor) are
+  informational and never fail.
 - **exit 2**, non-JSON stdout, missing envelope or spawn failure -> blocking
   error panel with the `stderr` text and a "check CLI" hint.
 - `ontopunk.error/1` envelopes (`category` `violation` or `cannot-judge`,
@@ -335,7 +354,8 @@ contract is in [docs/contracts.md](contracts.md) under `onto ui`.
 
 ## Design bar
 
-The M8 acceptance bar (implemented; signed off by the owner on 2026-12-21):
+The M8 acceptance bar (implemented; signed off by the owner on 2026-12-21)
+still applies to the v2 inbox and editor; the v2 visual sign-off is pending:
 
 - One stylesheet system with CSS custom properties (color, spacing, radius,
   type scale); light and dark themes via `prefers-color-scheme`, with a header
@@ -352,13 +372,18 @@ The M8 acceptance bar (implemented; signed off by the owner on 2026-12-21):
   swallowed error).
 - A header naming the repository and the memory state.
 
-Owner visual sign-off was given on 2026-12-21; the screenshots above are in `showcase/` and
-linked from this document.
+Owner visual sign-off for v1.0.0 was given on 2026-12-21; v2 inbox visual
+sign-off is requested from the owner before release. The v1 screenshots
+remain in `showcase/screenshots/` as history.
 
-## Declared cuts (M8)
+## Declared cuts (v2.0.0)
 
-- No prose editor in the app; pages are edited in the user's editor.
-- No page deletion.
+- No full prose editor beyond the minimal edit-and-certify body editor; the
+  app never composes certify/revise/discard itself, every write is one CLI
+  call.
+- No page deletion; Discard applies to proposal candidates only.
+- No tray badge, popup or notification surface.
+- No commit gate, pre-commit delegate, hook installer or auto-commit.
 - No settings beyond `onto_bin` and the repository path.
 - Read-only memory map; no graph editing and no page-to-page semantic links.
 - No accounts, multi-user, remote access, file watcher, plugins, HTTP server,
@@ -377,12 +402,13 @@ Measured on the Windows development machine:
 - Core: `unittest` suite OK (Python 3.14.8);
   `tests/test_ui_fixtures.py` regenerates the committed fixtures and fails on
   drift.
-- Frontend: `npm test` (Vitest) 154 tests in 11 files OK; `npm run typecheck`
-  (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 54.82 kB, JS 571.97 kB /
-  179.92 kB gzip).
-- Rust: `cargo test --manifest-path src-tauri/Cargo.toml` 27 tests OK (8 unit
-  + 19 integration); `cargo check --manifest-path src-tauri/Cargo.toml` OK;
-  `npm run tauri build -- --no-bundle` OK (unsigned executable about 3.39 MB).
+- Frontend (v2 F3): `npm test` (Vitest) 173 tests in 12 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 55.95 kB,
+  JS 595.23 kB / 184.37 kB gzip).
+- Rust (v2 F3): `cargo test --manifest-path src-tauri/Cargo.toml` 28 tests OK
+  (8 unit + 20 integration); `cargo check --manifest-path
+  src-tauri/Cargo.toml` OK. `npm run tauri build -- --no-bundle` remains the
+  F3 product-gate smoke (v1.0.0 build: unsigned executable about 3.39 MB).
 - CI: the `ui` job in `.github/workflows/ci.yml` runs `npm ci`,
   `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
   `cargo check` and `npm run tauri build -- --no-bundle` on `ubuntu-22.04`

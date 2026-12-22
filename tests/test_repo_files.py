@@ -342,6 +342,45 @@ class RootFileTests(unittest.TestCase):
             (support.ROOT / "examples" / "bench-repo" / "bench" / "gate_cases.json").exists()
         )
 
+    def test_chat_commands_and_installer_presence(self):
+        script = support.ROOT / "install_onto.py"
+        self.assertTrue(script.is_file())
+        installer = self.read("install_onto.py")
+        for name in (
+            "onto-note",
+            "onto-status",
+            "onto-page",
+            "onto-search",
+            "onto-brief",
+            "onto-check",
+        ):
+            self.assertIn(name, installer)
+            self.assertIn("/" + name, self.read("docs/chat.md"))
+        for tool in (
+            "OpenCode",
+            "Claude Code",
+            "Cursor",
+            "Google Antigravity",
+            "Grok Build",
+        ):
+            self.assertIn(tool, installer)
+        chat_doc = self.read("docs/chat.md")
+        for needle in (
+            "onto inbox --json",
+            "onto page <domain/slug> --json",
+            "onto search <query>",
+            "onto check --json",
+            "Human-only decisions",
+            "/onto-certify",
+            "python install_onto.py",
+        ):
+            self.assertIn(needle, chat_doc)
+        compact = " ".join(chat_doc.split())
+        self.assertIn(
+            "There is no `/onto-certify`, `/onto-revise` or `/onto-discard` command",
+            compact,
+        )
+
     def test_m7_bench_outputs_presence(self):
         for rel in (
             "tests/bench_brief.py",

@@ -78,15 +78,19 @@ UI_FORBIDDEN_PATTERNS = (
 
 def iter_python_sources(root):
     result = []
+    root_path = Path(root)
+    for path in sorted(root_path.glob("*.py")):
+        if path.is_file():
+            result.append(path.name)
     for top in ("ontopunk", "tests", "examples"):
-        base = Path(root) / top
+        base = root_path / top
         if not base.is_dir():
             continue
         for dirpath, dirnames, filenames in os.walk(str(base)):
             dirnames[:] = sorted(name for name in dirnames if name != "__pycache__")
             for name in sorted(filenames):
                 if name.endswith(".py"):
-                    rel = (Path(dirpath) / name).relative_to(root).as_posix()
+                    rel = (Path(dirpath) / name).relative_to(root_path).as_posix()
                     result.append(rel)
     return sorted(result)
 

@@ -230,6 +230,15 @@ class PythonSyntaxTests(unittest.TestCase):
         issues = check_repo.check_python_syntax(root)
         self.assertTrue(any("tests/bad.py" in item for item in issues), issues)
 
+    def test_root_install_script_is_scanned(self):
+        root = support.make_temp_dir(self)
+        support.write_file(root, "install_onto.py", "def ok():\n    return 1\n")
+        self.assertIn("install_onto.py", check_repo.iter_python_sources(root))
+        self.assertEqual(check_repo.check_python_syntax(root), [])
+        support.write_file(root, "install_onto.py", "def broken(:\n")
+        issues = check_repo.check_python_syntax(root)
+        self.assertTrue(any("install_onto.py" in item for item in issues), issues)
+
 
 class MarkdownLinkTests(unittest.TestCase):
     def test_relative_links_resolve(self):

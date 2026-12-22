@@ -1,8 +1,9 @@
 # 16 — v2.0.0 pivot: ordered memory (inbox, human certification, no commit gate)
 
 Date: 2026-12-22. State: contract v2.0.0 (phase two); versions bumped to `2.0.0`;
-F1–F4 implemented and committed, F5 docs/release prep done; tag `v2.0.0` and
-release pending the owner's explicit go; v2 inbox visual sign-off pending.
+F1–F4 implemented and committed, F5 docs/release prep done; screenshots
+captured from the 2.0.0 build; tag `v2.0.0` and release pending the owner's
+explicit go; v2 inbox visual sign-off pending.
 
 On 2026-12-22 the owner replaced the v1/v4 product body with **ordered memory**:
 the agent proposes through the CLI or chat, the human decides in the desktop
@@ -62,6 +63,24 @@ app (or CLI), and everything waiting for a decision lands in one inbox.
   `docs/ui.md` are updated. README documents git quickstart via pip/uv, the
   unsigned installer, limits and verified numbers.
 
+## Screenshots (Brass Gate, 2026-12-22)
+
+Captured from the v2.0.0 built desktop app (1280x860, theme "system", light
+except the dark one) on a demo copy of `examples/bench-repo` with two extra
+pending notes (inbox N=6: 2 proposals, 3 needs review, 1 new page).
+
+![Inbox / Needs certification, Proposals tab](screenshots/16-desktop-inbox.png)
+![Inbox, Needs review tab](screenshots/16-desktop-inbox-needs-review.png)
+![Inbox, New pages tab](screenshots/16-desktop-inbox-new-pages.png)
+![Edit and certify editor](screenshots/16-desktop-edit-and-certify.png)
+![Discard proposal confirmation](screenshots/16-desktop-discard-confirm.png)
+![Inbox, dark theme](screenshots/16-desktop-inbox-dark.png)
+![Pages and domains](screenshots/16-desktop-pages.png)
+![Review queue with promote form](screenshots/16-desktop-review.png)
+![Brief preview](screenshots/16-desktop-brief.png)
+![Search results](screenshots/16-desktop-search.png)
+![Memory map](screenshots/16-desktop-graph.png)
+
 ## Migration from 1.0.0 (docs only)
 
 ontopunk never wrote `.git/hooks` or `.git/qprotocol`, so there is nothing to
@@ -92,5 +111,6 @@ this layer or require re-init.
   184.37 kB gzip), `cargo test` (28 tests: 8 unit + 20 integration),
   `cargo check`, `npm run tauri build -- --no-bundle` and `npm run tauri build`
   (unsigned NSIS installer).
-- Not done here: no tag, no release, no push; v2 inbox owner visual sign-off
+- Not done here: no tag, no release, no push; screenshots were captured from
+  the 2.0.0 build (2026-12-22) and the v2 inbox owner visual sign-off is still
   pending. Past entries `01`–`15` are unchanged history.

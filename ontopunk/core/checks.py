@@ -42,12 +42,9 @@ def check_worktree(root):
     info = []
     for page in scan.pages:
         state, reasons = freshness.compute_state(page, scan.snapshot)
-        if page.status == model.STATUS_CERTIFIED and state in (
-            model.STATE_NEEDS_REVIEW,
-            model.STATE_STALE,
-        ):
+        if state in (model.STATE_NEEDS_REVIEW, model.STATE_STALE):
             info.append({"page": page.id, "rule": state, "reasons": list(reasons)})
-        elif page.status == model.STATUS_DRAFT:
+        elif state == model.STATE_DRAFT:
             unresolved = freshness.unresolved_anchor_reasons(page, scan.snapshot)
             if unresolved:
                 info.append(

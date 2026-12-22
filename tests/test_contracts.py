@@ -708,6 +708,69 @@ class PayloadSchemaTests(unittest.TestCase):
                 validate(payload, self)
         self.assertTrue(service.check(mini)["ok"])
 
+    def test_check_inbox_revise_exact_envelope_keys(self):
+        self.assertEqual(
+            set(SCHEMAS["ontopunk.check/2"]),
+            {"schema", "ok", "lint", "info"},
+        )
+        self.assertEqual(
+            set(SCHEMAS["ontopunk.inbox/1"]),
+            {"schema", "counts", "sections", "lint"},
+        )
+        self.assertEqual(
+            set(SCHEMAS["ontopunk.revise/1"]),
+            {
+                "schema",
+                "action",
+                "target",
+                "page",
+                "path",
+                "status",
+                "state",
+                "candidate_id",
+                "certified_commit",
+            },
+        )
+        root = support.make_rich_repo(self)
+        check_payload = service.check(root)
+        self.assertEqual(set(check_payload), {"schema", "ok", "lint", "info"})
+        for removed in ("snapshot", "committed", "violations", "warnings"):
+            self.assertNotIn(removed, check_payload)
+        inbox = service.inbox(root)
+        self.assertEqual(set(inbox), {"schema", "counts", "sections", "lint"})
+        self.assertEqual(
+            set(inbox["counts"]),
+            {"proposals", "needs_review", "new_pages", "total"},
+        )
+        self.assertEqual(
+            set(inbox["sections"]), {"proposals", "needs_review", "new_pages"}
+        )
+        revise_root = support.make_temp_repo(
+            self,
+            {
+                "memory/README.md": "readme\n",
+                "src/a.py": "def f():\n    return 1\n",
+                "memory/draft/p.md": support.draft_page(
+                    title="Draft", owner="team", anchor_texts=["src/a.py#f"]
+                ),
+            },
+        )
+        revised = service.revise(revise_root, "draft/p", title="Revised")
+        self.assertEqual(
+            set(revised),
+            {
+                "schema",
+                "action",
+                "target",
+                "page",
+                "path",
+                "status",
+                "state",
+                "candidate_id",
+                "certified_commit",
+            },
+        )
+
     def test_error_envelopes_match_schema(self):
         for category, message, exit_code in (
             ("violation", "boom", 1),

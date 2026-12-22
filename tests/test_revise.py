@@ -398,5 +398,108 @@ class RevisePageTests(unittest.TestCase):
         )
 
 
+class ValidationParityTests(unittest.TestCase):
+    def test_owner_and_title_limits_match_documented_tokens(self):
+        root = make_repo(self)
+        note = service.note(
+            root, "parity note", domain="billing", anchors=("src/a.py#f",)
+        )
+        rejected = [
+            {"owner": "a" * 81},
+            {"owner": "team:core"},
+            {"owner": "-team"},
+            {"owner": "team;rm"},
+            {"title": "t" * 201},
+            {"title": "-title"},
+        ]
+        for kwargs in rejected:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(model.OntoError) as raised:
+                    service.certify_candidate(root, note["id"], **kwargs)
+                self.assertEqual(raised.exception.exit_code, 2)
+                self.assertEqual(raised.exception.category, "cannot-judge")
+        owner = "a" + "b" * 79
+        title = "t" * 200
+        created = service.certify_candidate(
+            root, note["id"], owner=owner, title=title
+        )
+        self.assertEqual(created["status"], "certified")
+        page = (Path(root) / created["path"]).read_text(encoding="utf-8")
+        self.assertIn("owner: %s\n" % owner, page)
+        self.assertIn("title: %s\n" % title, page)
+
+    def test_revise_text_and_field_limits_on_both_targets(self):
+        page_text = support.draft_page(
+            title="Old title",
+            owner="old-team",
+            anchor_texts=["src/a.py#f"],
+            body=support.VALID_BODY,
+        )
+        root = make_repo(self, extra={"memory/d/p.md": page_text})
+        page_path = Path(root) / "memory" / "d" / "p.md"
+        for kwargs in (
+            {"owner": "a" * 81},
+            {"owner": "team:core"},
+            {"title": "t" * 201},
+            {"title": "-title"},
+            {"text": "x" * 1001},
+            {"text": "- leading dash"},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(model.OntoError) as raised:
+                    service.revise(root, "d/p", **kwargs)
+                self.assertEqual(raised.exception.exit_code, 2)
+                self.assertEqual(page_path.read_text(encoding="utf-8"), page_text)
+        note = service.note(
+            root, "candidate text limits", domain="billing", anchors=("src/a.py#f",)
+        )
+        for bad_text in ("y" * 1001, "- leading dash"):
+            with self.subTest(text=bad_text[:12]):
+                with self.assertRaises(model.OntoError) as raised:
+                    service.revise(root, note["id"], text=bad_text)
+                self.assertEqual(raised.exception.exit_code, 2)
+        accepted = service.revise(
+            root,
+            "d/p",
+            owner="ops @ team",
+            title=" " + "T" * 200 + " ",
+            text="x" * 1000,
+        )
+        self.assertEqual(accepted["status"], "certified")
+        updated = page_path.read_text(encoding="utf-8")
+        self.assertIn("owner: ops @ team\n", updated)
+        self.assertIn("title: %s\n" % ("T" * 200), updated)
+        self.assertTrue(updated.endswith("x" * 1000 + "\n"))
+        draft = service.revise(root, note["id"], text="y" * 1000, draft=True)
+        self.assertEqual(draft["status"], "draft")
+
+    def test_cli_rejects_unsafe_owner_long_title_and_dashed_text(self):
+        original = support.draft_page(
+            title="Old title",
+            owner="old-team",
+            anchor_texts=["src/a.py#f"],
+            body=support.VALID_BODY,
+        )
+        root = make_repo(self, extra={"memory/d/p.md": original})
+        cases = [
+            (["revise", "d/p", "--owner", "team:core", "--json"], "invalid owner"),
+            (["revise", "d/p", "--title", "t" * 201, "--json"], "invalid title"),
+            (["revise", "d/p", "--text=-leading", "--json"], "must not start"),
+        ]
+        for args, fragment in cases:
+            with self.subTest(args=args[:2]):
+                result = support.run_cli(args, root)
+                self.assertEqual(result.code, 2)
+                payload = json.loads(result.out)
+                self.assertEqual(payload["schema"], "ontopunk.error/1")
+                self.assertEqual(payload["exit_code"], 2)
+                self.assertIn(fragment, payload["message"])
+                self.assertIn("onto: ", result.err)
+        self.assertEqual(
+            (Path(root) / "memory" / "d" / "p.md").read_text(encoding="utf-8"),
+            original,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

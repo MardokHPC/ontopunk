@@ -21,7 +21,7 @@ Local plain-text memory for repositories worked on by coding agents: tracked `me
 | A cited, budgeted brief for any coding agent (`onto brief`) | A guarantee that memory is true |
 | A local tool with no account, no keys and no network in checks | An auto-commit or auto-certification system |
 
-Use it when you want project knowledge that lives in the repository as plain text, reviewed like code, with human-only certification and one review inbox on top of your agent, `AGENTS.md` and `pre-commit`.
+Use it when you want project knowledge that lives in the repository as plain text, reviewed like code, with human-only certification and one review inbox on top of your agent and `AGENTS.md`.
 
 ## The loop
 
@@ -130,7 +130,7 @@ python tests/bench_brief.py
 python tests/bench_agent_score.py
 ```
 
-Measured numbers (raw data in `docs/bench/` and the UI build): 468 unittest tests OK (Python 3.14.8); 173 Vitest tests in 12 files and 28 Rust tests (8 unit + 20 integration); Vite build CSS 55.95 kB, JS 595.23 kB (184.37 kB gzip); unsigned Windows NSIS installer `ontopunk_2.0.0_x64-setup.exe` 1.27 MiB (1,327,379 bytes), `--no-bundle` executable 3,403,264 bytes (3.40 MB). Brief benchmark: 8 tasks at `max_chars` 6000, rendered 1250..3151 chars, memory 351..1212 chars, 0 truncated, 0 omitted — [docs/bench/brief.json](docs/bench/brief.json); agent A/B arm A 8/8 vs arm B 8/8 (old threshold not met; recorded data, not a release blocker) — [docs/bench/agent_ab.json](docs/bench/agent_ab.json).
+Measured numbers (raw data in `docs/bench/` and the UI build): 473 unittest tests OK (Python 3.14.8); 173 Vitest tests in 12 files and 28 Rust tests (8 unit + 20 integration); Vite build CSS 55.95 kB, JS 595.23 kB (184.37 kB gzip); unsigned Windows NSIS installer `ontopunk_2.0.0_x64-setup.exe` 1.27 MiB (1,327,379 bytes), `--no-bundle` executable 3,403,264 bytes (3.40 MB). Brief benchmark: 8 tasks at `max_chars` 6000, rendered 1250..3151 chars, memory 351..1212 chars, 0 truncated, 0 omitted — [docs/bench/brief.json](docs/bench/brief.json); agent A/B arm A 8/8 vs arm B 8/8 (old threshold not met; recorded data, not a release blocker) — [docs/bench/agent_ab.json](docs/bench/agent_ab.json).
 
 CI: [.github/workflows/ci.yml](.github/workflows/ci.yml) defines a `check` job (compileall, repository hygiene), a `test` matrix (ubuntu-latest, windows-latest and macos-latest on Python 3.12; ubuntu-22.04 on Python 3.8) running the unittest suite, the brief benchmark and the agent score check, a `ui` job (ubuntu-22.04, Node 26, pinned Rust 1.99.0, `webkit2gtk-4.1` packages) running `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, `cargo test`, `cargo check` and `npm run tauri build -- --no-bundle`, and a `ui-bundle` job (windows-latest, Node 26, pinned Rust) running `npm ci` and `npm run tauri build` and uploading the unsigned installer as the `ontopunk-windows-nsis` artifact.
 

@@ -150,7 +150,7 @@ they drift.
 
 ### Verification (measured)
 
-- Core: 468 `unittest` tests OK (Python 3.14.8, 108.4 s);
+- Core: 473 `unittest` tests OK (Python 3.14.8, 93.7 s);
   `tests/test_ui_fixtures.py` proves the committed fixtures match regenerated
   core envelopes. The v2 core adds `ontopunk.inbox/1`, `ontopunk.revise/1`,
   `ontopunk.init/1` and `ontopunk.check/2` (F1/F2).
@@ -411,7 +411,7 @@ remain in `showcase/screenshots/` as history.
 
 Measured on the Windows development machine:
 
-- Core: `unittest` suite 468 tests OK (Python 3.14.8, 108.4 s);
+- Core: `unittest` suite 473 tests OK (Python 3.14.8, 93.7 s);
   `tests/test_ui_fixtures.py` regenerates the committed fixtures and fails on
   drift.
 - Frontend (v2): `npm test` (Vitest) 173 tests in 12 files OK;

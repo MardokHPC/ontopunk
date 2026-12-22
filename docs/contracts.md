@@ -274,7 +274,8 @@ no git index reads. Payload:
   not linted.
 - `info` entries are sorted by page id then rule: `rule` is `needs-review` or
   `stale` for certified pages with those states, and `unresolved-anchor` for
-  draft pages with unresolved anchors.
+  pages in state `draft` (any status other than `certified`, including
+  invalid/missing status) with unresolved anchors.
 - Exit codes: 0 when `ok` is true (even with `info`), 1 when structural lint
   exists (stderr `onto: check failed: <n> lint error(s)`), 2 cannot judge
   (missing `memory/`, usage error, IO failure). `--json` prints the envelope
@@ -340,13 +341,14 @@ defaults to the candidate id unless `--page` is given).
 Write; requires `memory/`. Never modifies the candidate record. Steps and exit
 codes:
 
-1. Validate inputs (exit 2 on failure): `owner` when given must be a
-   non-empty single-line value; `domain` when given must be a valid name;
-   `page` when given must be a valid slug; `title` when given must be a
-   non-empty single-line value; `anchors` when non-empty (after trimming, no
-   `,`, valid anchor strings, duplicates dropped) overrides the candidate's
-   anchors. An empty `anchors` argument falls back to the candidate's own
-   anchors.
+1. Validate inputs (exit 2 on failure): `owner` when given must be 1..80
+   characters matching `^[A-Za-z0-9][A-Za-z0-9 ._@/+-]*$` (a safe role
+   token); `domain` when given must be a valid name; `page` when given must
+   be a valid slug; `title` when given must be 1..200 characters, single-line
+   (no control characters) and not start with `-`; `anchors` when non-empty
+   (after trimming, no `,`, valid anchor strings, duplicates dropped)
+   overrides the candidate's anchors. An empty `anchors` argument falls back
+   to the candidate's own anchors.
 2. Load `.onto/decisions.json` strictly (see Local state) and check decisions
    before candidate lookup: if `candidate_id` is in `promoted` → exit 2
    `candidate already promoted: <id> -> <page>`; if in `dismissed` → exit 2
@@ -473,17 +475,19 @@ or ending in `.md` is a page target, anything else is a candidate id.
 - Candidate target: `--domain`, `--page`, `--title`, `--anchors`, `--owner`
   override the same defaults as `certify_candidate`; unresolvable domain,
   owner or certified anchors exit 2. `--text` replaces the normalized candidate
-  text used in the Facts bullet (1..1000 chars, no control characters; exit 2
-  on invalid text) and the default title follows that text; `--body-file`
+  text used in the Facts bullet (1..1000 chars after whitespace normalization,
+  no control characters, must not start with `-`; exit 2 on invalid text) and
+  the default title follows that text; `--body-file`
   supplies a full replacement body instead of the generated template. The page
   is created, the candidate is marked promoted, and the two-write rollback
   rule of `certify_candidate` applies. `--draft` creates a draft page.
 - Page target: edits `--owner`, `--title`, `--anchors` and/or body
-  (`--body-file`, or `--text` as a single normalized paragraph) then validates,
-  stamps `certified`, writes the canonical header and fresh hashes; `--draft`
-  demotes the page. `--domain` and `--page` are rejected on a page target
-  (exit 2). Structural validation failures, unresolved anchors and an empty
-  body exit 1 and write nothing.
+  (`--body-file`, or `--text` as a single normalized paragraph, 1..1000 chars,
+  no control characters, must not start with `-`; invalid `--text` exits 2, an
+  empty body exits 1) then validates, stamps `certified`, writes the
+  canonical header and fresh hashes; `--draft` demotes the page. `--domain`
+  and `--page` are rejected on a page target (exit 2). Structural validation
+  failures, unresolved anchors and an empty body exit 1 and write nothing.
 - Envelope `ontopunk.revise/1`:
 
 ```json
@@ -504,8 +508,8 @@ or ending in `.md` is a page target, anything else is a candidate id.
   `candidate_id` is the candidate id for a candidate target or null,
   `certified_commit` is the 7-hex HEAD or null. Body overrides are mutually
   exclusive: `--text` with `--body-file` exits 2. Validation of fields mirrors
-  the CLI: names, owner/title limits, anchors as safe tokens, body non-empty
-  and UTF-8.
+  the CLI: names, owner 1..80 safe role token, title 1..200 single-line not
+  starting with `-`, anchors as safe tokens, body non-empty and UTF-8.
 
 ### `demote_page(root, page_id) -> dict` (schema `ontopunk.certify/1`)
 
@@ -828,7 +832,7 @@ existence, hash mismatches or body headings. Text lines render as
 | field | type | meaning |
 |---|---|---|
 | `page` | string | page id `<domain>/<slug>` |
-| `rule` | string | `"needs-review"` or `"stale"` for certified pages; `"unresolved-anchor"` for draft pages with unresolved anchors |
+| `rule` | string | `"needs-review"` or `"stale"` for certified pages; `"unresolved-anchor"` for pages in state `draft` (any non-certified status) with unresolved anchors |
 | `reasons` | array of string | state/freshness reason strings for that page (`anchor-changed <anchor>`, `body-changed`, `anchor-missing <path>`, `symbol-missing <anchor>`, unresolved-anchor reasons) |
 
 Informational rows never change `ontopunk.check/2` `ok` or the CLI exit code.

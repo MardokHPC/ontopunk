@@ -82,9 +82,9 @@ this layer or require re-init.
 - Commits: `dbc2ad6` core gate removal, `inbox/1`, `revise/1`, `check/2`,
   dogfood re-certification and fixtures; `069b9a3` UI inbox/revise/bridge;
   `9857c7a` chat slash commands + `install_onto.py` + `docs/chat.md`;
-  F5 release prep commit(s) with version 2.0.0, NSIS bundle/CI artifact, README
+  `9767fea` F5 release prep with version 2.0.0, NSIS bundle/CI artifact, README
   and docs.
-- Verified on Windows: core `unittest` suite 468 tests OK (Python 3.14.8);
+- Verified on Windows: core `unittest` suite 473 tests OK (Python 3.14.8);
   `python tests/check_repo.py` OK; `python tests/bench_brief.py` and
   `python tests/bench_agent_score.py` OK; UI `npm run typecheck`, `npm test`
   (173 Vitest tests in 12 files), `npm run build` (CSS 55.95 kB, JS 595.23 kB /

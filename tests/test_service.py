@@ -603,6 +603,62 @@ class CheckAndReadSemanticsTests(unittest.TestCase):
         )
         self.assertEqual(payload["lint"], [])
 
+    def test_invalid_and_missing_status_draft_unresolved_anchor_is_info_only(self):
+        root = support.make_temp_repo(
+            self,
+            {
+                "memory/d/no-status.md": support.page_from_pairs(
+                    [
+                        ("title", "T"),
+                        ("owner", "team"),
+                        ("anchors", "src/missing.py"),
+                    ],
+                    "Body.\n",
+                ),
+                "memory/d/pending.md": support.page_from_pairs(
+                    [
+                        ("title", "T"),
+                        ("owner", "team"),
+                        ("status", "pending"),
+                        ("anchors", "src/missing.py"),
+                    ],
+                    "Body.\n",
+                ),
+            },
+        )
+        payload = service.check(root)
+        self.assertFalse(payload["ok"])
+        self.assertEqual(
+            payload["info"],
+            [
+                {
+                    "page": "d/no-status",
+                    "rule": "unresolved-anchor",
+                    "reasons": ["anchor-missing src/missing.py"],
+                },
+                {
+                    "page": "d/pending",
+                    "rule": "unresolved-anchor",
+                    "reasons": ["anchor-missing src/missing.py"],
+                },
+            ],
+        )
+        self.assertEqual(
+            payload["lint"],
+            [
+                {
+                    "path": "memory/d/no-status.md",
+                    "line": 1,
+                    "message": "missing key: status",
+                },
+                {
+                    "path": "memory/d/pending.md",
+                    "line": 4,
+                    "message": "invalid status: pending",
+                },
+            ],
+        )
+
     def test_stale_wins_over_body_change_in_check(self):
         code = "def helper():\n    return 1\n"
         page = support.certified_page(["src/calc.py#helper"], {"src/calc.py": code})

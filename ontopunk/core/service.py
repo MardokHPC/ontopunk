@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -20,6 +21,9 @@ SEARCH_STATUS_VALUES = ("certified", "draft", "pending")
 SEARCH_KIND_VALUES = ("page", "candidate")
 CANDIDATE_STATUS_VALUES = ("pending", "promoted", "dismissed")
 FEEDBACK_KINDS = ("helpful", "unhelpful")
+MAX_OWNER_LENGTH = 80
+MAX_TITLE_LENGTH = 200
+ROLE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._@/+-]*$")
 
 UI_BIN_ENV = "ONTOPUNK_UI_BIN"
 UI_BIN_NAME = "ontopunk-desktop.exe" if os.name == "nt" else "ontopunk-desktop"
@@ -513,6 +517,8 @@ def _resolve_candidate_fields(
             )
         if _has_control(normalized):
             _invalid("text must not contain control characters")
+        if normalized.startswith("-"):
+            _invalid("text must not start with '-'")
         effective_text = normalized
     page_title = (
         title_arg
@@ -740,8 +746,15 @@ def _revise_page(
         normalized = candidates.normalize_text(text)
         if normalized == "":
             _validation_failed("body must not be empty")
+        if len(normalized) > candidates.MAX_NOTE_TEXT:
+            _invalid(
+                "text must be 1..%d characters after whitespace normalization"
+                % candidates.MAX_NOTE_TEXT
+            )
         if _has_control(normalized):
             _invalid("body must not contain control characters")
+        if normalized.startswith("-"):
+            _invalid("text must not start with '-'")
         final_body = (normalized + "\n").encode("utf-8")
     else:
         final_body = parsed_page.body_bytes
@@ -1211,7 +1224,11 @@ def _validate_owner(owner, required=False):
         if required:
             _invalid("owner is required (use --owner)")
         _invalid("invalid owner: %s" % owner)
-    if _has_control(text):
+    if (
+        len(text) > MAX_OWNER_LENGTH
+        or _has_control(text)
+        or ROLE_PATTERN.match(text) is None
+    ):
         _invalid("invalid owner: %s" % owner)
     return text
 
@@ -1222,7 +1239,12 @@ def _validate_title(title):
     if not isinstance(title, str):
         _invalid("invalid title: %r" % (title,))
     text = title.strip()
-    if text == "" or _has_control(text):
+    if (
+        text == ""
+        or len(text) > MAX_TITLE_LENGTH
+        or _has_control(text)
+        or text.startswith("-")
+    ):
         _invalid("invalid title: %s" % title)
     return text
 

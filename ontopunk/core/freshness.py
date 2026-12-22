@@ -49,5 +49,5 @@ def missing_reasons(page, snapshot):
 
 
 def unresolved_anchor_reasons(page, snapshot):
-    """Missing anchor paths or symbols on a draft page (reported as warnings)."""
+    """Missing anchor paths or symbols on a draft page (reported as info rows)."""
     return missing_reasons(page, snapshot)

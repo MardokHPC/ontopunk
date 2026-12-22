@@ -280,6 +280,16 @@ class RootFileTests(unittest.TestCase):
             self.assertTrue(self.read(rel).strip(), rel)
         self.assert_ui_release_contract()
 
+    def test_readme_release_truth(self):
+        readme = self.read("README.md")
+        self.assertIn(
+            "Proposed by agents. Certified by humans. Reopened by code changes.",
+            readme,
+        )
+        self.assertIn("16-desktop-inbox.png", readme)
+        self.assertNotIn("15-desktop-", readme)
+        self.assertNotIn("not released yet", readme)
+
     def assert_ui_release_contract(self):
         package = json.loads(self.read("ui/package.json"))
         self.assertEqual(package["version"], "2.0.1")

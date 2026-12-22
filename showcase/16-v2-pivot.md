@@ -1,10 +1,12 @@
 # 16 — v2.0.0 pivot: ordered memory (inbox, human certification, no commit gate)
 
 Date: 2026-12-22. State: contract v2.0.0 (phase two); versions bumped to `2.0.0`;
-F1–F4 implemented and committed, F5 docs/release prep done; screenshots
-captured from the 2.0.0 build; tag `v2.0.0` and GitHub release done on
-2026-12-22 with green CI on the tagged commit, owner go and v2 inbox visual
-sign-off given.
+F1–F4 implemented and committed, F5 docs/release prep done; tag `v2.0.0` and
+GitHub release done on 2026-12-22 with green CI on the tagged commit, owner go
+and v2 inbox visual sign-off given. Follow-up v2.0.1 released on 2026-12-22
+(tag `v2.0.1` at `7e1cb37`, GitHub release with the unsigned Windows NSIS
+installer asset, green CI); the 11 v2 screenshots were refreshed from the
+2.0.1 build with the same file names.
 
 On 2026-12-22 the owner replaced the v1/v4 product body with **ordered memory**:
 the agent proposes through the CLI or chat, the human decides in the desktop
@@ -66,9 +68,11 @@ app (or CLI), and everything waiting for a decision lands in one inbox.
 
 ## Screenshots (Brass Gate, 2026-12-22)
 
-Captured from the v2.0.0 built desktop app (1280x860, theme "system", light
-except the dark one) on a demo copy of `examples/bench-repo` with two extra
-pending notes (inbox N=6: 2 proposals, 3 needs review, 1 new page).
+Recaptured on 2026-12-22 from the 2.0.1 built desktop app (same file names as
+the 2.0.0 capture, neutral checkout path with no drive-letter path; 1280x860,
+theme "system", light except the dark one) on a demo copy of
+`examples/bench-repo` with two extra pending notes (inbox N=6: 2 proposals,
+3 needs review, 1 new page).
 
 ![Inbox / Needs certification, Proposals tab](screenshots/16-desktop-inbox.png)
 ![Inbox, Needs review tab](screenshots/16-desktop-inbox-needs-review.png)
@@ -114,21 +118,25 @@ this layer or require re-init.
   (unsigned NSIS installer).
 - Released on 2026-12-22: tag `v2.0.0` and the GitHub release on a commit
   with green CI, after the owner go and the v2 inbox visual sign-off
-  (screenshots captured on 2026-12-22 from the 2.0.0 build). Limits that
+  (screenshots first captured on 2026-12-22 from the 2.0.0 build, later
+  refreshed from the 2.0.1 build with the same file names). Limits that
   remain: the Windows installer is unsigned and Windows-only; Python 3.8 is
   covered by CI only (not installed on the development machine). Past entries
   `01`–`15` are unchanged history.
 
-## Follow-up (2026-12-22, v2.0.1 prepared)
+## Follow-up (2026-12-22, v2.0.1 released)
 
 After the v2.0.0 release the owner found two defects: the unsigned Windows
 NSIS installer existed only as a CI artifact (not on the GitHub release), and
 `install_onto.py` lived only in the repository root, so a pip/uv install could
-not write the six chat slash commands. Version 2.0.1 (prepared on 2026-12-22,
-not released yet) moves the installer into `ontopunk/install_chat.py`, exposes
-it as `onto install-chat` (same options plus `--json` and the
-`ontopunk.install_chat/1` envelope) while keeping the root `install_onto.py`
-as a thin wrapper, and attaches the unsigned Windows NSIS installer
-(`ontopunk_2.0.1_x64-setup.exe`) to the GitHub release assets; README,
-`docs/chat.md`, `docs/ui.md` and CHANGELOG document both paths. The v2.0.0
-text above and the 11 screenshots are unchanged history.
+not write the six chat slash commands. Version 2.0.1 was released on
+2026-12-22: tag `v2.0.1` at `7e1cb37` with green CI and the GitHub release
+"ontopunk v2.0.1" carrying the unsigned Windows NSIS installer
+`ontopunk_2.0.1_x64-setup.exe` (1,328,105 bytes) as an asset. It moved the
+installer into `ontopunk/install_chat.py`, exposed it as `onto install-chat`
+(same options plus `--json` and the `ontopunk.install_chat/1` envelope) while
+keeping the root `install_onto.py` as a thin wrapper; README, `docs/chat.md`,
+`docs/ui.md` and CHANGELOG document both paths. The 11 v2 screenshots were
+recaptured on 2026-12-22 from the 2.0.1 build with the same file names and a
+neutral checkout path; the v2.0.0 text above and past entries `01`–`15` are
+unchanged history.

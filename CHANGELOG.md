@@ -6,10 +6,16 @@ The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning. Version `1.0.0` was released on 2026-12-21 (tag `v1.0.0` and the
 GitHub release, with green CI on the tagged commit, owner go). Version `2.0.0`
 was released on 2026-12-22 (tag `v2.0.0` and the GitHub release, with green CI
-on the tagged commit, owner go). Version `2.0.1` is prepared on 2026-12-22; it
-is not tagged or released yet and its CI has not run yet.
+on the tagged commit, owner go). Version `2.0.1` was released on 2026-12-22
+(tag `v2.0.1` on a commit with green CI, and the GitHub release "ontopunk
+v2.0.1" with the unsigned Windows NSIS installer
+`ontopunk_2.0.1_x64-setup.exe` as an asset).
 
 ## [2.0.1] - 2026-12-22
+
+Released on 2026-12-22: tag `v2.0.1` at `7e1cb37` with green CI and the
+GitHub release carrying the unsigned Windows installer asset
+`ontopunk_2.0.1_x64-setup.exe` (1,328,105 bytes).
 
 ### Added
 

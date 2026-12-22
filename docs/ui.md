@@ -2,16 +2,17 @@
 
 **Status: v2.0.0 was released on 2026-12-22 (tag `v2.0.0`, GitHub release,
 green CI on the tagged commit, owner go; version bumped, tests green, unsigned
-Windows installer built). Version 2.0.1 is prepared on 2026-12-22 and is not
-released yet: it attaches the unsigned Windows NSIS installer
-(`ontopunk_2.0.1_x64-setup.exe`) to the GitHub release assets and adds `onto
-install-chat`. The app lives in `ui/` (Tauri 2 + React +
-TypeScript + React Flow) and `onto ui [--repo PATH]` launches it. Initial
-screen is the single inbox ("Needs certification"); the v1.0.0 M8 app shipped
-on 2026-12-21 (owner visual sign-off, tag `v1.0.0`); v2 screenshots were
-captured on 2026-12-22 from the 2.0.0 build and the v2 inbox owner visual
-check was given on 2026-12-22 (the v1 screenshots in `showcase/screenshots/`
-remain v1 history).**
+Windows installer built). Version 2.0.1 was released on 2026-12-22 (tag
+`v2.0.1` at `7e1cb37` with green CI and the GitHub release "ontopunk v2.0.1"
+carrying the unsigned Windows NSIS installer `ontopunk_2.0.1_x64-setup.exe`,
+1,328,105 bytes, as an asset); it adds `onto install-chat`. The app lives in
+`ui/` (Tauri 2 + React + TypeScript + React Flow) and `onto ui [--repo PATH]`
+launches it. Initial screen is the single inbox ("Needs certification"); the
+v1.0.0 M8 app shipped on 2026-12-21 (owner visual sign-off, tag `v1.0.0`); the
+11 v2 screenshots were refreshed on 2026-12-22 from the 2.0.1 build (same file
+names, neutral checkout path) and the v2 inbox owner visual check was given on
+2026-12-22 (the v1 screenshots in `showcase/screenshots/` remain v1
+history).**
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
@@ -183,19 +184,20 @@ they drift.
   release step (the release asset is attached separately). The workflow runs
   on GitHub; the first full run passed on 2026-12-21.
 - Release asset: the GitHub release for 2.0.1 carries the unsigned NSIS
-  installer `ontopunk_2.0.1_x64-setup.exe` (prepared on 2026-12-22, not
-  released yet); the installer size above was measured on the v2.0.0 build.
+  installer `ontopunk_2.0.1_x64-setup.exe` (1,328,105 bytes; released
+  2026-12-22); the installer size above was measured on the v2.0.0 build.
 - Owner visual sign-off: **v1.0.0 given** (2026-12-21); **v2.0.0 inbox
-  given** (2026-12-22; v2 screenshots captured 2026-12-22 from the 2.0.0
-  build).
+  given** (2026-12-22; the 11 v2 screenshots were refreshed 2026-12-22 from
+  the 2.0.1 build).
 
 ### Screenshots
 
-The v2 screenshots were captured on 2026-12-22 from the 2.0.0 build; the owner
-visual sign-off was given on 2026-12-22. The v1.0.0 screenshots remain in
-`showcase/screenshots/` as history.
+The 11 v2 screenshots were recaptured on 2026-12-22 from the 2.0.1 build with
+the same file names and a neutral checkout path (no drive-letter path); the
+owner visual sign-off was given on 2026-12-22. The v1.0.0 screenshots remain
+in `showcase/screenshots/` as history.
 
-**v2.0.0 (2026-12-22 capture)**
+**v2 desktop (2026-12-22 capture, 2.0.1 build)**
 
 | view | screenshot |
 |---|---|
@@ -416,9 +418,9 @@ still applies to the v2 inbox and editor; the v2 visual sign-off was given on
   swallowed error).
 - A header naming the repository and the memory state.
 
-Owner visual sign-off for v1.0.0 was given on 2026-12-21; the v2 screenshots
-were captured on 2026-12-22 from the 2.0.0 build and the v2 inbox visual
-sign-off was given on 2026-12-22. The v1 screenshots remain in
+Owner visual sign-off for v1.0.0 was given on 2026-12-21; the 11 v2
+screenshots were refreshed on 2026-12-22 from the 2.0.1 build and the v2
+inbox visual sign-off was given on 2026-12-22. The v1 screenshots remain in
 `showcase/screenshots/` as history.
 
 ## Declared cuts (v2.0.0)
@@ -468,7 +470,8 @@ Measured on the Windows development machine:
   on GitHub; the first full run passed on 2026-12-21.
 - Release: version `2.0.0` was released on 2026-12-22 (tag `v2.0.0` and the
   GitHub release, green CI on the tagged commit, owner go; v1.0.0 was tagged
-  and released on 2026-12-21). Version `2.0.1` is prepared on 2026-12-22 (not
-  tagged or released yet): its GitHub release assets carry the unsigned NSIS
-  installer `ontopunk_2.0.1_x64-setup.exe` and the CLI adds `onto
+  and released on 2026-12-21). Version `2.0.1` was released on 2026-12-22:
+  tag `v2.0.1` at `7e1cb37` with green CI and the GitHub release "ontopunk
+  v2.0.1" whose assets carry the unsigned NSIS installer
+  `ontopunk_2.0.1_x64-setup.exe` (1,328,105 bytes); the CLI adds `onto
   install-chat`.

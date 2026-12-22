@@ -3,24 +3,43 @@
 All notable changes to ontopunk are documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic
-Versioning. Version `1.0.0` is released on 2026-12-21: tag `v1.0.0` and the
-GitHub release, with green CI on the tagged commit (owner go).
+Versioning. Version `1.0.0` was released on 2026-12-21 (tag `v1.0.0` and the
+GitHub release, with green CI on the tagged commit, owner go). Version `2.0.0`
+is prepared on 2026-12-22; the tag and GitHub release are pending the owner's go.
 
-## [Unreleased]
+## [2.0.0] - 2026-12-22
 
 ### Added
 
-- Unified inbox (v2.0.0): `inbox(root)` and `ontopunk.inbox/1` are the single
-  producer of the inbox and count N = pending proposals + certified
-  needs-review/stale pages + draft pages; `onto inbox [--json]` exposes it.
-  Cards carry `text`, `anchors`, `files` and `diff`, plus certify defaults.
-- Edit and certify (v2.0.0): `onto revise <target>` and `ontopunk.revise/1`
-  edit fields and body then certify (or create/keep a draft with `--draft`) in
-  one atomic service call; `--body-file -` reads UTF-8 from stdin.
+- Unified inbox: `inbox(root)` and `ontopunk.inbox/1` are the single producer
+  of the inbox and count N = pending proposals + certified needs-review/stale
+  pages + draft pages; `onto inbox [--json]` exposes it. Cards carry `text`,
+  `anchors`, `files` and `diff`, plus certify defaults. The desktop app opens
+  on the inbox (Proposals / Needs review / New pages).
+- Edit and certify: `onto revise <target>` and `ontopunk.revise/1` edit fields
+  and body then certify (or create/keep a draft with `--draft`) in one atomic
+  service call; `--body-file -` reads UTF-8 from stdin. The minimal editor in
+  the app uses the same `revise` bridge method.
 - `onto init --json` and `ontopunk.init/1`.
+- Chat slash commands: `install_onto.py` writes six user-scope commands
+  (`/onto-note`, `/onto-status`, `/onto-page`, `/onto-search`, `/onto-brief`,
+  `/onto-check`) and an auto-discovery rule for OpenCode, Claude Code, Cursor,
+  Google Antigravity and Grok Build; `docs/chat.md` documents the CLI `--json`
+  mapping. No chat command certifies, revises or discards.
+- Unsigned Windows installer: Tauri bundle is active with the `nsis` target
+  (`ui/src-tauri/tauri.conf.json`); `npm run tauri build` from `ui/` writes the
+  unsigned NSIS installer under `ui/src-tauri/target/release/bundle/nsis/`.
+  The CI `ui-bundle` job on `windows-latest` builds it and uploads it as the
+  `ontopunk-windows-nsis` artifact (no signing, no release, no auto-update).
+- README rewritten for v2.0.0 (git quickstart with pip/uv, inbox and
+  human-only certification, desktop app and unsigned installer, limits, docs
+  links) and version badge `assets/badges/version-2-0-0.svg`.
 
 ### Changed
 
+- Version `2.0.0` across `pyproject.toml`, `ontopunk/__init__.py`,
+  `ui/package.json` and its lockfile, `ui/src-tauri/Cargo.toml` and
+  `Cargo.lock`, `ui/src-tauri/tauri.conf.json`, the version badge and tests.
 - Breaking: `ontopunk.check/2` replaces `ontopunk.check/1` (`snapshot`,
   `committed`, `violations`, `warnings` removed; `ok` true iff structural lint
   is empty; `info` holds informational freshness rows). `onto check` is
@@ -43,13 +62,35 @@ GitHub release, with green CI on the tagged commit (owner go).
 
 ### Removed
 
-- The commit gate (v2.0.0): the staged index check mode, the index snapshot
-  loader, the staged gitscan helpers, gate rules 1–4, the pre-commit delegate
+- The commit gate: the staged index check mode, the index snapshot loader,
+  the staged gitscan helpers, gate rules 1–4, the pre-commit delegate
   documentation (`docs/gate.md`), `memory/gate/*`, the gate benchmark
   (`tests/bench_gate.py`, `docs/bench/gate.json`,
   `examples/bench-repo/bench/gate_cases.json`) and the CI gate step.
   Freshness states are informational and never block a commit; there is no
   `--no-verify` story and no index-versus-working-tree split.
+
+### Migration from 1.0.0
+
+- **No hook to remove.** ontopunk 1.0.0 never wrote `.git/hooks` or
+  `.git/qprotocol`; it shipped no hook installer. If you wired a pre-commit
+  delegate by hand following the old `docs/gate.md`, delete that entry from
+  your hook (or run your hook framework's uninstall step); the only
+  Q-PROTOKOL chain is independent and never calls `onto`.
+- **`onto check --staged` is gone.** `--staged` is no longer an option (exit 2
+  as an unknown option); scripts or CI jobs that called it should call
+  `onto check` and treat `ok`/`lint` as structural lint only, with `info` rows
+  informational and never blocking.
+- **Consumer code reading `ontopunk.check/1`** must switch to
+  `ontopunk.check/2`: `ok` (bool) and `lint` (structural findings) replace the
+  removed `snapshot`, `committed`, `violations` and `warnings` keys; `info`
+  carries `needs-review`, `stale` and `unresolved-anchor` rows.
+- **Old notes** stored before 2.0.0 without `--domain` or `--anchor` remain
+  readable and discardable; supply domain/anchors and owner in the app's
+  "Edit and certify" (`onto revise`) or with `onto certify` flags.
+- **Pages** need no rewrite: the four sections and `certified_anchors` /
+  `certified_body` stamps stay valid; re-certify only pages you want to
+  refresh after review.
 
 ## [1.0.0] - 2026-12-21
 

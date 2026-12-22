@@ -1,6 +1,6 @@
 # ontopunk bench-repo fixture
 
-Small offline project used by the agent A/B benchmark and the M9 UI
+Small offline project used by the agent A/B benchmark and the desktop UI
 fixtures. It contains code, docs, memory pages in every state and eight
 tasks with an answer key in `bench/tasks.md`.
 

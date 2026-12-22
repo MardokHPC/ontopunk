@@ -27,3 +27,4 @@ Rules for this folder:
 | 13 | [M7: benchmarks and the kill decision](13-m7-kill-decision.md) | 23/23 gate cases, A/B 8/8 vs 8/8, the gate blocked a real commit; kill criterion failed, no v1.0 |
 | 14 | [M7 follow-up: kill amended, desktop app is M8 / v1.0.0](14-kill-amended-m8-swap.md) | Owner decisions v4.12: brief stays a feature, A/B stays recorded data; M8 = desktop app + release v1.0.0 |
 | 15 | [M8: the desktop app and the 1.0.0 release prep](15-m8-desktop-app.md) | Tauri + React + React Flow app, Rust bridge, Brass Gate design, `onto ui`, version 1.0.0; 154 Vitest + 27 Rust tests; 11 screenshots (9 light, 2 dark) |
+| 16 | [v2.0.0 pivot: ordered memory](16-v2-pivot.md) | Gate removed, one inbox (exact N), human-only certify + `onto revise`, `check/2`, six chat commands, UI starts on inbox, unsigned Windows NSIS installer, version 2.0.0; QDev-1 layer unchanged |

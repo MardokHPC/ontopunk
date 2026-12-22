@@ -1,11 +1,12 @@
-# ontopunk desktop app — v2.0.0 ordered memory (phase F3)
+# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5)
 
-**Status: the v1.0.0 M8 app shipped on 2026-12-21 (owner visual sign-off, tag
-`v1.0.0`); phase F3 updates it for v2.0.0 ordered memory.** The app lives in
-`ui/` (Tauri 2 + React + TypeScript + React Flow) and `onto ui [--repo PATH]`
-launches it. Initial screen is the single inbox ("Needs certification");
-owner visual check of the v2 inbox is pending (the v1 screenshots in
-`showcase/screenshots/` remain v1 history).
+**Status: v2.0.0 is prepared on 2026-12-22 (version bumped, tests green,
+unsigned Windows installer built); tag and release are pending the owner's go.
+The app lives in `ui/` (Tauri 2 + React + TypeScript + React Flow) and
+`onto ui [--repo PATH]` launches it. Initial screen is the single inbox
+("Needs certification"); the v1.0.0 M8 app shipped on 2026-12-21 (owner visual
+sign-off, tag `v1.0.0`), and the v2 inbox owner visual check is pending (the
+v1 screenshots in `showcase/screenshots/` remain v1 history).**
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
@@ -17,7 +18,7 @@ functions described in [docs/format.md](format.md) and
 [docs/freshness.md](freshness.md). The sections below record the design; the
 "As built" section records what shipped in M8.
 
-## As built (M8)
+## As built (M8) — updated for v2.0.0
 
 ### Repository layout
 
@@ -60,8 +61,11 @@ they drift.
   `ui/src-tauri/rust-toolchain.toml` (never a floating `stable`).
 - Lockfiles committed: `ui/package-lock.json`, `ui/src-tauri/Cargo.lock`.
 - The window is titled `ontopunk` (1280x860, minimum 480x560); the bundle is
-  inactive (`bundle.active: false`), so `tauri build` produces the unsigned
-  executable without installers.
+  active with the Windows `nsis` target (`bundle.active: true`,
+  `bundle.targets: ["nsis"]`, icons `icons/icon.png` and `icons/icon.ico`), so
+  `npm run tauri build` produces the unsigned NSIS installer under
+  `ui/src-tauri/target/release/bundle/nsis/` plus the release executable;
+  `npm run tauri build -- --no-bundle` produces only the executable.
 - Platform requirements: Windows 10+ (MSVC Build Tools, WebView2), macOS
   10.15+ (Xcode CLI, WKWebView), Linux with `webkit2gtk-4.1` (`libsoup3`,
   glibc >= 2.35: Ubuntu 22.04+, Debian 12+). Only Windows has been exercised
@@ -140,30 +144,37 @@ they drift.
   strings are text; release builds load bundled assets. `tests/check_repo.py`
   scans `ui/src/` and `ui/src-tauri/src/` for those forbidden patterns and
   requires both lockfiles and `rust-toolchain.toml`.
-- Builds are unsigned with no bundles, no auto-update, no accounts, no
-  multi-user and no remote access.
+- Builds are unsigned: the Windows NSIS installer is the only bundle target,
+  with no code signing, notarization, auto-update, accounts, multi-user or
+  remote access.
 
 ### Verification (measured)
 
-- Core: 480 `unittest` tests OK (Python 3.14.8) at `v1.0.0`;
+- Core: 468 `unittest` tests OK (Python 3.14.8, 108.4 s);
   `tests/test_ui_fixtures.py` proves the committed fixtures match regenerated
   core envelopes. The v2 core adds `ontopunk.inbox/1`, `ontopunk.revise/1`,
   `ontopunk.init/1` and `ontopunk.check/2` (F1/F2).
-- Frontend (`cd ui`, v2 F3): `npm test` (Vitest) 173 tests in 12 files OK;
+- Frontend (v2): `npm test` (Vitest) 173 tests in 12 files OK;
   `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 55.95 kB,
   JS 595.23 kB (184.37 kB gzip).
-- Rust (`cd ui`, v2 F3): `cargo test --manifest-path src-tauri/Cargo.toml`
-  28 tests OK (8 unit + 20 integration); `cargo check --manifest-path
-  src-tauri/Cargo.toml` OK. `npm run tauri build -- --no-bundle` is the F3
-  product-gate smoke; the v1.0.0 build was an unsigned executable about
-  3.39 MB.
+- Rust (v2): `cargo test --manifest-path src-tauri/Cargo.toml` 28 tests OK
+  (8 unit + 20 integration); `cargo check --manifest-path
+  src-tauri/Cargo.toml` OK. `npm run tauri build -- --no-bundle` writes the
+  unsigned executable (`ui/src-tauri/target/release/ontopunk-desktop.exe`,
+  3,403,264 bytes / 3.40 MB); `npm run tauri build` writes the unsigned NSIS installer
+  `ui/src-tauri/target/release/bundle/nsis/ontopunk_2.0.0_x64-setup.exe`
+  (1.27 MiB / 1,327,379 bytes) on Windows; the v1.0.0 build was an unsigned executable
+  about 3.39 MB.
 - CI: the `ui` job in `.github/workflows/ci.yml` (ubuntu-22.04, Node 26,
   pinned Rust, `webkit2gtk-4.1` and Tauri build packages) runs `npm ci`,
   `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
-  `cargo check` and `npm run tauri build -- --no-bundle`; a commented
-  `ui-bundle` job records the unsigned bundle targets cut from `v1.0.0`. The
-  workflow runs on GitHub; the first full run passed on 2026-12-21.
-- Owner visual sign-off: **given** (2026-12-21).
+  `cargo check` and `npm run tauri build -- --no-bundle`. The `ui-bundle` job
+  on `windows-latest` (Node 26, pinned Rust) runs `npm ci` and
+  `npm run tauri build` and uploads the unsigned installer as the
+  `ontopunk-windows-nsis` artifact; no signing, no release. The workflow runs
+  on GitHub; the first full run passed on 2026-12-21.
+- Owner visual sign-off: **v1.0.0 given** (2026-12-21); **v2.0.0 inbox
+  pending**.
 
 ### Screenshots
 
@@ -388,8 +399,9 @@ remain in `showcase/screenshots/` as history.
 - Read-only memory map; no graph editing and no page-to-page semantic links.
 - No accounts, multi-user, remote access, file watcher, plugins, HTTP server,
   bundled Python or telemetry.
-- Unsigned builds; no installers, code signing, notarization or auto-update
-  required (`bundle.active` is false; the bundle job is commented out).
+- Unsigned builds; the Windows NSIS installer is the only bundle target
+  (`bundle.active: true`, `bundle.targets: ["nsis"]`); no code signing,
+  notarization or auto-update.
 - No diff against certified bytes: only hashes are stored, so the anchor panel
   shows the current git diff or last commit ([docs/freshness.md](freshness.md)).
 - No ESLint in `v1.0.0`; TypeScript strict via `tsc -b` keeps the UI
@@ -399,21 +411,26 @@ remain in `showcase/screenshots/` as history.
 
 Measured on the Windows development machine:
 
-- Core: `unittest` suite OK (Python 3.14.8);
+- Core: `unittest` suite 468 tests OK (Python 3.14.8, 108.4 s);
   `tests/test_ui_fixtures.py` regenerates the committed fixtures and fails on
   drift.
-- Frontend (v2 F3): `npm test` (Vitest) 173 tests in 12 files OK;
+- Frontend (v2): `npm test` (Vitest) 173 tests in 12 files OK;
   `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 55.95 kB,
   JS 595.23 kB / 184.37 kB gzip).
-- Rust (v2 F3): `cargo test --manifest-path src-tauri/Cargo.toml` 28 tests OK
+- Rust (v2): `cargo test --manifest-path src-tauri/Cargo.toml` 28 tests OK
   (8 unit + 20 integration); `cargo check --manifest-path
-  src-tauri/Cargo.toml` OK. `npm run tauri build -- --no-bundle` remains the
-  F3 product-gate smoke (v1.0.0 build: unsigned executable about 3.39 MB).
+  src-tauri/Cargo.toml` OK. `npm run tauri build -- --no-bundle` writes the
+  unsigned executable (3,403,264 bytes / 3.40 MB); `npm run tauri build` writes the
+  unsigned NSIS installer `ui/src-tauri/target/release/bundle/nsis/ontopunk_2.0.0_x64-setup.exe`
+  (1.27 MiB / 1,327,379 bytes) on Windows.
 - CI: the `ui` job in `.github/workflows/ci.yml` runs `npm ci`,
   `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
   `cargo check` and `npm run tauri build -- --no-bundle` on `ubuntu-22.04`
   with Node 26, the pinned Rust toolchain and `webkit2gtk-4.1` build
-  packages; a commented `ui-bundle` job records the unsigned bundle targets
-  cut from `v1.0.0`. The workflow runs on GitHub; the first full run passed on 2026-12-21.
-- Release: version `1.0.0`; tag `v1.0.0` and the GitHub release published on
-  2026-12-21 with green CI on the tagged commit.
+  packages. The `ui-bundle` job on `windows-latest` runs `npm ci` and
+  `npm run tauri build` and uploads the unsigned installer as the
+  `ontopunk-windows-nsis` artifact; no signing, no release. The workflow runs
+  on GitHub; the first full run passed on 2026-12-21.
+- Release: version `2.0.0` is prepared on 2026-12-22 (v1.0.0 was tagged and
+  released on 2026-12-21). Tag `v2.0.0` and the GitHub release are pending the
+  owner's explicit go.

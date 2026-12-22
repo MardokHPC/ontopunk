@@ -1,6 +1,6 @@
 {
   "productName": "ontopunk",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "identifier": "dev.ontopunk.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -25,8 +25,8 @@
     }
   },
   "bundle": {
-    "active": false,
-    "targets": "all",
+    "active": true,
+    "targets": ["nsis"],
     "icon": ["icons/icon.png", "icons/icon.ico"]
   }
 }

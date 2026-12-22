@@ -72,7 +72,7 @@ change to an `ontopunk.<name>/1` schema needs a new major version.
 
 - Subsystem docs live in `docs/`: [format.md](docs/format.md),
   [freshness.md](docs/freshness.md), [ranking.md](docs/ranking.md),
-  [learn.md](docs/learn.md), [contracts.md](docs/contracts.md),
+  [learn.md](docs/learn.md), [chat.md](docs/chat.md), [contracts.md](docs/contracts.md),
   [ui.md](docs/ui.md).
 - One fact, one owner: do not copy the same rule or number into README and
   docs; state it in its subsystem doc and link to it.

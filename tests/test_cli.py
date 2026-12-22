@@ -34,7 +34,7 @@ class HelpAndUsageTests(unittest.TestCase):
     def test_version(self):
         result = support.run_cli(["--version"], support.ROOT)
         self.assertEqual(result.code, 0)
-        self.assertEqual(result.out, "onto 1.0.0\n")
+        self.assertEqual(result.out, "onto 2.0.0\n")
         self.assertEqual(result.err, "")
 
     def test_top_level_help(self):
@@ -748,7 +748,7 @@ class DomainAndWorkingDirectoryTests(unittest.TestCase):
         empty = support.make_temp_dir(self)
         version = support.run_cli(["--version"], empty)
         self.assertEqual(version.code, 0)
-        self.assertEqual(version.out, "onto 1.0.0\n")
+        self.assertEqual(version.out, "onto 2.0.0\n")
         missing = support.run_cli(["check"], empty)
         self.assertEqual(missing.code, 2)
         self.assertIn("memory/ not found", missing.err)

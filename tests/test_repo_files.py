@@ -18,7 +18,7 @@ class RootFileTests(unittest.TestCase):
             'requires = ["setuptools>=61"]',
             'build-backend = "setuptools.build_meta"',
             'name = "ontopunk"',
-            'version = "1.0.0"',
+            'version = "2.0.0"',
             'requires-python = ">=3.8"',
             "dependencies = []",
             'onto = "ontopunk.cli.main:main"',
@@ -32,13 +32,13 @@ class RootFileTests(unittest.TestCase):
         import ontopunk
         from ontopunk.cli.main import main
 
-        self.assertEqual(ontopunk.__version__, "1.0.0")
+        self.assertEqual(ontopunk.__version__, "2.0.0")
         self.assertTrue(callable(main))
         main_module = self.read("ontopunk/__main__.py")
         self.assertIn("from ontopunk.cli.main import main", main_module)
         self.assertIn("sys.exit(main())", main_module)
         init_text = self.read("ontopunk/__init__.py")
-        self.assertIn('__version__ = "1.0.0"', init_text)
+        self.assertIn('__version__ = "2.0.0"', init_text)
 
     def test_gitignore_entries(self):
         lines = [line.strip() for line in self.read(".gitignore").split("\n")]
@@ -95,16 +95,22 @@ class RootFileTests(unittest.TestCase):
             "cargo test --manifest-path src-tauri/Cargo.toml",
             "cargo check --manifest-path src-tauri/Cargo.toml",
             "npm run tauri build -- --no-bundle",
-            "# ui-bundle (commented, cut from v1.0.0)",
-            "#   windows-latest -> nsis, msi",
-            "#   macos-latest -> app, dmg",
-            "#   ubuntu-22.04 -> deb, rpm, appimage",
-            "# No signing certificates, no notarization, no auto-update.",
+            "# ui-bundle: unsigned Windows NSIS installer artifact only",
+            "ui-bundle:",
+            "runs-on: windows-latest",
+            "actions/upload-artifact@v6",
+            "Build unsigned Windows NSIS installer",
+            "run: npm run tauri build",
+            "Upload unsigned Windows installer",
+            "name: ontopunk-windows-nsis",
+            "path: ui/src-tauri/target/release/bundle/nsis/*.exe",
+            "if-no-files-found: error",
             "# integration-e2e (not defined):",
         ):
             self.assertIn(needle, text)
         self.assertNotIn("secrets.", text)
         self.assertNotIn("password", text.lower())
+        self.assertIn("no signing, no release", " ".join(text.split()))
         test_step = text.index('python -m unittest discover -s tests -p "test_*.py"')
         bench_step = text.index("python tests/bench_brief.py")
         score_step = text.index("python tests/bench_agent_score.py")
@@ -216,7 +222,7 @@ class RootFileTests(unittest.TestCase):
             "dependencies-0.svg",
             "no-network-in-checks.svg",
             "mit.svg",
-            "version-1-0-0.svg",
+            "version-2-0-0.svg",
         )
         for name in badges:
             self.assertIn("assets/badges/" + name, readme)
@@ -226,17 +232,22 @@ class RootFileTests(unittest.TestCase):
             "## The loop",
             "## Quickstart",
             "## Commands",
+            "## Chat slash commands",
             "## Desktop app",
             "## Proof",
             "## Limits",
             "## Truth, stated plainly",
             "Repository structure",
             "assets/hero/loop.gif",
-            "v1.0.0",
+            "v2.0.0",
+            "docs/chat.md",
+            "ontopunk_2.0.0_x64-setup.exe",
         ):
             self.assertIn(needle, readme)
         self.assertNotIn("check " + "--staged", readme)
+        self.assertNotIn("--no-verify", readme)
         self.assertNotIn("docs/gate.md", readme)
+        self.assertIn("install_onto.py", self.read("CONTRIBUTING.md") + readme)
         for rel in (
             "docs/ui.md",
             "docs/format.md",
@@ -256,16 +267,18 @@ class RootFileTests(unittest.TestCase):
         copyright_line = "Copyright (c) " + "2026 " + holder
         self.assertIn(copyright_line, license_text)
         changelog = self.read("CHANGELOG.md")
-        for needle in ("# Changelog", "Keep a Changelog", "## [1.0.0]"):
+        for needle in ("# Changelog", "Keep a Changelog", "## [2.0.0]", "## [1.0.0]", "### Migration from 1.0.0"):
             self.assertIn(needle, changelog)
+        self.assertIn("never wrote `.git/hooks`", " ".join(changelog.split()))
         self.assertIn("# Contributing", self.read("CONTRIBUTING.md"))
+        self.assertIn("docs/chat.md", self.read("CONTRIBUTING.md"))
         for rel in ("docs/format.md", "docs/freshness.md", "docs/ranking.md"):
             self.assertTrue(self.read(rel).strip(), rel)
         self.assert_ui_release_contract()
 
     def assert_ui_release_contract(self):
         package = json.loads(self.read("ui/package.json"))
-        self.assertEqual(package["version"], "1.0.0")
+        self.assertEqual(package["version"], "2.0.0")
         self.assertEqual(package["engines"]["node"], ">=26 <27")
         dependencies = {
             "@tauri-apps/api": "2.13.0",
@@ -288,10 +301,10 @@ class RootFileTests(unittest.TestCase):
         for version in list(dependencies.values()) + list(dev_dependencies.values()):
             self.assertFalse(version.startswith(("^", "~")), version)
         lock = json.loads(self.read("ui/package-lock.json"))
-        self.assertEqual(lock["version"], "1.0.0")
-        self.assertEqual(lock["packages"][""]["version"], "1.0.0")
+        self.assertEqual(lock["version"], "2.0.0")
+        self.assertEqual(lock["packages"][""]["version"], "2.0.0")
         cargo_toml = self.read("ui/src-tauri/Cargo.toml")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "1.0.0"', cargo_toml)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.0.0"', cargo_toml)
         for needle in (
             'tauri = { version = "=2.13.1"',
             'tauri-build = { version = "=2.8.1"',
@@ -300,14 +313,18 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, cargo_toml)
         cargo_lock = self.read("ui/src-tauri/Cargo.lock")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "1.0.0"', cargo_lock)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.0.0"', cargo_lock)
         toolchain = self.read("ui/src-tauri/rust-toolchain.toml")
         self.assertIn('channel = "1.99.0"', toolchain)
         capabilities = json.loads(self.read("ui/src-tauri/capabilities/default.json"))
         self.assertEqual(capabilities["permissions"], ["core:default"])
         tauri = json.loads(self.read("ui/src-tauri/tauri.conf.json"))
-        self.assertEqual(tauri["version"], "1.0.0")
-        self.assertEqual(tauri["bundle"]["active"], False)
+        self.assertEqual(tauri["version"], "2.0.0")
+        self.assertEqual(tauri["bundle"]["active"], True)
+        self.assertEqual(tauri["bundle"]["targets"], ["nsis"])
+        self.assertEqual(
+            tauri["bundle"]["icon"], ["icons/icon.png", "icons/icon.ico"]
+        )
         self.assertEqual(
             tauri["app"]["security"]["csp"],
             "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "

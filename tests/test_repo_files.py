@@ -18,7 +18,7 @@ class RootFileTests(unittest.TestCase):
             'requires = ["setuptools>=61"]',
             'build-backend = "setuptools.build_meta"',
             'name = "ontopunk"',
-            'version = "2.0.0"',
+            'version = "2.0.1"',
             'requires-python = ">=3.8"',
             "dependencies = []",
             'onto = "ontopunk.cli.main:main"',
@@ -32,13 +32,13 @@ class RootFileTests(unittest.TestCase):
         import ontopunk
         from ontopunk.cli.main import main
 
-        self.assertEqual(ontopunk.__version__, "2.0.0")
+        self.assertEqual(ontopunk.__version__, "2.0.1")
         self.assertTrue(callable(main))
         main_module = self.read("ontopunk/__main__.py")
         self.assertIn("from ontopunk.cli.main import main", main_module)
         self.assertIn("sys.exit(main())", main_module)
         init_text = self.read("ontopunk/__init__.py")
-        self.assertIn('__version__ = "2.0.0"', init_text)
+        self.assertIn('__version__ = "2.0.1"', init_text)
 
     def test_gitignore_entries(self):
         lines = [line.strip() for line in self.read(".gitignore").split("\n")]
@@ -127,6 +127,7 @@ class RootFileTests(unittest.TestCase):
             "ontopunk.inbox/1",
             "ontopunk.init/1",
             "ontopunk.revise/1",
+            "ontopunk.install_chat/1",
             "ontopunk.note/1",
             "ontopunk.certify/1",
             "ontopunk.discard/1",
@@ -170,6 +171,7 @@ class RootFileTests(unittest.TestCase):
             "onto candidates",
             "onto graph",
             "onto ui [--repo PATH]",
+            "onto install-chat",
             "ONTOPUNK_UI_BIN",
             "ontopunk-desktop",
             "npm run tauri build -- --no-bundle",
@@ -222,7 +224,7 @@ class RootFileTests(unittest.TestCase):
             "dependencies-0.svg",
             "no-network-in-checks.svg",
             "mit.svg",
-            "version-2-0-0.svg",
+            "version-2-0-1.svg",
         )
         for name in badges:
             self.assertIn("assets/badges/" + name, readme)
@@ -240,8 +242,10 @@ class RootFileTests(unittest.TestCase):
             "Repository structure",
             "assets/hero/loop.gif",
             "v2.0.0",
+            "v2.0.1",
             "docs/chat.md",
-            "ontopunk_2.0.0_x64-setup.exe",
+            "onto install-chat",
+            "ontopunk_2.0.1_x64-setup.exe",
         ):
             self.assertIn(needle, readme)
         self.assertNotIn("check " + "--staged", readme)
@@ -267,7 +271,7 @@ class RootFileTests(unittest.TestCase):
         copyright_line = "Copyright (c) " + "2026 " + holder
         self.assertIn(copyright_line, license_text)
         changelog = self.read("CHANGELOG.md")
-        for needle in ("# Changelog", "Keep a Changelog", "## [2.0.0]", "## [1.0.0]", "### Migration from 1.0.0"):
+        for needle in ("# Changelog", "Keep a Changelog", "## [2.0.1]", "## [2.0.0]", "## [1.0.0]", "### Migration from 1.0.0"):
             self.assertIn(needle, changelog)
         self.assertIn("never wrote `.git/hooks`", " ".join(changelog.split()))
         self.assertIn("# Contributing", self.read("CONTRIBUTING.md"))
@@ -278,7 +282,7 @@ class RootFileTests(unittest.TestCase):
 
     def assert_ui_release_contract(self):
         package = json.loads(self.read("ui/package.json"))
-        self.assertEqual(package["version"], "2.0.0")
+        self.assertEqual(package["version"], "2.0.1")
         self.assertEqual(package["engines"]["node"], ">=26 <27")
         dependencies = {
             "@tauri-apps/api": "2.13.0",
@@ -301,10 +305,10 @@ class RootFileTests(unittest.TestCase):
         for version in list(dependencies.values()) + list(dev_dependencies.values()):
             self.assertFalse(version.startswith(("^", "~")), version)
         lock = json.loads(self.read("ui/package-lock.json"))
-        self.assertEqual(lock["version"], "2.0.0")
-        self.assertEqual(lock["packages"][""]["version"], "2.0.0")
+        self.assertEqual(lock["version"], "2.0.1")
+        self.assertEqual(lock["packages"][""]["version"], "2.0.1")
         cargo_toml = self.read("ui/src-tauri/Cargo.toml")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.0.0"', cargo_toml)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.0.1"', cargo_toml)
         for needle in (
             'tauri = { version = "=2.13.1"',
             'tauri-build = { version = "=2.8.1"',
@@ -313,13 +317,13 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, cargo_toml)
         cargo_lock = self.read("ui/src-tauri/Cargo.lock")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.0.0"', cargo_lock)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.0.1"', cargo_lock)
         toolchain = self.read("ui/src-tauri/rust-toolchain.toml")
         self.assertIn('channel = "1.99.0"', toolchain)
         capabilities = json.loads(self.read("ui/src-tauri/capabilities/default.json"))
         self.assertEqual(capabilities["permissions"], ["core:default"])
         tauri = json.loads(self.read("ui/src-tauri/tauri.conf.json"))
-        self.assertEqual(tauri["version"], "2.0.0")
+        self.assertEqual(tauri["version"], "2.0.1")
         self.assertEqual(tauri["bundle"]["active"], True)
         self.assertEqual(tauri["bundle"]["targets"], ["nsis"])
         self.assertEqual(
@@ -362,7 +366,8 @@ class RootFileTests(unittest.TestCase):
     def test_chat_commands_and_installer_presence(self):
         script = support.ROOT / "install_onto.py"
         self.assertTrue(script.is_file())
-        installer = self.read("install_onto.py")
+        installer = self.read("ontopunk/install_chat.py")
+        self.assertIn("ontopunk.install_chat", self.read("install_onto.py"))
         for name in (
             "onto-note",
             "onto-status",
@@ -389,6 +394,7 @@ class RootFileTests(unittest.TestCase):
             "onto check --json",
             "Human-only decisions",
             "/onto-certify",
+            "onto install-chat",
             "python install_onto.py",
         ):
             self.assertIn(needle, chat_doc)

@@ -6,9 +6,9 @@ import argparse
 import os
 import sys
 
-from ontopunk import __version__
+from ontopunk import __version__, install_chat
 from ontopunk.cli import render
-from ontopunk.core import jsonfmt, service
+from ontopunk.core import jsonfmt, model, service
 from ontopunk.core.model import OntoError
 
 
@@ -183,6 +183,13 @@ def build_parser():
 
     p_ui = commands.add_parser("ui", help="launch the desktop app")
     p_ui.add_argument("--repo", metavar="PATH", help="repository folder to open")
+
+    p_install_chat = commands.add_parser(
+        "install-chat",
+        help="write the six chat slash commands and auto-discovery rule to user agent configs",
+    )
+    install_chat.add_arguments(p_install_chat)
+    p_install_chat.add_argument("--json", action="store_true", help="print the JSON envelope")
     return parser
 
 
@@ -258,6 +265,32 @@ def _dispatch(args):
     command = args.command
     if command == "ui":
         service.launch_ui(repo=args.repo)
+        return 0
+    if command == "install-chat":
+        try:
+            outcome = install_chat.run_install(
+                home=args.home,
+                agent_rules=not args.no_agent_rules,
+                agent_commands=not args.no_agent_commands,
+                rules_only=args.rules_only,
+            )
+        except (install_chat.InstallError, OSError) as exc:
+            raise OntoError(
+                model.CATEGORY_CANNOT_JUDGE, str(exc), model.EXIT_CANNOT_JUDGE
+            )
+        if args.json:
+            payload = jsonfmt.install_chat(
+                outcome["home"],
+                outcome["entries"],
+                outcome["counts"],
+                outcome["message"],
+            )
+            sys.stdout.write(render.dump_json(payload))
+        else:
+            for line in outcome["lines"]:
+                sys.stdout.write(line + "\n")
+            if outcome["message"]:
+                sys.stdout.write(outcome["message"] + "\n")
         return 0
     root = os.getcwd()
     if command == "init":

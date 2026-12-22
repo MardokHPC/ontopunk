@@ -118,3 +118,17 @@ this layer or require re-init.
   remain: the Windows installer is unsigned and Windows-only; Python 3.8 is
   covered by CI only (not installed on the development machine). Past entries
   `01`–`15` are unchanged history.
+
+## Follow-up (2026-12-22, v2.0.1 prepared)
+
+After the v2.0.0 release the owner found two defects: the unsigned Windows
+NSIS installer existed only as a CI artifact (not on the GitHub release), and
+`install_onto.py` lived only in the repository root, so a pip/uv install could
+not write the six chat slash commands. Version 2.0.1 (prepared on 2026-12-22,
+not released yet) moves the installer into `ontopunk/install_chat.py`, exposes
+it as `onto install-chat` (same options plus `--json` and the
+`ontopunk.install_chat/1` envelope) while keeping the root `install_onto.py`
+as a thin wrapper, and attaches the unsigned Windows NSIS installer
+(`ontopunk_2.0.1_x64-setup.exe`) to the GitHub release assets; README,
+`docs/chat.md`, `docs/ui.md` and CHANGELOG document both paths. The v2.0.0
+text above and the 11 screenshots are unchanged history.

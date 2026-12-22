@@ -6,7 +6,47 @@ The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning. Version `1.0.0` was released on 2026-12-21 (tag `v1.0.0` and the
 GitHub release, with green CI on the tagged commit, owner go). Version `2.0.0`
 was released on 2026-12-22 (tag `v2.0.0` and the GitHub release, with green CI
-on the tagged commit, owner go).
+on the tagged commit, owner go). Version `2.0.1` is prepared on 2026-12-22; it
+is not tagged or released yet and its CI has not run yet.
+
+## [2.0.1] - 2026-12-22
+
+### Added
+
+- `onto install-chat` CLI subcommand: writes the six chat slash commands
+  (`/onto-note`, `/onto-status`, `/onto-page`, `/onto-search`, `/onto-brief`,
+  `/onto-check`) and the auto-discovery rule for OpenCode, Claude Code,
+  Cursor, Google Antigravity and Grok Build to user agent configs, with the
+  same options as `install_onto.py` (`--home PATH`, `--no-agent-rules`,
+  `--no-agent-commands`, `--rules-only`) plus `--json`, which prints the
+  `ontopunk.install_chat/1` envelope. Offline, deterministic and idempotent;
+  user scope only, no project files.
+- `ontopunk.install_chat/1` JSON envelope (`home`, `entries`, `counts`,
+  `message`) documented in `docs/contracts.md` and locked by contract tests.
+
+### Changed
+
+- The installer logic lives in `ontopunk/install_chat.py`; the root
+  `install_onto.py` is a thin wrapper that calls the package function with the
+  same flags and behavior for repository checkouts.
+- The GitHub release for this version carries the unsigned Windows NSIS
+  installer as a release asset (`ontopunk_2.0.1_x64-setup.exe`); the CI
+  `ontopunk-windows-nsis` artifact remains. The `v2.0.0` installer asset was
+  attached to the old release separately.
+- Version `2.0.1` across `pyproject.toml`, `ontopunk/__init__.py`,
+  `ui/package.json` and its lockfile, `ui/src-tauri/Cargo.toml` and
+  `Cargo.lock`, `ui/src-tauri/tauri.conf.json`, the version badge
+  `assets/badges/version-2-0-1.svg` and tests.
+
+### Fixed
+
+- Chat slash commands are reachable from a pip/uv install: `onto install-chat`
+  works after `pip install`/`uv tool install` (the package ships only
+  `ontopunk*`), and `python install_onto.py` stays for clones. README
+  quickstart and `docs/chat.md` document both paths; previously only the
+  repository script existed.
+- README and `docs/ui.md` point at the unsigned Windows installer in the
+  GitHub release assets as well as the CI `ontopunk-windows-nsis` artifact.
 
 ## [2.0.0] - 2026-12-22
 

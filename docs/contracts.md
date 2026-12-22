@@ -22,7 +22,7 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 `ontopunk.certify/1`, `ontopunk.discard/1`, `ontopunk.page/1`,
 `ontopunk.candidates/1`, `ontopunk.graph/1`, `ontopunk.brief/1`,
 `ontopunk.search/1`, `ontopunk.feedback/1`, `ontopunk.usage/1`,
-`ontopunk.learn/1`, `ontopunk.error/1`.
+`ontopunk.learn/1`, `ontopunk.install_chat/1`, `ontopunk.error/1`.
 
 ## Exit codes and streams (CLI)
 
@@ -37,8 +37,8 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   summary).
 - `--json` exists on every command except `ui` (`init`, `inbox`, `domain`,
   `review`, `check`, `note`, `certify`, `revise`, `discard`, `brief`, `search`,
-  `learn`, `feedback`, `page`, `candidates`, `graph`); passing it to `ui` is an
-  unknown option, exit 2.
+  `learn`, `feedback`, `page`, `candidates`, `graph`, `install-chat`); passing
+  it to `ui` is an unknown option, exit 2.
 - With `--json`, stdout is exactly one JSON object plus newline. For exit 0,
   for `check` exit 1 (`ontopunk.check/2` with `"ok": false`) and for `brief`
   exit 1 (`ontopunk.brief/1` with `"lint_errors"` > 0) this is the command's
@@ -67,6 +67,7 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   - `onto candidates [--status pending|promoted|dismissed] [--json]`
   - `onto graph [--domain D] [--json]`
   - `onto ui [--repo PATH]`
+  - `onto install-chat [--home DIR] [--no-agent-rules] [--no-agent-commands] [--rules-only] [--json]`
 
   `onto domain` without a subcommand is `list`; `--json` may appear before or
   after `list`/`show`.
@@ -91,6 +92,32 @@ argument is passed. If the binary is not found, the command exits 2 with build
 instructions (`npm ci` then `npm run tauri build -- --no-bundle`, or set
 `ONTOPUNK_UI_BIN`); an invalid `--repo` or spawn failure also exits 2 with
 stderr `onto: <message>` and empty stdout. `--json` is not accepted.
+
+### `onto install-chat`
+
+`onto install-chat [--home DIR] [--no-agent-rules] [--no-agent-commands]
+[--rules-only] [--json]` writes the six chat slash commands and the
+auto-discovery rule to the user agent configs under `DIR` (default: current
+user home); it never reads or writes repository files. It is offline,
+deterministic and idempotent. The root `install_onto.py` wrapper runs the same
+installer with the same four flags (no `--json`).
+
+Exit 0 on success, including the `--rules-only --no-agent-rules` no-op whose
+`message` is `--rules-only with --no-agent-rules does nothing`; exit 2 on
+cannot-judge (read/write failure or usage error) with `onto: <message>` on
+stderr, and `ontopunk.error/1` on stdout with `--json`. Text mode prints one
+line per target (`auto-discovery <status>: <path> (<tool>)` or
+`agent command <status>: <path> (<tool>)`; status is `wrote`, `up to date` or
+`skipped (foreign file, missing onto marker)`), plus the bare no-op message
+line. `--json` prints `ontopunk.install_chat/1`:
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.install_chat/1"` | |
+| `home` | string | home directory used |
+| `entries` | array of objects | one per rule (5) or command (6 commands x 5 tools) target in visitation order: `{"kind": "rule"\|"command", "tool", "name", "path", "status"}`; `name` is null for rules and the slash command name for commands |
+| `counts` | object | `{"wrote", "up_to_date", "skipped"}` entry counts |
+| `message` | string or null | no-op message, else null |
 
 ### `onto learn`
 
@@ -1386,6 +1413,16 @@ Search result object:
 Snippet object: `{"id", "kind": "snippet", "source_kind": "doc"|"comment"|"commit",
 "source_path", "source_ref", "source_sha256", "source_time", "text", "term"}`
 (see `.onto/learned/snippets.jsonl` for field meanings and the id formula).
+
+### `ontopunk.install_chat/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.install_chat/1"` | |
+| `home` | string | home directory passed with `--home` or the current user home |
+| `entries` | array of objects | `{"kind": "rule"\|"command", "tool", "name", "path", "status"}` in visitation order (5 rules then 6 commands x 5 tools by default); `name` is null for rules and the slash command name for commands |
+| `counts` | object | `{"wrote": int, "up_to_date": int, "skipped": int}` derived from entry statuses |
+| `message` | string or null | `--rules-only with --no-agent-rules does nothing` for the no-op, else null |
 
 ### `ontopunk.error/1`
 

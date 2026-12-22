@@ -23,6 +23,7 @@ SCHEMA_SEARCH = "ontopunk.search/1"
 SCHEMA_FEEDBACK = "ontopunk.feedback/1"
 SCHEMA_USAGE = "ontopunk.usage/1"
 SCHEMA_LEARN = "ontopunk.learn/1"
+SCHEMA_INSTALL_CHAT = "ontopunk.install_chat/1"
 SCHEMA_NOTE = "ontopunk.note/1"
 SCHEMA_CERTIFY = "ontopunk.certify/1"
 SCHEMA_DISCARD = "ontopunk.discard/1"
@@ -232,6 +233,16 @@ def learn(history, include, exclude, path, counts, snippets):
         "path": path,
         "counts": counts,
         "snippets": snippets,
+    }
+
+
+def install_chat(home, entries, counts, message):
+    return {
+        "schema": SCHEMA_INSTALL_CHAT,
+        "home": home,
+        "entries": list(entries),
+        "counts": counts,
+        "message": message,
     }
 
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ontopunk"
-version = "2.0.0"
+version = "2.0.1"
 description = "Local plain-text memory scaffold for repositories worked on by coding agents"
 requires-python = ">=3.8"
 license = { text = "MIT" }

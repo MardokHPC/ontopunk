@@ -359,7 +359,7 @@ describe('SetupPanel', () => {
       <SetupPanel
         ping={{
           ok: true,
-          version: 'onto 2.0.0',
+          version: 'onto 2.0.1',
           onto_bin: null,
           repo: 'repo',
           source: 'python',
@@ -368,7 +368,7 @@ describe('SetupPanel', () => {
         }}
         onSave={async () => ({
           ok: true,
-          version: 'onto 2.0.0',
+          version: 'onto 2.0.1',
           onto_bin: null,
           repo: 'repo',
           source: 'python',
@@ -378,7 +378,7 @@ describe('SetupPanel', () => {
       />,
     );
     expect(out).toContain('Connected');
-    expect(out).toContain('onto 2.0.0');
+    expect(out).toContain('onto 2.0.1');
     expect(out).toContain('python -m ontopunk');
   });
 });

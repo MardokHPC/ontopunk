@@ -1,6 +1,6 @@
 {
   "productName": "ontopunk",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "identifier": "dev.ontopunk.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",

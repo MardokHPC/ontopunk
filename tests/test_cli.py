@@ -34,7 +34,7 @@ class HelpAndUsageTests(unittest.TestCase):
     def test_version(self):
         result = support.run_cli(["--version"], support.ROOT)
         self.assertEqual(result.code, 0)
-        self.assertEqual(result.out, "onto 2.0.0\n")
+        self.assertEqual(result.out, "onto 2.0.1\n")
         self.assertEqual(result.err, "")
 
     def test_top_level_help(self):
@@ -61,6 +61,7 @@ class HelpAndUsageTests(unittest.TestCase):
             "revise",
             "discard",
             "ui",
+            "install-chat",
         ):
             self.assertIn(word, result.out)
 
@@ -85,6 +86,7 @@ class HelpAndUsageTests(unittest.TestCase):
             ["revise", "--help"],
             ["discard", "--help"],
             ["ui", "--help"],
+            ["install-chat", "--help"],
         ):
             with self.subTest(args=args):
                 result = support.run_cli(args, support.ROOT)
@@ -116,6 +118,7 @@ class HelpAndUsageTests(unittest.TestCase):
             ["domain", "bogus"],
             ["domain", "show"],
             ["ui", "--json"],
+            ["install-chat", "--bogus"],
             ["init", "--domain"],
             ["domain", "show", "a", "b"],
         ]
@@ -748,7 +751,7 @@ class DomainAndWorkingDirectoryTests(unittest.TestCase):
         empty = support.make_temp_dir(self)
         version = support.run_cli(["--version"], empty)
         self.assertEqual(version.code, 0)
-        self.assertEqual(version.out, "onto 2.0.0\n")
+        self.assertEqual(version.out, "onto 2.0.1\n")
         missing = support.run_cli(["check"], empty)
         self.assertEqual(missing.code, 2)
         self.assertIn("memory/ not found", missing.err)

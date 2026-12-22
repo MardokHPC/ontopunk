@@ -275,6 +275,24 @@ LEARN_COUNTS = {
     "commit": INT,
     "suppressed": INT,
 }
+INSTALL_CHAT_ENTRY = {
+    "kind": ENUM("rule", "command"),
+    "tool": STR,
+    "name": NULLABLE_STR,
+    "path": STR,
+    "status": ENUM(
+        "wrote",
+        "up to date",
+        "skipped (foreign file, missing onto marker)",
+    ),
+}
+INSTALL_CHAT_RESULT = {
+    "schema": ("const", "ontopunk.install_chat/1"),
+    "home": STR,
+    "entries": [INSTALL_CHAT_ENTRY],
+    "counts": {"wrote": INT, "up_to_date": INT, "skipped": INT},
+    "message": NULLABLE_STR,
+}
 
 SCHEMAS = {
     "ontopunk.review/1": {
@@ -432,6 +450,7 @@ SCHEMAS = {
         "counts": LEARN_COUNTS,
         "snippets": [LEARN_SNIPPET],
     },
+    "ontopunk.install_chat/1": INSTALL_CHAT_RESULT,
     "ontopunk.error/1": {
         "schema": ("const", "ontopunk.error/1"),
         "category": ENUM("violation", "cannot-judge"),
@@ -557,6 +576,7 @@ class ContractRegistryTests(unittest.TestCase):
             jsonfmt.SCHEMA_FEEDBACK,
             jsonfmt.SCHEMA_USAGE,
             jsonfmt.SCHEMA_LEARN,
+            jsonfmt.SCHEMA_INSTALL_CHAT,
             jsonfmt.SCHEMA_NOTE,
             jsonfmt.SCHEMA_CERTIFY,
             jsonfmt.SCHEMA_DISCARD,
@@ -564,7 +584,7 @@ class ContractRegistryTests(unittest.TestCase):
         }
         self.assertEqual(set(SCHEMAS), expected)
         for schema in expected:
-            self.assertRegex(schema, r"^ontopunk\.[a-z]+/[12]$")
+            self.assertRegex(schema, r"^ontopunk\.[a-z_]+/[12]$")
         self.assertEqual(
             expected,
             {
@@ -583,6 +603,7 @@ class ContractRegistryTests(unittest.TestCase):
                 "ontopunk.feedback/1",
                 "ontopunk.usage/1",
                 "ontopunk.learn/1",
+                "ontopunk.install_chat/1",
                 "ontopunk.note/1",
                 "ontopunk.certify/1",
                 "ontopunk.discard/1",
@@ -670,6 +691,12 @@ class ContractRegistryTests(unittest.TestCase):
                 "schema"
             ],
             "ontopunk.learn/1",
+        )
+        self.assertEqual(
+            jsonfmt.install_chat(
+                "home", [], {"wrote": 0, "up_to_date": 0, "skipped": 0}, None
+            )["schema"],
+            "ontopunk.install_chat/1",
         )
         self.assertEqual(
             jsonfmt.error("violation", "x", 1)["schema"], "ontopunk.error/1"
@@ -770,6 +797,16 @@ class PayloadSchemaTests(unittest.TestCase):
                 "certified_commit",
             },
         )
+
+    def test_install_chat_payload_matches_schema(self):
+        home = support.make_temp_dir(self)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            code = cli_main.main(["install-chat", "--home", home, "--json"])
+        self.assertEqual(code, 0)
+        payload = json.loads(stdout.getvalue())
+        validate(payload, self)
+        self.assertEqual(set(payload), {"schema", "home", "entries", "counts", "message"})
 
     def test_error_envelopes_match_schema(self):
         for category, message, exit_code in (

@@ -1,8 +1,11 @@
-# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5)
+# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5), 2.0.1 release asset
 
 **Status: v2.0.0 was released on 2026-12-22 (tag `v2.0.0`, GitHub release,
 green CI on the tagged commit, owner go; version bumped, tests green, unsigned
-Windows installer built). The app lives in `ui/` (Tauri 2 + React +
+Windows installer built). Version 2.0.1 is prepared on 2026-12-22 and is not
+released yet: it attaches the unsigned Windows NSIS installer
+(`ontopunk_2.0.1_x64-setup.exe`) to the GitHub release assets and adds `onto
+install-chat`. The app lives in `ui/` (Tauri 2 + React +
 TypeScript + React Flow) and `onto ui [--repo PATH]` launches it. Initial
 screen is the single inbox ("Needs certification"); the v1.0.0 M8 app shipped
 on 2026-12-21 (owner visual sign-off, tag `v1.0.0`); v2 screenshots were
@@ -148,11 +151,14 @@ they drift.
   requires both lockfiles and `rust-toolchain.toml`.
 - Builds are unsigned: the Windows NSIS installer is the only bundle target,
   with no code signing, notarization, auto-update, accounts, multi-user or
-  remote access.
+  remote access. The GitHub release carries the unsigned Windows NSIS
+  installer as a release asset (`ontopunk_2.0.1_x64-setup.exe` for 2.0.1); the
+  CI `ontopunk-windows-nsis` artifact remains. The v2.0.0 installer asset was
+  attached to the old release separately.
 
 ### Verification (measured)
 
-- Core: 473 `unittest` tests OK (Python 3.14.8, 93.7 s);
+- Core: 480 `unittest` tests OK (Python 3.14.8, 95.9 s; 473 in the v2.0.0 release, 7 added for 2.0.1);
   `tests/test_ui_fixtures.py` proves the committed fixtures match regenerated
   core envelopes. The v2 core adds `ontopunk.inbox/1`, `ontopunk.revise/1`,
   `ontopunk.init/1` and `ontopunk.check/2` (F1/F2).
@@ -173,8 +179,12 @@ they drift.
   `cargo check` and `npm run tauri build -- --no-bundle`. The `ui-bundle` job
   on `windows-latest` (Node 26, pinned Rust) runs `npm ci` and
   `npm run tauri build` and uploads the unsigned installer as the
-  `ontopunk-windows-nsis` artifact; no signing, no release. The workflow runs
+  `ontopunk-windows-nsis` artifact; the workflow itself has no signing or
+  release step (the release asset is attached separately). The workflow runs
   on GitHub; the first full run passed on 2026-12-21.
+- Release asset: the GitHub release for 2.0.1 carries the unsigned NSIS
+  installer `ontopunk_2.0.1_x64-setup.exe` (prepared on 2026-12-22, not
+  released yet); the installer size above was measured on the v2.0.0 build.
 - Owner visual sign-off: **v1.0.0 given** (2026-12-21); **v2.0.0 inbox
   given** (2026-12-22; v2 screenshots captured 2026-12-22 from the 2.0.0
   build).
@@ -435,7 +445,7 @@ sign-off was given on 2026-12-22. The v1 screenshots remain in
 
 Measured on the Windows development machine:
 
-- Core: `unittest` suite 473 tests OK (Python 3.14.8, 93.7 s);
+- Core: `unittest` suite 480 tests OK (Python 3.14.8, 95.9 s; 473 in the v2.0.0 release, 7 added for 2.0.1);
   `tests/test_ui_fixtures.py` regenerates the committed fixtures and fails on
   drift.
 - Frontend (v2): `npm test` (Vitest) 173 tests in 12 files OK;
@@ -453,8 +463,12 @@ Measured on the Windows development machine:
   with Node 26, the pinned Rust toolchain and `webkit2gtk-4.1` build
   packages. The `ui-bundle` job on `windows-latest` runs `npm ci` and
   `npm run tauri build` and uploads the unsigned installer as the
-  `ontopunk-windows-nsis` artifact; no signing, no release. The workflow runs
+  `ontopunk-windows-nsis` artifact; the workflow itself has no signing or
+  release step (the release asset is attached separately). The workflow runs
   on GitHub; the first full run passed on 2026-12-21.
 - Release: version `2.0.0` was released on 2026-12-22 (tag `v2.0.0` and the
   GitHub release, green CI on the tagged commit, owner go; v1.0.0 was tagged
-  and released on 2026-12-21).
+  and released on 2026-12-21). Version `2.0.1` is prepared on 2026-12-22 (not
+  tagged or released yet): its GitHub release assets carry the unsigned NSIS
+  installer `ontopunk_2.0.1_x64-setup.exe` and the CLI adds `onto
+  install-chat`.

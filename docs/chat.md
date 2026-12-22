@@ -1,4 +1,4 @@
-# Chat slash commands (v2.0.0)
+# Chat slash commands (v2.0.1)
 
 ontopunk gives coding agents six chat slash commands that wrap the `onto` CLI
 from the repository root. They are a documented surface over the same
@@ -31,19 +31,41 @@ cannot judge. See [contracts.md](contracts.md) for the envelopes and
 
 ## Install the slash commands
 
-`install_onto.py` writes the six commands and the auto-discovery rule to the
-user configuration of OpenCode, Claude Code, Cursor, Google Antigravity and
-Grok Build. It is offline, deterministic and idempotent, writes only under the
-user home directory (never into a repository or project scope), marks every
-generated file, and leaves foreign files alone.
+After a pip or uv install, run `onto install-chat`. From a repository checkout,
+`python install_onto.py` is a thin wrapper over the same package function with
+the same four flags. Both write the six commands and the auto-discovery rule to
+the user configuration of OpenCode, Claude Code, Cursor, Google Antigravity and
+Grok Build. The installer is offline, deterministic and idempotent, writes only
+under the user home directory (never into a repository or project scope), marks
+every generated file, and leaves foreign files alone.
 
 ```bash
-python install_onto.py                      # current user home
-python install_onto.py --home <directory>   # test or custom home
-python install_onto.py --rules-only         # auto-discovery rule only
-python install_onto.py --no-agent-rules     # slash commands only
-python install_onto.py --no-agent-commands  # auto-discovery rule only
+onto install-chat                          # current user home (pip/uv install)
+onto install-chat --home <directory>       # test or custom home
+onto install-chat --rules-only             # auto-discovery rule only
+onto install-chat --no-agent-rules         # slash commands only
+onto install-chat --no-agent-commands      # auto-discovery rule only
+onto install-chat --json                   # print ontopunk.install_chat/1
 ```
+
+From a clone the same options work with `python install_onto.py` (it does not
+take `--json`):
+
+```bash
+python install_onto.py                     # current user home
+python install_onto.py --home <directory>  # test or custom home
+```
+
+`onto install-chat` exits 0 on success (including the `--rules-only
+--no-agent-rules` no-op, which prints that it does nothing; its envelope has
+`"message"` set and empty `entries`). Exit 2 means it cannot judge (read/write
+failure or usage error): stderr gets `onto: <message>` and, with `--json`,
+stdout is an `ontopunk.error/1` envelope. The `ontopunk.install_chat/1`
+envelope carries `home`, `entries` (`kind` `rule` or `command`, `tool`, `name`
+null for rules or the slash command name, `path`, `status` `wrote` / `up to
+date` / `skipped (foreign file, missing onto marker)`), `counts` (`wrote`,
+`up_to_date`, `skipped`) and `message` (null or the no-op message). See
+[contracts.md](contracts.md) for the schema.
 
 User-scope paths written (each generated file carries an `onto` marker):
 

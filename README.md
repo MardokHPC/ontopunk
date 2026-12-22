@@ -4,7 +4,7 @@ Local plain-text memory for repositories worked on by coding agents: tracked `me
 
 > **Your agent proposes memory; a human certifies it; code changes bring it back to one inbox.**
 
-<img src="assets/badges/python-3-8-plus.svg" alt="Python 3.8+"> <img src="assets/badges/dependencies-0.svg" alt="dependencies 0"> <img src="assets/badges/no-network-in-checks.svg" alt="no network in checks"> <img src="assets/badges/mit.svg" alt="MIT"> <img src="assets/badges/version-2-0-0.svg" alt="version 2.0.0">
+<img src="assets/badges/python-3-8-plus.svg" alt="Python 3.8+"> <img src="assets/badges/dependencies-0.svg" alt="dependencies 0"> <img src="assets/badges/no-network-in-checks.svg" alt="no network in checks"> <img src="assets/badges/mit.svg" alt="MIT"> <img src="assets/badges/version-2-0-1.svg" alt="version 2.0.1">
 
 <img src="assets/hero/loop.gif" width="880" alt="Animation of the ontopunk loop: an agent proposes with onto note; the proposal lands in the inbox; a human certifies it to memory/<domain>/<slug>.md with anchor and body hashes; a code change moves the path#symbol anchor and the page becomes needs-review in the inbox until a human re-certifies it.">
 
@@ -53,7 +53,13 @@ uv tool install "git+https://github.com/MardokHPC/ontopunk.git"
 onto --version
 ```
 
-From a checkout, `pip install -e .` works the same; `python -m ontopunk` is equivalent when the checkout root is on `PYTHONPATH` and can replace `onto` in every command below. To try the mini example, copy `examples/mini` to a scratch directory first (the commands write `.onto/` local state), then run `onto review`, `onto check` and `onto brief --task "refund retry delay"`.
+Then write the six chat slash commands and the auto-discovery rule into your agent configs (user scope only, no project files):
+
+```bash
+onto install-chat
+```
+
+From a checkout, `python install_onto.py` runs the same installer with the same flags (`--home`, `--no-agent-rules`, `--no-agent-commands`, `--rules-only`), and `pip install -e .` works the same; `python -m ontopunk` is equivalent when the checkout root is on `PYTHONPATH` and can replace `onto` in every command below. To try the mini example, copy `examples/mini` to a scratch directory first (the commands write `.onto/` local state), then run `onto review`, `onto check` and `onto brief --task "refund retry delay"`.
 
 Start a project in a fresh directory:
 
@@ -89,18 +95,19 @@ onto brief --task "refund"
 | Page detail | `onto page <domain/slug>` | What is in one page: sections with line numbers, anchors, states and anchor diffs? |
 | Memory map data | `onto graph --json` | What is the domain -> page -> anchor structure for the desktop memory map? |
 | Desktop app | `onto ui [--repo PATH]` | Opens the Tauri + React + React Flow desktop app for a repository (or shows build instructions when the binary is missing). |
+| Chat commands | `onto install-chat` | How are the six slash commands and the auto-discovery rule written to user agent configs (offline, user scope)? |
 
 Every command except `ui` accepts `--json` and prints one versioned envelope; the payloads are documented in [docs/contracts.md](docs/contracts.md). Exit codes are 0 success/clean, 1 validation failure or structural lint, and 2 cannot judge.
 
 ## Chat slash commands
 
-Coding agents can use six chat slash commands that wrap the same CLI from the repository root: `/onto-note`, `/onto-status` (reads the inbox envelope), `/onto-page`, `/onto-search`, `/onto-brief` and `/onto-check`. There is no chat command to certify, revise or discard: certifying and editing memory are human actions in the CLI or the desktop app. `python install_onto.py` writes the six commands and an auto-discovery rule to the user configuration of OpenCode, Claude Code, Cursor, Google Antigravity and Grok Build (user scope only, no project files, no network). Details and the exact invocation mapping: [docs/chat.md](docs/chat.md).
+Coding agents can use six chat slash commands that wrap the same CLI from the repository root: `/onto-note`, `/onto-status` (reads the inbox envelope), `/onto-page`, `/onto-search`, `/onto-brief` and `/onto-check`. There is no chat command to certify, revise or discard: certifying and editing memory are human actions in the CLI or the desktop app. `onto install-chat` (after a pip/uv install) or `python install_onto.py` from a checkout writes the six commands and an auto-discovery rule to the user configuration of OpenCode, Claude Code, Cursor, Google Antigravity and Grok Build (user scope only, no project files, no network); `onto install-chat --json` prints the `ontopunk.install_chat/1` envelope. Details and the exact invocation mapping: [docs/chat.md](docs/chat.md).
 
 ## Desktop app
 
 The desktop app is a separate Tauri 2 + React + React Flow program in `ui/`; the CLI needs neither Node nor Rust. It opens on the inbox ("Needs certification") with Proposals, Needs review and New pages, and shows each card's text, anchors, files and diff with **Certify**, **Edit and certify** and (proposals only) **Discard** actions.
 
-Build the unsigned Windows installer (Node 26 and the Rust toolchain pinned in `ui/src-tauri/rust-toolchain.toml` are needed only to build):
+Prebuilt unsigned Windows installers are available from the GitHub release assets for this version (`ontopunk_2.0.1_x64-setup.exe`) and from the CI `ontopunk-windows-nsis` artifact on the `ui-bundle` job; both are the same unsigned NSIS bundle (no Python is bundled). To build it yourself (Node 26 and the Rust toolchain pinned in `ui/src-tauri/rust-toolchain.toml` are needed only to build):
 
 ```bash
 cd ui
@@ -108,9 +115,9 @@ npm ci
 npm run tauri build
 ```
 
-This writes the unsigned NSIS installer under `ui/src-tauri/target/release/bundle/nsis/` (`ontopunk_2.0.0_x64-setup.exe`) and the executable `ui/src-tauri/target/release/ontopunk-desktop.exe`. `npm run tauri build -- --no-bundle` skips the installer when you only need the executable. Then open a repository with `onto ui --repo .` (`python -m ontopunk ui --repo .` is equivalent). `--repo <path>` is the repository folder to open; `onto ui` looks for the binary in `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on `PATH`, then `ui/src-tauri/target/release/ontopunk-desktop(.exe)`, and exits 2 with build instructions when it is missing.
+This writes the unsigned NSIS installer under `ui/src-tauri/target/release/bundle/nsis/` (`ontopunk_2.0.1_x64-setup.exe`) and the executable `ui/src-tauri/target/release/ontopunk-desktop.exe`. `npm run tauri build -- --no-bundle` skips the installer when you only need the executable. Then open a repository with `onto ui --repo .` (`python -m ontopunk ui --repo .` is equivalent). `--repo <path>` is the repository folder to open; `onto ui` looks for the binary in `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on `PATH`, then `ui/src-tauri/target/release/ontopunk-desktop(.exe)`, and exits 2 with build instructions when it is missing.
 
-CI's `ui-bundle` job on `windows-latest` builds the same unsigned NSIS installer and uploads it as the `ontopunk-windows-nsis` artifact; there is no code signing, notarization, auto-update or release step. The installer and the executable still require the installed `onto` CLI and Python 3.8+ (no Python is bundled). As-built notes: [docs/ui.md](docs/ui.md).
+CI's `ui-bundle` job on `windows-latest` builds the same unsigned NSIS installer and uploads it as the `ontopunk-windows-nsis` artifact; the workflow itself has no code signing, notarization, auto-update or release step (the release asset is attached separately). The installer and the executable still require the installed `onto` CLI and Python 3.8+ (no Python is bundled). As-built notes: [docs/ui.md](docs/ui.md).
 
 ![ontopunk desktop dashboard (v1.0.0 capture): memory counts by state and domain, needs-attention list, draft pages and pending candidates](showcase/screenshots/15-desktop-dashboard.png)
 
@@ -130,7 +137,7 @@ python tests/bench_brief.py
 python tests/bench_agent_score.py
 ```
 
-Measured numbers (raw data in `docs/bench/` and the UI build): 473 unittest tests OK (Python 3.14.8); 173 Vitest tests in 12 files and 28 Rust tests (8 unit + 20 integration); Vite build CSS 55.95 kB, JS 595.23 kB (184.37 kB gzip); unsigned Windows NSIS installer `ontopunk_2.0.0_x64-setup.exe` 1.27 MiB (1,327,379 bytes), `--no-bundle` executable 3,403,264 bytes (3.40 MB). Brief benchmark: 8 tasks at `max_chars` 6000, rendered 1250..3151 chars, memory 351..1212 chars, 0 truncated, 0 omitted — [docs/bench/brief.json](docs/bench/brief.json); agent A/B arm A 8/8 vs arm B 8/8 (old threshold not met; recorded data, not a release blocker) — [docs/bench/agent_ab.json](docs/bench/agent_ab.json).
+Measured numbers (raw data in `docs/bench/` and the UI build; UI and installer sizes from the v2.0.0 build): 480 unittest tests OK (Python 3.14.8, including the 2.0.1 `onto install-chat` tests); 173 Vitest tests in 12 files and 28 Rust tests (8 unit + 20 integration); Vite build CSS 55.95 kB, JS 595.23 kB (184.37 kB gzip); unsigned Windows NSIS installer `ontopunk_2.0.0_x64-setup.exe` 1.27 MiB (1,327,379 bytes), `--no-bundle` executable 3,403,264 bytes (3.40 MB). Brief benchmark: 8 tasks at `max_chars` 6000, rendered 1250..3151 chars, memory 351..1212 chars, 0 truncated, 0 omitted — [docs/bench/brief.json](docs/bench/brief.json); agent A/B arm A 8/8 vs arm B 8/8 (old threshold not met; recorded data, not a release blocker) — [docs/bench/agent_ab.json](docs/bench/agent_ab.json).
 
 CI: [.github/workflows/ci.yml](.github/workflows/ci.yml) defines a `check` job (compileall, repository hygiene), a `test` matrix (ubuntu-latest, windows-latest and macos-latest on Python 3.12; ubuntu-22.04 on Python 3.8) running the unittest suite, the brief benchmark and the agent score check, a `ui` job (ubuntu-22.04, Node 26, pinned Rust 1.99.0, `webkit2gtk-4.1` packages) running `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, `cargo test`, `cargo check` and `npm run tauri build -- --no-bundle`, and a `ui-bundle` job (windows-latest, Node 26, pinned Rust) running `npm ci` and `npm run tauri build` and uploading the unsigned installer as the `ontopunk-windows-nsis` artifact.
 
@@ -149,7 +156,7 @@ CI: [.github/workflows/ci.yml](.github/workflows/ci.yml) defines a `check` job (
 
 ## Truth, stated plainly
 
-- **`v2.0.0` was released on 2026-12-22, on a commit with green CI.** The version is bumped across the package, desktop app, manifests and docs on 2026-12-22, the test suite and docs match v2, and the unsigned Windows installer is built; tag `v2.0.0` and the GitHub release were published on 2026-12-22 (owner go; v2 inbox visual sign-off given on 2026-12-22). `v1.0.0` was released on 2026-12-21 (tag `v1.0.0`, GitHub release on a commit with green CI).
+- **`v2.0.0` was released on 2026-12-22, on a commit with green CI, and `v2.0.1` is prepared (not released yet).** The version is bumped across the package, desktop app, manifests and docs on 2026-12-22, the test suite and docs match v2, and the unsigned Windows installer is built; tag `v2.0.0` and the GitHub release were published on 2026-12-22 (owner go; v2 inbox visual sign-off given on 2026-12-22). `v2.0.1` adds `onto install-chat` and attaches the unsigned Windows installer (`ontopunk_2.0.1_x64-setup.exe`) to the release assets; it has no tag, release or CI run yet. `v1.0.0` was released on 2026-12-21 (tag `v1.0.0`, GitHub release on a commit with green CI).
 - **The product is ordered memory, not a commit blocker.** The agent proposes through the CLI or six chat commands; the human decides in the desktop app or CLI; one inbox combines pending proposals, certified pages needing review and draft pages. Freshness states are informational and never block a commit. The v1.0.0 history included a commit gate; v2.0.0 removes it from the product.
 - **It does not beat existing tools on capability.** Code-coupled documentation and agent-memory tools already cover the pieces. The bet is packaging and workflow, not a capability no one else has.
 - **The brief did not prove agents better.** Measured in M7: arm A 8/8 vs arm B 8/8 on 8 tasks, no measured advantage on this small sample. The owner decision v4.12 keeps the brief as a product feature and does not block release on the A/B; the raw result stays recorded as measured data in [docs/bench/agent_ab.json](docs/bench/agent_ab.json).
@@ -171,7 +178,7 @@ The dated [development showcase](showcase/README.md) records the project loop as
 
 ## Status
 
-`v1.0.0` was released on 2026-12-21 (tag `v1.0.0`, GitHub release). `v2.0.0` was released on 2026-12-22 (tag `v2.0.0`, GitHub release; ordered memory: commit gate removed from the product, one inbox, human-only certification, `onto revise`, six chat slash commands and the unsigned Windows NSIS installer).
+`v1.0.0` was released on 2026-12-21 (tag `v1.0.0`, GitHub release). `v2.0.0` was released on 2026-12-22 (tag `v2.0.0`, GitHub release; ordered memory: commit gate removed from the product, one inbox, human-only certification, `onto revise`, six chat slash commands and the unsigned Windows NSIS installer). `v2.0.1` is prepared on 2026-12-22 and not tagged or released yet: it adds `onto install-chat` for pip/uv installs, keeps `python install_onto.py` for clones, and attaches the unsigned Windows NSIS installer (`ontopunk_2.0.1_x64-setup.exe`) to the GitHub release assets.
 
 ## Requirements, license and docs
 
@@ -184,7 +191,7 @@ Docs map: [contracts](docs/contracts.md) (service API and JSON payloads), [forma
 
 ```text
 ontopunk/
-├── ontopunk/               # core/ service layer (format, anchors, freshness, store, ranking, brief, graph, learn, usage, checks, gitscan, inbox, service, jsonfmt) and cli/ argparse front end
+├── ontopunk/               # core/ service layer (format, anchors, freshness, store, ranking, brief, graph, learn, usage, checks, gitscan, inbox, service, jsonfmt), cli/ argparse front end and install_chat.py (chat slash command installer)
 ├── ui/                     # desktop app: Tauri 2 + React 19 + React Flow; src/ views, components, graph, lib, styles, fixtures; src-tauri/ Rust bridge, tests, lockfiles, icons, NSIS bundle config
 ├── memory/                 # ontopunk's own tracked memory pages (dogfooding)
 ├── examples/               # mini/ copy-paste project; bench-repo/ benchmark fixture (tasks, answer key)
@@ -192,7 +199,7 @@ ontopunk/
 ├── showcase/               # dated development showcase: README.md index, entries, screenshots
 ├── assets/                 # badges/ static SVG badges; hero/ (loop.gif, loop-poster.png)
 ├── tests/                  # unittest suite, contract and architecture tests, check_repo.py, bench_brief.py, bench_agent_score.py, fixtures
-├── install_onto.py         # user-scope installer for the six chat slash commands and auto-discovery rule
+├── install_onto.py         # thin checkout wrapper for ontopunk.install_chat (`onto install-chat`)
 ├── .github/workflows/ci.yml  pyproject.toml  # CI (check, test, ui, ui-bundle); setuptools, requires-python >= 3.8, dependencies = [], script onto
 └── README.md  CHANGELOG.md  CONTRIBUTING.md  LICENSE  .gitignore  .gitattributes
 ```

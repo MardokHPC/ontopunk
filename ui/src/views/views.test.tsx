@@ -5,6 +5,8 @@ import benchBriefRaw from '../fixtures/bench-brief.json';
 import benchPageRaw from '../fixtures/bench-page.json';
 import benchReviewRaw from '../fixtures/bench-review.json';
 import benchSearchRaw from '../fixtures/bench-search.json';
+import { Header } from '../components/Header';
+import type { PingResult } from '../lib/bridge';
 import {
   isBriefPayload,
   isPagePayload,
@@ -14,6 +16,7 @@ import {
   type Candidate,
   type CandidatesPayload,
   type PagePayload,
+  type ReposPayload,
   type ReviewPayload,
   type SearchPayload,
 } from '../lib/envelopes';
@@ -75,6 +78,49 @@ const candidatesPayload: CandidatesPayload = {
   counts: { pending: 1, promoted: 0, dismissed: 0, total: 1 },
   candidates: [pendingCandidate],
 };
+
+const reposPayload: ReposPayload = {
+  schema: 'ontopunk.repos/1',
+  counts: { total: 3, ready: 1, missing: 1, uninitialized: 1 },
+  repos: [
+    { path: '/srv/gamma', name: 'gamma', state: 'uninitialized' },
+    { path: '/srv/alpha', name: 'alpha', state: 'ready' },
+    { path: '/srv/beta', name: 'beta', state: 'missing' },
+  ],
+  warning: null,
+};
+
+const emptyRepos: ReposPayload = {
+  schema: 'ontopunk.repos/1',
+  counts: { total: 0, ready: 0, missing: 0, uninitialized: 0 },
+  repos: [],
+  warning: null,
+};
+
+const pingOk: PingResult = {
+  ok: true,
+  version: 'onto 2.1.0',
+  onto_bin: null,
+  repo: '/srv/alpha',
+  source: 'path',
+  resolved: 'onto',
+  stderr: '',
+};
+
+const pingFail: PingResult = {
+  ok: false,
+  version: null,
+  onto_bin: null,
+  repo: null,
+  source: null,
+  resolved: null,
+  stderr: 'not found',
+};
+
+function repoListHtml(out: string): string {
+  const start = out.indexOf('<ul class="repo-list">');
+  return start === -1 ? '' : out.slice(start);
+}
 
 function html(element: ReactElement): string {
   return renderToStaticMarkup(element);
@@ -380,5 +426,178 @@ describe('SetupPanel', () => {
     expect(out).toContain('Connected');
     expect(out).toContain('onto 2.0.1');
     expect(out).toContain('python -m ontopunk');
+  });
+
+  it('lists installed repositories with state chips and disables non-ready ones', () => {
+    const out = html(
+      <SetupPanel
+        ping={pingOk}
+        onSave={async () => pingOk}
+        repos={reposPayload}
+        reposLoading={false}
+        reposError={null}
+        currentRepo="/srv/alpha"
+        onOpenRepo={async () => pingOk}
+        onReloadRepos={() => undefined}
+      />,
+    );
+    expect(out).toContain('aria-label="Installed repositories"');
+    expect(out).toContain('Installed repositories');
+    expect(out).toContain('Repositories initialized with <code>onto init</code>; choose one to open it.');
+    expect(out).toContain('Refresh list');
+    expect(out).toContain('Ready');
+    expect(out).toContain('Folder missing');
+    expect(out).toContain('No memory/ (run onto init)');
+    expect(out).toContain('/srv/alpha');
+    expect(out).toContain('/srv/beta');
+    expect(out).toContain('/srv/gamma');
+    expect(out).toContain('aria-current="true"');
+    expect((out.match(/class="repo-list__item" disabled=""/g) ?? []).length).toBe(2);
+    const list = repoListHtml(out);
+    expect(list).not.toBe('');
+    expect(list.indexOf('/srv/alpha')).toBeLessThan(list.indexOf('/srv/beta'));
+    expect(list.indexOf('/srv/beta')).toBeLessThan(list.indexOf('/srv/gamma'));
+    expect(out).toContain('Repository path');
+    expect(out).toContain('Save &amp; test CLI');
+    expect(out).toContain('repos.json');
+    expect(out).toContain('never in the repository');
+  });
+
+  it('shows the empty repository state and keeps the typed path field', () => {
+    const out = html(
+      <SetupPanel
+        ping={{ ...pingOk, repo: null }}
+        onSave={async () => pingOk}
+        repos={emptyRepos}
+        currentRepo={null}
+        onReloadRepos={() => undefined}
+      />,
+    );
+    expect(out).toContain(
+      'No repositories registered yet. Run onto init in a repository, or type its path below.',
+    );
+    expect(out).toContain('Repository path');
+    expect(out).toContain('Save &amp; test CLI');
+    expect(out).not.toContain('aria-current="true"');
+  });
+
+  it('shows a repository list error and still accepts a typed path', () => {
+    const out = html(
+      <SetupPanel
+        ping={pingFail}
+        onSave={async () => pingFail}
+        repos={null}
+        reposError="The onto CLI cannot judge this request (exit 2): usage: onto repos --json"
+        currentRepo={null}
+        onReloadRepos={() => undefined}
+      />,
+    );
+    expect(out).toContain('Could not list repositories');
+    expect(out).toContain('usage: onto repos --json');
+    expect(out).not.toContain('No repositories registered yet');
+    expect(out).toContain('Repository path');
+    expect(out).toContain('Save &amp; test CLI');
+  });
+
+  it('shows a repository list warning', () => {
+    const out = html(
+      <SetupPanel
+        ping={pingOk}
+        onSave={async () => pingOk}
+        repos={{ ...reposPayload, warning: 'corrupt repos.json: treated as empty' }}
+        currentRepo="/srv/alpha"
+        onOpenRepo={async () => pingOk}
+        onReloadRepos={() => undefined}
+      />,
+    );
+    expect(out).toContain('Repository list warning');
+    expect(out).toContain('corrupt repos.json: treated as empty');
+  });
+
+  it('still shows the installed list when the CLI probe fails', () => {
+    const out = html(
+      <SetupPanel
+        ping={pingFail}
+        onSave={async () => pingFail}
+        repos={reposPayload}
+        currentRepo={null}
+        onOpenRepo={async () => pingFail}
+        onReloadRepos={() => undefined}
+      />,
+    );
+    expect(out).toContain('No onto CLI answered --version');
+    expect(out).toContain('not found');
+    expect(out).toContain('Installed repositories');
+    expect(out).toContain('/srv/alpha');
+    expect(out).not.toContain('aria-current="true"');
+  });
+});
+
+describe('Header repository switcher', () => {
+  const headerProps = {
+    review: null,
+    inbox: null,
+    cliLabel: 'onto 2.1.0 · python',
+    activeRoute: { name: 'inbox' } as const,
+    onRefresh: () => undefined,
+    repos: reposPayload,
+    reposLoading: false,
+    reposError: null,
+    onSwitchRepo: () => undefined,
+    onReloadRepos: () => undefined,
+  };
+
+  it('renders the repository name as a details summary opening the list', () => {
+    const out = html(<Header repo="/srv/alpha" {...headerProps} />);
+    expect(out).toContain('<details class="repo-switcher">');
+    expect(out).toContain(
+      '<summary class="app-repo__name" title="Switch repository">alpha</summary>',
+    );
+    expect(out).toContain('Installed repositories');
+    expect(out).toContain('Ready');
+    expect(out).toContain('Folder missing');
+    expect(out).toContain('No memory/ (run onto init)');
+    expect(out).toContain('/srv/alpha');
+    expect(out).toContain('aria-current="true"');
+    expect((out.match(/class="repo-list__item" disabled=""/g) ?? []).length).toBe(2);
+    const list = repoListHtml(out);
+    expect(list.indexOf('/srv/alpha')).toBeLessThan(list.indexOf('/srv/beta'));
+    expect(list.indexOf('/srv/beta')).toBeLessThan(list.indexOf('/srv/gamma'));
+    expect(out).toContain('Refresh list');
+    expect(out).toContain('href="#/setup"');
+    expect(out).toContain('Open another folder');
+  });
+
+  it('shows loading, error, empty and warning states', () => {
+    const loading = html(
+      <Header repo={null} {...headerProps} repos={null} reposLoading={true} />,
+    );
+    expect(loading).toContain('No repository open');
+    expect(loading).toContain('Loading repositories...');
+
+    const failing = html(
+      <Header
+        repo={null}
+        {...headerProps}
+        repos={null}
+        reposError="usage: onto repos --json"
+      />,
+    );
+    expect(failing).toContain('usage: onto repos --json');
+    expect(failing).toContain('Refresh list');
+
+    const empty = html(
+      <Header repo={null} {...headerProps} repos={emptyRepos} />,
+    );
+    expect(empty).toContain('No repositories registered yet. Run onto init in a repository.');
+
+    const warned = html(
+      <Header
+        repo="/srv/alpha"
+        {...headerProps}
+        repos={{ ...reposPayload, warning: 'corrupt repos.json: treated as empty' }}
+      />,
+    );
+    expect(warned).toContain('corrupt repos.json: treated as empty');
   });
 });

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { OntoBridge, PingResult, SettingsUpdate } from './lib/bridge';
-import type { InboxPayload, ReviewPayload } from './lib/envelopes';
+import type { InboxPayload, ReposPayload, ReviewPayload } from './lib/envelopes';
 import type { CallOutcome, OntoMethod } from './lib/results';
 import type { Route } from './routes';
 
@@ -10,6 +10,10 @@ export interface OntoClient {
   repo: string;
   cliLabel: string | null;
   bridge: OntoBridge;
+  repos: ReposPayload | null;
+  reposOutcome: CallOutcome | null;
+  reposLoading: boolean;
+  reposError: string | null;
   inbox: InboxPayload | null;
   inboxOutcome: CallOutcome | null;
   inboxLoading: boolean;
@@ -17,6 +21,8 @@ export interface OntoClient {
   reviewOutcome: CallOutcome | null;
   reviewLoading: boolean;
   ping: PingResult | null;
+  reloadRepos: () => void;
+  openRepo: (path: string) => Promise<PingResult>;
   call: (method: OntoMethod, params?: Record<string, unknown>) => Promise<CallOutcome>;
   saveSettings: (update: SettingsUpdate) => Promise<PingResult>;
   refresh: () => void;

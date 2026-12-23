@@ -70,6 +70,7 @@ pub enum Method {
     BriefMarkUsed,
     Init,
     Learn,
+    Repos,
 }
 
 impl Method {
@@ -94,6 +95,7 @@ impl Method {
             "brief_mark_used" => Ok(Method::BriefMarkUsed),
             "init" => Ok(Method::Init),
             "learn" => Ok(Method::Learn),
+            "repos" => Ok(Method::Repos),
             other => Err(format!("unknown method: {other}")),
         }
     }
@@ -119,6 +121,7 @@ impl Method {
             Method::BriefMarkUsed => "brief_mark_used",
             Method::Init => "init",
             Method::Learn => "learn",
+            Method::Repos => "repos",
         }
     }
 
@@ -140,6 +143,7 @@ impl Method {
             Method::Feedback => "ontopunk.feedback/1",
             Method::Init => "ontopunk.init/1",
             Method::Learn => "ontopunk.learn/1",
+            Method::Repos => "ontopunk.repos/1",
         }
     }
 
@@ -156,6 +160,10 @@ impl Method {
                 | Method::Init
                 | Method::Learn
         )
+    }
+
+    pub fn needs_repo(self) -> bool {
+        !matches!(self, Method::Repos)
     }
 }
 
@@ -527,6 +535,10 @@ pub fn build_argv(method: Method, params: &Map<String, Value>) -> Result<Vec<Str
         Method::Check => {
             expect_keys(params, &[])?;
             argv.extend(["check", "--json"].map(String::from));
+        }
+        Method::Repos => {
+            expect_keys(params, &[])?;
+            argv.extend(["repos", "--json"].map(String::from));
         }
         Method::Revise => {
             expect_keys(
@@ -1116,10 +1128,6 @@ pub fn execute_with_candidates(
     timeout: Duration,
     probe_timeout: Duration,
 ) -> CallResult {
-    let repo_path = match validate_repo_dir(repo) {
-        Ok(path) => path,
-        Err(error) => return CallResult::failure(format!("invalid repository: {error}")),
-    };
     let method = match Method::parse(method_name) {
         Ok(method) => method,
         Err(error) => return CallResult::failure(format!("invalid request: {error}")),
@@ -1138,11 +1146,19 @@ pub fn execute_with_candidates(
         Ok(value) => value,
         Err(error) => return CallResult::failure(format!("invalid request: {error}")),
     };
+    let repo_path = if method.needs_repo() {
+        match validate_repo_dir(repo) {
+            Ok(path) => Some(path),
+            Err(error) => return CallResult::failure(format!("invalid repository: {error}")),
+        }
+    } else {
+        None
+    };
 
     let mut diagnostics: Vec<String> = Vec::new();
     let mut chosen: Option<&CliSpec> = None;
     for candidate in candidates {
-        match probe_candidate(candidate, Some(&repo_path), probe_timeout) {
+        match probe_candidate(candidate, repo_path.as_deref(), probe_timeout) {
             Ok(_) => {
                 chosen = Some(candidate);
                 break;
@@ -1168,7 +1184,7 @@ pub fn execute_with_candidates(
     let outcome = run_process_with_input(
         spec,
         &argv,
-        Some(&repo_path),
+        repo_path.as_deref(),
         timeout,
         stdin.as_deref(),
     );

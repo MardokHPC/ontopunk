@@ -30,6 +30,7 @@ export const METHOD_SCHEMAS = {
   feedback: 'ontopunk.feedback/1',
   brief_mark_used: 'ontopunk.brief/1',
   init: 'ontopunk.init/1',
+  repos: 'ontopunk.repos/1',
   learn: 'ontopunk.learn/1',
 } as const;
 

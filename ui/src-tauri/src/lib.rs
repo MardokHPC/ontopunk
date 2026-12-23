@@ -140,12 +140,25 @@ fn config_file(app: &tauri::AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|dir| dir.join(SETTINGS_FILE))
 }
 
+// The saved repository counts only while its directory still exists.
+pub fn saved_repo(settings: &Settings) -> Option<String> {
+    let repo = settings.repo.as_deref()?;
+    let trimmed = repo.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if onto::validate_repo_dir(trimmed).is_err() {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
 fn probe_installed(settings: &Settings) -> PingResult {
     let candidates: Vec<CliSpec> = onto::resolve_candidates(settings.onto_bin.as_deref());
-    let cwd = settings
-        .repo
+    let repo = saved_repo(settings);
+    let cwd = repo
         .as_deref()
-        .and_then(|repo| onto::validate_repo_dir(repo).ok());
+        .and_then(|path| onto::validate_repo_dir(path).ok());
     let mut diagnostics: Vec<String> = Vec::new();
     for candidate in &candidates {
         match onto::probe_candidate(candidate, cwd.as_deref(), onto::PROBE_TIMEOUT) {
@@ -154,7 +167,7 @@ fn probe_installed(settings: &Settings) -> PingResult {
                     ok: true,
                     version: Some(version),
                     onto_bin: settings.onto_bin.clone(),
-                    repo: settings.repo.clone(),
+                    repo: repo.clone(),
                     source: Some(candidate.source.as_str().to_string()),
                     resolved: Some(candidate.label()),
                     stderr: String::new(),
@@ -172,7 +185,7 @@ fn probe_installed(settings: &Settings) -> PingResult {
         ok: false,
         version: None,
         onto_bin: settings.onto_bin.clone(),
-        repo: settings.repo.clone(),
+        repo: repo.clone(),
         source: None,
         resolved: None,
         stderr,
@@ -377,6 +390,43 @@ mod tests {
             },
         );
         assert!(bad_bin.is_err());
+    }
+
+    #[test]
+    fn saved_repo_accepts_existing_dir_only() {
+        let root = temp_root("saved-repo");
+        let valid = root.to_string_lossy().into_owned();
+        let saved = Settings {
+            repo: Some(format!("  {valid}  ")),
+            onto_bin: None,
+        };
+        assert_eq!(saved_repo(&saved).as_deref(), Some(valid.as_str()));
+        assert_eq!(saved_repo(&Settings::default()), None);
+        assert_eq!(
+            saved_repo(&Settings {
+                repo: Some("   ".to_string()),
+                onto_bin: None,
+            }),
+            None
+        );
+        let missing = root.join("missing").to_string_lossy().into_owned();
+        assert_eq!(
+            saved_repo(&Settings {
+                repo: Some(missing),
+                onto_bin: None,
+            }),
+            None
+        );
+        let file = root.join("file.txt");
+        fs::write(&file, "x").expect("write file");
+        assert_eq!(
+            saved_repo(&Settings {
+                repo: Some(file.to_string_lossy().into_owned()),
+                onto_bin: None,
+            }),
+            None
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -100,6 +100,13 @@ LEARN = {
     "snippets": [],
 }
 
+REPOS = {
+    "schema": "ontopunk.repos/1",
+    "counts": {"total": 0, "ready": 0, "missing": 0, "uninitialized": 0},
+    "repos": [],
+    "warning": None,
+}
+
 ERROR1 = {
     "schema": "ontopunk.error/1",
     "category": "violation",
@@ -155,6 +162,8 @@ def main():
         return emit(INIT, 0)
     if mode == "learn_ok":
         return emit(LEARN, 0)
+    if mode == "repos_ok":
+        return emit(REPOS, 0)
     if mode == "check_exit1":
         return emit(CHECK_FAILED, 1, "onto: check failed: 1 lint error(s)\n")
     if mode == "error_exit1":

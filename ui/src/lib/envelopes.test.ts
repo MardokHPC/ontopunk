@@ -32,6 +32,8 @@ import {
   isInitPayload,
   isLearnPayload,
   isPagePayload,
+  isRepoEntry,
+  isReposPayload,
   isReviewPayload,
   isRevisePayload,
   isSchemaName,
@@ -40,6 +42,7 @@ import {
   payloadSchema,
   SCHEMA_GUARDS,
   type Envelope,
+  type ReposPayload,
   type SchemaName,
 } from './envelopes';
 
@@ -264,6 +267,46 @@ describe('envelope guards reject malformed payloads', () => {
     expect(isLearnPayload({ ...learn, snippets: [{ id: 'x', kind: 'note' }] })).toBe(false);
   });
 
+  it('checks the repos payload and its three states', () => {
+    const reposPayload: ReposPayload = {
+      schema: 'ontopunk.repos/1',
+      counts: { total: 3, ready: 1, missing: 1, uninitialized: 1 },
+      repos: [
+        { path: '/srv/alpha', name: 'alpha', state: 'ready' },
+        { path: '/srv/beta', name: 'beta', state: 'missing' },
+        { path: '/srv/gamma', name: 'gamma', state: 'uninitialized' },
+      ],
+      warning: null,
+    };
+    expect(isReposPayload(reposPayload)).toBe(true);
+    expect(isEnvelope(reposPayload)).toBe(true);
+    expect(isSchemaName('ontopunk.repos/1')).toBe(true);
+    expect(guardForSchema('ontopunk.repos/1')).toBe(isReposPayload);
+    expect(SCHEMA_GUARDS['ontopunk.repos/1'](reposPayload)).toBe(true);
+    expect(isRepoEntry(reposPayload.repos[0])).toBe(true);
+    expect(isRepoEntry({ path: '/srv/x', name: 'x' })).toBe(false);
+    expect(isReposPayload({ ...reposPayload, warning: 'corrupt repos.json: treated as empty' })).toBe(true);
+    expect(isReposPayload({ ...reposPayload, schema: 'ontopunk.repos/2' })).toBe(false);
+    expect(isReposPayload({ ...reposPayload, counts: { ...reposPayload.counts, total: '3' } })).toBe(false);
+    expect(isReposPayload({ ...reposPayload, counts: { total: 3, ready: 1, missing: 1 } })).toBe(false);
+    expect(isReposPayload({ ...reposPayload, warning: 5 })).toBe(false);
+    expect(
+      isReposPayload({
+        ...reposPayload,
+        repos: [{ path: '/srv/x', name: 'x', state: 'broken' }],
+      }),
+    ).toBe(false);
+    expect(
+      isReposPayload({
+        ...reposPayload,
+        repos: [{ path: '/srv/x', state: 'ready' }],
+      }),
+    ).toBe(false);
+    const withoutWarning: Record<string, unknown> = { ...reposPayload };
+    delete withoutWarning.warning;
+    expect(isReposPayload(withoutWarning)).toBe(false);
+  });
+
   it('does not confuse payloads with another schema guard', () => {
     const pairs: Array<[string, (value: unknown) => value is Envelope]> = [
       ['review', isReviewPayload],
@@ -274,6 +317,7 @@ describe('envelope guards reject malformed payloads', () => {
       ['search', isSearchPayload],
       ['check', isCheckPayload],
       ['inbox', isInboxPayload],
+      ['repos', isReposPayload],
     ];
     const fixtureByName: Record<string, unknown> = {
       review: benchReviewRaw,
@@ -284,6 +328,12 @@ describe('envelope guards reject malformed payloads', () => {
       search: benchSearchRaw,
       check: benchCheckRaw,
       inbox: benchInboxRaw,
+      repos: {
+        schema: 'ontopunk.repos/1',
+        counts: { total: 0, ready: 0, missing: 0, uninitialized: 0 },
+        repos: [],
+        warning: null,
+      },
     };
     for (const [name, guard] of pairs) {
       for (const [other, raw] of Object.entries(fixtureByName)) {

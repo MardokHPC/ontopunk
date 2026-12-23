@@ -181,6 +181,26 @@ export interface InitPayload {
   domain: string | null;
 }
 
+export type RepoState = 'ready' | 'missing' | 'uninitialized';
+
+export interface RepoEntry {
+  path: string;
+  name: string;
+  state: RepoState;
+}
+
+export interface ReposPayload {
+  schema: 'ontopunk.repos/1';
+  counts: {
+    total: number;
+    ready: number;
+    missing: number;
+    uninitialized: number;
+  };
+  repos: RepoEntry[];
+  warning: string | null;
+}
+
 export interface LearnSnippet {
   id: string;
   kind: 'snippet';
@@ -478,6 +498,7 @@ export type Envelope =
   | InboxPayload
   | RevisePayload
   | InitPayload
+  | ReposPayload
   | LearnPayload
   | PagePayload
   | CandidatesPayload
@@ -743,6 +764,29 @@ export function isInitPayload(value: unknown): value is InitPayload {
     isStringArray(value.existing) &&
     oneOf(['created', 'updated', 'unchanged'] as const)(value.gitignore) &&
     isStringOrNull(value.domain)
+  );
+}
+
+export function isRepoEntry(value: unknown): value is RepoEntry {
+  return (
+    isRecord(value) &&
+    isString(value.path) &&
+    isString(value.name) &&
+    oneOf(['ready', 'missing', 'uninitialized'] as const)(value.state)
+  );
+}
+
+export function isReposPayload(value: unknown): value is ReposPayload {
+  if (!isRecord(value) || value.schema !== 'ontopunk.repos/1') return false;
+  const counts = value.counts;
+  return (
+    isRecord(counts) &&
+    isFiniteNumber(counts.total) &&
+    isFiniteNumber(counts.ready) &&
+    isFiniteNumber(counts.missing) &&
+    isFiniteNumber(counts.uninitialized) &&
+    arrayOf(isRepoEntry)(value.repos) &&
+    isStringOrNull(value.warning)
   );
 }
 
@@ -1106,6 +1150,7 @@ export const SCHEMA_GUARDS: Record<SchemaName, Guard<Envelope>> = {
   'ontopunk.inbox/1': isInboxPayload,
   'ontopunk.revise/1': isRevisePayload,
   'ontopunk.init/1': isInitPayload,
+  'ontopunk.repos/1': isReposPayload,
   'ontopunk.learn/1': isLearnPayload,
   'ontopunk.page/1': isPagePayload,
   'ontopunk.candidates/1': isCandidatesPayload,

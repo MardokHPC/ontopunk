@@ -178,6 +178,7 @@ fn allowlist_maps_every_method_to_fixed_argv() {
         ],
     );
     expect_argv("check", json!({}), &["check", "--json"]);
+    expect_argv("repos", json!({}), &["repos", "--json"]);
     expect_argv(
         "revise",
         json!({
@@ -306,6 +307,7 @@ fn allowlist_declares_expected_schemas_and_read_write_split() {
         ("brief_mark_used", "ontopunk.brief/1", true),
         ("init", "ontopunk.init/1", true),
         ("learn", "ontopunk.learn/1", true),
+        ("repos", "ontopunk.repos/1", false),
     ];
     for (name, schema, is_write) in expected {
         let method = Method::parse(name).expect("method parses");
@@ -316,6 +318,8 @@ fn allowlist_declares_expected_schemas_and_read_write_split() {
     assert!(Method::parse("shell").is_err());
     assert!(Method::parse("ui").is_err());
     assert!(Method::parse("").is_err());
+    assert!(!Method::parse("repos").expect("repos parses").needs_repo());
+    assert!(Method::parse("review").expect("review parses").needs_repo());
 }
 
 #[test]
@@ -432,6 +436,7 @@ fn validation_rejects_bad_slugs_ids_and_injected_flags() {
     assert!(argv_err("learn", json!({"history": 0})).contains("history"));
     assert!(argv_err("learn", json!({"history": "10"})).contains("integer"));
     assert!(argv_err("inbox", json!({"extra": 1})).contains("unknown parameter"));
+    assert!(argv_err("repos", json!({"extra": 1})).contains("unknown parameter"));
 
     assert_eq!(
         stdin_for("revise", json!({"target": "deploy/runbook", "body": "## Facts\n- x\n"}))
@@ -915,6 +920,49 @@ fn stub_new_methods_return_their_envelopes_and_log_argv() {
         .iter()
         .any(|argv| argv == &vec!["learn".to_string(), "--json".to_string()]));
     let _ = fs::remove_dir_all(&repo);
+}
+
+#[test]
+fn stub_repos_runs_without_a_repository() {
+    let mut env = StubEnv::new();
+    let log_dir = temp_repo("stub-repos");
+    let log = log_dir.join("argv.log");
+    env.set("ONTO_BIN", Some(&stub_path()));
+    env.set("ONTO_STUB_MODE", Some("repos_ok"));
+    env.set("ONTO_STUB_LOG", Some(log.to_string_lossy().as_ref()));
+
+    let result = onto::call_cli("repos", &json!({}), "", None);
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.exit_code, Some(0));
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.repos/1"));
+    let payload = result.payload.as_ref().expect("payload");
+    assert_eq!(payload["counts"]["total"], 0);
+    assert_eq!(payload["repos"].as_array().map(Vec::len), Some(0));
+    assert!(payload["warning"].is_null());
+
+    let missing_dir = temp_repo("stub-repos-missing");
+    let missing = missing_dir.join("gone").to_string_lossy().into_owned();
+    let result = onto::call_cli("repos", &json!({}), &missing, None);
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.repos/1"));
+
+    let logged = read_log(&log);
+    assert_eq!(logged.len(), 4);
+    assert_eq!(logged[0], vec!["--version"]);
+    assert_eq!(logged[1], vec!["repos", "--json"]);
+    assert_eq!(logged[2], vec!["--version"]);
+    assert_eq!(logged[3], vec!["repos", "--json"]);
+
+    let bad_log = log_dir.join("bad-argv.log");
+    env.set("ONTO_STUB_LOG", Some(bad_log.to_string_lossy().as_ref()));
+    let result = onto::call_cli("repos", &json!({"extra": true}), "", None);
+    assert!(!result.ok);
+    assert_eq!(result.exit_code, None);
+    assert!(result.stderr.contains("invalid request"));
+    assert!(result.stderr.contains("unknown parameter"));
+    assert!(!bad_log.exists(), "validation failure must not spawn the stub");
+    let _ = fs::remove_dir_all(&log_dir);
+    let _ = fs::remove_dir_all(&missing_dir);
 }
 
 #[test]

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useClient } from '../client';
 import { CopyButton } from '../components/CopyButton';
 import { InlineNotice } from '../components/ErrorPanel';
+import { RepoList } from '../components/RepoList';
 import type { PingResult, SettingsUpdate } from '../lib/bridge';
-import { isInitPayload } from '../lib/envelopes';
+import { isInitPayload, type ReposPayload } from '../lib/envelopes';
 import { validateSetupForm } from '../lib/forms';
+import { sortRepoEntries } from '../lib/repos';
 import type { CallOutcome } from '../lib/results';
 import { routeHref } from '../routes';
 
@@ -21,10 +23,22 @@ export function SetupPanel({
   ping,
   onSave,
   onInit,
+  repos = null,
+  reposLoading = false,
+  reposError = null,
+  currentRepo = null,
+  onOpenRepo,
+  onReloadRepos,
 }: {
   ping: PingResult | null;
   onSave: (update: SettingsUpdate) => Promise<PingResult>;
   onInit?: () => Promise<CallOutcome>;
+  repos?: ReposPayload | null;
+  reposLoading?: boolean;
+  reposError?: string | null;
+  currentRepo?: string | null;
+  onOpenRepo?: (path: string) => Promise<PingResult>;
+  onReloadRepos?: () => void;
 }) {
   const [repo, setRepo] = useState(ping?.repo ?? '');
   const [ontoBin, setOntoBin] = useState(ping?.onto_bin ?? '');
@@ -33,6 +47,8 @@ export function SetupPanel({
   const [savedOk, setSavedOk] = useState(false);
   const [initPending, setInitPending] = useState(false);
   const [initOutcome, setInitOutcome] = useState<CallOutcome | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const [openingPath, setOpeningPath] = useState<string | null>(null);
   const summaryRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -64,6 +80,20 @@ export function SetupPanel({
     setInitPending(false);
     setInitOutcome(result);
   };
+
+  const openRepo = async (path: string) => {
+    if (!onOpenRepo) return;
+    setOpeningPath(path);
+    setOpenError(null);
+    const result = await onOpenRepo(path);
+    setOpeningPath(null);
+    if (!result.ok) {
+      setOpenError(result.stderr || 'Could not open repository');
+    }
+  };
+
+  const repoEntries = repos === null ? [] : sortRepoEntries(repos.repos);
+  const current = currentRepo ?? ping?.repo ?? null;
 
   return (
     <div className="setup-panel">
@@ -107,6 +137,61 @@ export function SetupPanel({
           <InlineNotice tone="error" title="No onto CLI answered --version">
             <p>Resolution order: {RESOLUTION_ORDER}</p>
             <pre className="terminal terminal--nowrap terminal--scroll">{ping.stderr}</pre>
+          </InlineNotice>
+        )}
+      </section>
+
+      <section className="panel stack" aria-label="Installed repositories">
+        <div className="panel__head">
+          <div>
+            <p className="eyebrow">Repositories</p>
+            <h2>Installed repositories</h2>
+          </div>
+          <button
+            type="button"
+            className="btn btn--small"
+            disabled={!onReloadRepos || reposLoading}
+            onClick={() => onReloadRepos?.()}
+          >
+            Refresh list
+          </button>
+        </div>
+        <p className="field__hint">
+          Repositories initialized with <code>onto init</code>; choose one to open it.
+        </p>
+        {reposLoading && repos === null && (
+          <p className="loading" role="status" aria-busy="true">
+            Loading repositories...
+          </p>
+        )}
+        {reposError !== null && (
+          <InlineNotice tone="error" title="Could not list repositories">
+            <p>{reposError}</p>
+          </InlineNotice>
+        )}
+        {repos !== null && repos.warning !== null && (
+          <InlineNotice tone="warning" title="Repository list warning">
+            <p>{repos.warning}</p>
+          </InlineNotice>
+        )}
+        {repoEntries.length > 0 ? (
+          <RepoList
+            repos={repoEntries}
+            current={current}
+            busy={openingPath !== null}
+            onPick={(path) => {
+              void openRepo(path);
+            }}
+          />
+        ) : repos !== null && reposError === null ? (
+          <p className="field__hint">
+            No repositories registered yet. Run onto init in a repository, or type its
+            path below.
+          </p>
+        ) : null}
+        {openError !== null && (
+          <InlineNotice tone="error" title="Could not open repository">
+            <p>{openError}</p>
           </InlineNotice>
         )}
       </section>
@@ -252,8 +337,10 @@ export function SetupPanel({
           </InlineNotice>
         )}
         <p className="footer-note">
-          Only the last repository path and the CLI path are saved, in the operating system app
-          config directory — never in the repository.
+          The app saves only the last repository path and the CLI path in the operating
+          system app config directory; the installed-repositories list lives in{' '}
+          <code>repos.json</code> in the same directory and is written by the CLI (
+          <code>onto init</code>, <code>onto repos add</code>) — never in the repository.
         </p>
       </form>
     </div>
@@ -266,7 +353,17 @@ export function SetupScreen() {
     <SetupPanel
       ping={client.ping}
       onSave={client.saveSettings}
-      onInit={() => client.call('init', {})}
+      onInit={async () => {
+        const result = await client.call('init', {});
+        client.reloadRepos();
+        return result;
+      }}
+      repos={client.repos}
+      reposLoading={client.reposLoading}
+      reposError={client.reposError}
+      currentRepo={client.repo === '' ? null : client.repo}
+      onOpenRepo={client.openRepo}
+      onReloadRepos={client.reloadRepos}
     />
   );
 }

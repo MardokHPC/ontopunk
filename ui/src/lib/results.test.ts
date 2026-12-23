@@ -44,8 +44,9 @@ describe('method to expected schema map', () => {
     expect(METHOD_SCHEMAS.discard).toBe('ontopunk.discard/1');
     expect(METHOD_SCHEMAS.feedback).toBe('ontopunk.feedback/1');
     expect(METHOD_SCHEMAS.init).toBe('ontopunk.init/1');
+    expect(METHOD_SCHEMAS.repos).toBe('ontopunk.repos/1');
     expect(METHOD_SCHEMAS.learn).toBe('ontopunk.learn/1');
-    expect(Object.keys(METHOD_SCHEMAS)).toHaveLength(19);
+    expect(Object.keys(METHOD_SCHEMAS)).toHaveLength(20);
   });
 });
 
@@ -63,6 +64,27 @@ describe('exit 0 mapping', () => {
     expect(outcome.kind).toBe('ok');
     if (outcome.kind === 'ok') {
       expect(isReviewPayload(outcome.payload)).toBe(true);
+    }
+  });
+
+  it('renders the repos payload of a valid envelope', () => {
+    const reposPayload = {
+      schema: 'ontopunk.repos/1',
+      counts: { total: 1, ready: 1, missing: 0, uninitialized: 0 },
+      repos: [{ path: '/srv/alpha', name: 'alpha', state: 'ready' }],
+      warning: null,
+    };
+    const outcome = mapBridgeResult(
+      bridgeResult({
+        ok: true,
+        exit_code: 0,
+        schema: 'ontopunk.repos/1',
+        payload: reposPayload,
+      }),
+    );
+    expect(outcome.kind).toBe('ok');
+    if (outcome.kind === 'ok') {
+      expect(outcome.payload.schema).toBe('ontopunk.repos/1');
     }
   });
 

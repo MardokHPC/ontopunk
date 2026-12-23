@@ -6,12 +6,14 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { createTauriBridge, type OntoBridge, type PingResult, type SettingsUpdate } from './lib/bridge';
 import {
   isInboxPayload,
+  isReposPayload,
   isReviewPayload,
   type InboxPayload,
+  type ReposPayload,
   type ReviewPayload,
 } from './lib/envelopes';
 import { basename } from './lib/format';
-import { mapBridgeResult, type CallOutcome, type OntoMethod } from './lib/results';
+import { firstLine, mapBridgeResult, type CallOutcome, type OntoMethod } from './lib/results';
 import { parseRoute, routeHref, routeTitle, type Route } from './routes';
 import { BriefScreen } from './views/Brief';
 import { DashboardScreen } from './views/Dashboard';
@@ -37,6 +39,8 @@ export default function App() {
   const [reviewLoading, setReviewLoading] = useState(false);
   const [inboxOutcome, setInboxOutcome] = useState<CallOutcome | null>(null);
   const [inboxLoading, setInboxLoading] = useState(false);
+  const [reposOutcome, setReposOutcome] = useState<CallOutcome | null>(null);
+  const [reposLoading, setReposLoading] = useState(false);
 
   useEffect(() => {
     const onHash = () => setRoute(parseRoute(readHash()));
@@ -58,10 +62,30 @@ export default function App() {
 
   const ready = ping !== null && ping.ok && ping.repo !== null;
   const repo = ready && ping !== null && ping.repo !== null ? ping.repo : '';
+  const cliOk = ping !== null && ping.ok;
   const cliLabel =
     ping !== null && ping.ok
       ? `${ping.version ?? 'onto'} · ${ping.source ?? 'cli'}`
       : null;
+
+  // Fetch the installed-repositories list once the CLI answers (repo-less call).
+  useEffect(() => {
+    if (!cliOk) {
+      setReposOutcome(null);
+      setReposLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setReposLoading(true);
+    bridge.call('repos', {}, '').then((result) => {
+      if (cancelled) return;
+      setReposOutcome(mapBridgeResult(result));
+      setReposLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bridge, cliOk, refreshKey]);
 
   const call = useCallback(
     async (method: OntoMethod, params: Record<string, unknown> = {}): Promise<CallOutcome> => {
@@ -132,6 +156,20 @@ export default function App() {
     [bridge, ready],
   );
 
+  const openRepo = useCallback(
+    async (path: string): Promise<PingResult> => {
+      const result = await bridge.ping({ repo: path });
+      if (result.ok) {
+        setPing(result);
+        window.location.hash = routeHref({ name: 'inbox' });
+        setRoute({ name: 'inbox' });
+        setRefreshKey((value) => value + 1);
+      }
+      return result;
+    },
+    [bridge],
+  );
+
   const review: ReviewPayload | null =
     reviewOutcome !== null &&
     reviewOutcome.kind === 'ok' &&
@@ -144,12 +182,30 @@ export default function App() {
     isInboxPayload(inboxOutcome.payload)
       ? inboxOutcome.payload
       : null;
+  const repos: ReposPayload | null =
+    reposOutcome !== null &&
+    reposOutcome.kind === 'ok' &&
+    isReposPayload(reposOutcome.payload)
+      ? reposOutcome.payload
+      : null;
+  let reposError: string | null = null;
+  if (reposOutcome !== null && reposOutcome.kind !== 'ok') {
+    if (reposOutcome.kind === 'blocked') {
+      reposError = firstLine(reposOutcome.message) ?? reposOutcome.title;
+    } else {
+      reposError = firstLine(reposOutcome.message) ?? reposOutcome.message;
+    }
+  }
 
   const client = useMemo<OntoClient>(
     () => ({
       repo,
       cliLabel,
       bridge,
+      repos,
+      reposOutcome,
+      reposLoading,
+      reposError,
       inbox,
       inboxOutcome,
       inboxLoading,
@@ -157,6 +213,8 @@ export default function App() {
       reviewOutcome,
       reviewLoading,
       ping,
+      reloadRepos: refresh,
+      openRepo,
       call,
       saveSettings,
       refresh,
@@ -168,6 +226,10 @@ export default function App() {
       repo,
       cliLabel,
       bridge,
+      repos,
+      reposOutcome,
+      reposLoading,
+      reposError,
       inbox,
       inboxOutcome,
       inboxLoading,
@@ -175,6 +237,7 @@ export default function App() {
       reviewOutcome,
       reviewLoading,
       ping,
+      openRepo,
       call,
       saveSettings,
       refresh,
@@ -214,7 +277,16 @@ export default function App() {
           </div>
         </header>
         <main className="app-main" id="main-content" tabIndex={-1}>
-          <SetupPanel ping={ping} onSave={saveSettings} />
+          <SetupPanel
+            ping={ping}
+            onSave={saveSettings}
+            repos={repos}
+            reposLoading={reposLoading}
+            reposError={reposError}
+            currentRepo={ping?.repo ?? null}
+            onOpenRepo={openRepo}
+            onReloadRepos={refresh}
+          />
         </main>
       </div>
     );
@@ -265,6 +337,11 @@ export default function App() {
           activeRoute={route}
           onRefresh={refresh}
           busy={reviewLoading || inboxLoading}
+          repos={repos}
+          reposLoading={reposLoading}
+          reposError={reposError}
+          onSwitchRepo={openRepo}
+          onReloadRepos={refresh}
         />
         <main className="app-main" id="main-content" tabIndex={-1}>
           {content}

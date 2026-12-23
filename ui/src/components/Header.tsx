@@ -1,6 +1,8 @@
-import type { InboxPayload, ReviewPayload } from '../lib/envelopes';
+import type { InboxPayload, ReposPayload, ReviewPayload } from '../lib/envelopes';
 import { basename } from '../lib/format';
+import { sortRepoEntries } from '../lib/repos';
 import { NAV_ROUTES, routeHref, type Route } from '../routes';
+import { RepoList } from './RepoList';
 import { ThemeToggle } from './ThemeToggle';
 
 function ReadoutItem({
@@ -32,6 +34,11 @@ export function Header({
   activeRoute,
   onRefresh,
   busy = false,
+  repos,
+  reposLoading,
+  reposError,
+  onSwitchRepo,
+  onReloadRepos,
 }: {
   repo: string | null;
   review: ReviewPayload | null;
@@ -40,11 +47,17 @@ export function Header({
   activeRoute: Route;
   onRefresh: () => void;
   busy?: boolean;
+  repos: ReposPayload | null;
+  reposLoading: boolean;
+  reposError: string | null;
+  onSwitchRepo: (path: string) => void;
+  onReloadRepos: () => void;
 }) {
   const isActive = (item: Route): boolean =>
     item.name === activeRoute.name || (item.name === 'pages' && activeRoute.name === 'page');
   // The inbox is the landing route; the dashboard stays reachable at #/dashboard.
   const navRoutes = NAV_ROUTES;
+  const entries = repos === null ? [] : sortRepoEntries(repos.repos);
   return (
     <header className="app-header">
       <div className="app-header__band">
@@ -54,16 +67,66 @@ export function Header({
           </span>
           <span className="app-brand__name">ontopunk</span>
         </div>
-        <div className="app-repo">
-          <span className="app-repo__name">
+        <details className="repo-switcher">
+          <summary className="app-repo__name" title="Switch repository">
             {repo === null ? 'No repository open' : basename(repo)}
-          </span>
+          </summary>
           {repo !== null && (
             <span className="app-repo__path" title={repo}>
               {repo}
             </span>
           )}
-        </div>
+          <div
+            className="repo-switcher__menu"
+            onClick={(event) => {
+              const target = event.target as Element | null;
+              if (target !== null && target.closest('.repo-list__item') !== null) {
+                event.currentTarget.closest('details')?.removeAttribute('open');
+              }
+            }}
+          >
+            <p className="repo-switcher__title">Installed repositories</p>
+            {reposLoading && repos === null && (
+              <p className="repo-switcher__note" role="status">
+                Loading repositories...
+              </p>
+            )}
+            {reposError !== null && (
+              <p className="repo-switcher__error" role="alert">
+                {reposError}
+              </p>
+            )}
+            {entries.length > 0 && (
+              <RepoList
+                repos={entries}
+                current={repo}
+                onPick={onSwitchRepo}
+                busy={reposLoading}
+              />
+            )}
+            {repos !== null && entries.length === 0 && (
+              <p className="repo-switcher__note">
+                No repositories registered yet. Run onto init in a repository.
+              </p>
+            )}
+            {repos !== null && repos.warning !== null && (
+              <p className="repo-switcher__warning">{repos.warning}</p>
+            )}
+            <div className="repo-switcher__actions">
+              <button
+                type="button"
+                className="btn btn--small"
+                onClick={onReloadRepos}
+                disabled={reposLoading}
+              >
+                Refresh list
+              </button>
+              <a className="btn btn--small" href={routeHref({ name: 'setup' })}>
+                Open another folder…
+              </a>
+            </div>
+          </div>
+        </details>
         <div className="readout" data-testid="memory-state" aria-label="Memory state">
           {review === null && inbox === null ? (
             <span className="readout__unavailable">Memory state unavailable</span>

@@ -27,11 +27,16 @@ MAX_TITLE_LENGTH = 200
 ROLE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._@/+-]*$")
 
 UI_BIN_ENV = "ONTOPUNK_UI_BIN"
-UI_BIN_NAME = "ontopunk-desktop.exe" if os.name == "nt" else "ontopunk-desktop"
+UI_IS_WINDOWS = os.name == "nt"
+UI_BIN_NAME = "ontopunk-desktop.exe" if UI_IS_WINDOWS else "ontopunk-desktop"
+UI_INSTALLED_ENV = "LOCALAPPDATA"
+UI_INSTALLED_SUBDIR = "ontopunk"
 UI_PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 UI_NOT_FOUND_MESSAGE = (
     "desktop app binary not found; build it from ui/ with `npm ci` then "
-    "`npm run tauri build -- --no-bundle`, or set ONTOPUNK_UI_BIN to the binary path"
+    "`npm run tauri build -- --no-bundle`, install the Windows NSIS bundle "
+    "(%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe), or set ONTOPUNK_UI_BIN "
+    "to the binary path"
 )
 
 
@@ -122,8 +127,21 @@ def inbox(root):
     return inbox_mod.inbox(root)
 
 
+def _installed_ui_binary(env_map):
+    """Return the Windows per-user NSIS install path when it exists."""
+    if not UI_IS_WINDOWS:
+        return None
+    local_appdata = env_map.get(UI_INSTALLED_ENV)
+    if not local_appdata:
+        return None
+    candidate = Path(local_appdata).joinpath(UI_INSTALLED_SUBDIR, UI_BIN_NAME)
+    if candidate.is_file():
+        return str(candidate)
+    return None
+
+
 def resolve_ui_binary(package_root=None, env=None, which=None):
-    """Resolve the desktop binary: ONTOPUNK_UI_BIN, PATH, then repo build."""
+    """Resolve the desktop binary: ONTOPUNK_UI_BIN, PATH, Windows install, repo build."""
     env_map = os.environ if env is None else env
     which_func = shutil.which if which is None else which
     configured = env_map.get(UI_BIN_ENV)
@@ -132,6 +150,9 @@ def resolve_ui_binary(package_root=None, env=None, which=None):
     on_path = which_func("ontopunk-desktop")
     if on_path:
         return on_path
+    installed = _installed_ui_binary(env_map)
+    if installed:
+        return installed
     root = Path(package_root) if package_root is not None else UI_PACKAGE_ROOT
     candidate = root.joinpath(
         "ui", "src-tauri", "target", "release", UI_BIN_NAME
@@ -169,7 +190,7 @@ def launch_ui(repo=None, package_root=None):
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
     }
-    if os.name == "nt":
+    if UI_IS_WINDOWS:
         flags = getattr(subprocess, "DETACHED_PROCESS", 0)
         flags |= getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         kwargs["creationflags"] = flags

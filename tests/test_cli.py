@@ -191,7 +191,10 @@ class HelpAndUsageTests(unittest.TestCase):
         missing_bin = os.path.join(parent, "missing-desktop")
         empty_root = Path(parent) / "empty-package-root"
         empty_root.mkdir()
-        with mock.patch.dict(os.environ, {"ONTOPUNK_UI_BIN": missing_bin}):
+        with mock.patch.dict(
+            os.environ,
+            {"ONTOPUNK_UI_BIN": missing_bin, "LOCALAPPDATA": str(empty_root)},
+        ):
             with mock.patch.object(service, "UI_PACKAGE_ROOT", empty_root):
                 with mock.patch.object(service.shutil, "which", return_value=None):
                     with mock.patch.object(service.subprocess, "Popen") as popen:
@@ -202,6 +205,7 @@ class HelpAndUsageTests(unittest.TestCase):
         self.assertIn("npm ci", err)
         self.assertIn("npm run tauri build -- --no-bundle", err)
         self.assertIn("ONTOPUNK_UI_BIN", err)
+        self.assertIn("%LOCALAPPDATA%", err)
         popen.assert_not_called()
 
     def test_ui_spawn_failure_exits_2(self):
@@ -269,6 +273,130 @@ class HelpAndUsageTests(unittest.TestCase):
                 which=lambda name: None,
             )
         )
+
+    def test_resolve_ui_binary_prefers_installed_windows_app(self):
+        temp = Path(support.make_temp_dir(self))
+        package_root = temp / "package"
+        build_bin = (
+            package_root
+            / "ui"
+            / "src-tauri"
+            / "target"
+            / "release"
+            / service.UI_BIN_NAME
+        )
+        build_bin.parent.mkdir(parents=True)
+        build_bin.write_bytes(b"x")
+        local_appdata = temp / "localappdata"
+        installed_bin = local_appdata / "ontopunk" / service.UI_BIN_NAME
+        installed_bin.parent.mkdir(parents=True)
+        installed_bin.write_bytes(b"x")
+        env_bin = temp / "env-desktop"
+        env_bin.write_bytes(b"x")
+        path_bin = str(temp / "path-desktop")
+        with mock.patch.object(service, "UI_IS_WINDOWS", True):
+            self.assertEqual(
+                service.resolve_ui_binary(
+                    package_root=package_root,
+                    env={
+                        "ONTOPUNK_UI_BIN": str(env_bin),
+                        "LOCALAPPDATA": str(local_appdata),
+                    },
+                    which=lambda name: path_bin,
+                ),
+                str(env_bin),
+            )
+            self.assertEqual(
+                service.resolve_ui_binary(
+                    package_root=package_root,
+                    env={"LOCALAPPDATA": str(local_appdata)},
+                    which=lambda name: path_bin,
+                ),
+                path_bin,
+            )
+            self.assertEqual(
+                service.resolve_ui_binary(
+                    package_root=package_root,
+                    env={"LOCALAPPDATA": str(local_appdata)},
+                    which=lambda name: None,
+                ),
+                str(installed_bin),
+            )
+
+    def test_resolve_ui_binary_installed_requires_localappdata(self):
+        temp = Path(support.make_temp_dir(self))
+        package_root = temp / "package"
+        build_bin = (
+            package_root
+            / "ui"
+            / "src-tauri"
+            / "target"
+            / "release"
+            / service.UI_BIN_NAME
+        )
+        build_bin.parent.mkdir(parents=True)
+        build_bin.write_bytes(b"x")
+        local_appdata = temp / "localappdata"
+        installed_bin = local_appdata / "ontopunk" / service.UI_BIN_NAME
+        installed_bin.parent.mkdir(parents=True)
+        installed_bin.write_bytes(b"x")
+        missing_local = temp / "no-localappdata"
+        missing_local.mkdir()
+        with mock.patch.object(service, "UI_IS_WINDOWS", True):
+            for env in (
+                {},
+                {"LOCALAPPDATA": ""},
+                {"LOCALAPPDATA": str(missing_local)},
+            ):
+                with self.subTest(env=env):
+                    self.assertEqual(
+                        service.resolve_ui_binary(
+                            package_root=package_root,
+                            env=env,
+                            which=lambda name: None,
+                        ),
+                        str(build_bin),
+                    )
+            self.assertEqual(
+                service._installed_ui_binary(
+                    {"LOCALAPPDATA": str(local_appdata)}
+                ),
+                str(installed_bin),
+            )
+            self.assertIsNone(service._installed_ui_binary({}))
+            self.assertIsNone(service._installed_ui_binary({"LOCALAPPDATA": ""}))
+
+    def test_resolve_ui_binary_installed_step_is_windows_only(self):
+        temp = Path(support.make_temp_dir(self))
+        package_root = temp / "package"
+        build_bin = (
+            package_root
+            / "ui"
+            / "src-tauri"
+            / "target"
+            / "release"
+            / service.UI_BIN_NAME
+        )
+        build_bin.parent.mkdir(parents=True)
+        build_bin.write_bytes(b"x")
+        local_appdata = temp / "localappdata"
+        installed_bin = local_appdata / "ontopunk" / service.UI_BIN_NAME
+        installed_bin.parent.mkdir(parents=True)
+        installed_bin.write_bytes(b"x")
+        with mock.patch.object(service, "UI_IS_WINDOWS", False):
+            self.assertEqual(
+                service.resolve_ui_binary(
+                    package_root=package_root,
+                    env={"LOCALAPPDATA": str(local_appdata)},
+                    which=lambda name: None,
+                ),
+                str(build_bin),
+            )
+            self.assertIsNone(
+                service._installed_ui_binary(
+                    {"LOCALAPPDATA": str(local_appdata)}
+                )
+            )
 
 
 class ExamplesMiniCliTests(unittest.TestCase):

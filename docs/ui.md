@@ -1,4 +1,4 @@
-# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5), 2.0.1 release asset
+# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5), 2.0.1 and 2.1.0 release assets
 
 **Status: v2.0.0 was released on 2026-12-22 (tag `v2.0.0`, GitHub release,
 green CI on the tagged commit, owner go; version bumped, tests green, unsigned
@@ -12,9 +12,11 @@ v1.0.0 M8 app shipped on 2026-12-21 (owner visual sign-off, tag `v1.0.0`); the
 11 v2 screenshots were refreshed on 2026-12-22 from the 2.0.1 build (same file
 names, neutral checkout path) and the v2 inbox owner visual check was given on
 2026-12-22 (the v1 screenshots in `showcase/screenshots/` remain v1
-history). Version 2.1.0 is prepared on main (not tagged or released): it adds
-the CLI-owned user-level repository registry and the repository selector in
-the desktop app.**
+history). Version 2.1.0 was released on 2026-12-23 (tag `v2.1.0` at `25fee9e`
+with green CI and the GitHub release "ontopunk v2.1.0" carrying the unsigned
+Windows NSIS installer `ontopunk_2.1.0_x64-setup.exe`, 1,329,181 bytes, as an
+asset); it adds the CLI-owned user-level repository registry and the
+repository selector in the desktop app.**
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
@@ -164,9 +166,11 @@ they drift.
 - Builds are unsigned: the Windows NSIS installer is the only bundle target,
   with no code signing, notarization, auto-update, accounts, multi-user or
   remote access. The GitHub release carries the unsigned Windows NSIS
-  installer as a release asset (`ontopunk_2.0.1_x64-setup.exe` for 2.0.1); the
-  CI `ontopunk-windows-nsis` artifact remains. The v2.0.0 installer asset was
-  attached to the old release separately.
+  installer as a release asset (`ontopunk_2.0.1_x64-setup.exe` for 2.0.1;
+  `ontopunk_2.1.0_x64-setup.exe` for 2.1.0, 1,329,181 bytes, from the CI
+  `ui-bundle` artifact on the tagged commit); the CI `ontopunk-windows-nsis`
+  artifact remains. The v2.0.0 installer asset was attached to the old release
+  separately.
 
 ### Verification (measured)
 
@@ -181,14 +185,16 @@ they drift.
   JS 601.45 kB (186.16 kB gzip).
 - Rust (2.1.0): `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK
   (9 unit + 21 integration); `cargo check --manifest-path
-  src-tauri/Cargo.toml` OK. The executable and installer sizes below are from
-  the v2.0.0 build (no 2.1.0 bundle was built): `npm run tauri build --
-  --no-bundle` writes the unsigned executable
+  src-tauri/Cargo.toml` OK. No local 2.1.0 bundle was built: the 2.1.0 NSIS
+  installer comes from the CI `ui-bundle` job on the tagged commit
+  (`ontopunk_2.1.0_x64-setup.exe`, 1,329,181 bytes / 1.27 MiB). The
+  executable size is still the v2.0.0 build measurement: `npm run tauri build
+  -- --no-bundle` writes the unsigned executable
   (`ui/src-tauri/target/release/ontopunk-desktop.exe`, 3,403,264 bytes / 3.40
-  MB); `npm run tauri build` writes the unsigned NSIS installer
-  `ui/src-tauri/target/release/bundle/nsis/ontopunk_2.0.0_x64-setup.exe`
-  (1.27 MiB / 1,327,379 bytes) on Windows; the v1.0.0 build was an unsigned
-  executable about 3.39 MB.
+  MB); `npm run tauri build` writes the unsigned NSIS installer under
+  `ui/src-tauri/target/release/bundle/nsis/` (`ontopunk_2.0.0_x64-setup.exe`
+  was the v2.0.0 build, 1.27 MiB / 1,327,379 bytes) on Windows; the v1.0.0
+  build was an unsigned executable about 3.39 MB.
 - CI: the `ui` job in `.github/workflows/ci.yml` (ubuntu-22.04, Node 26,
   pinned Rust, `webkit2gtk-4.1` and Tauri build packages) runs `npm ci`,
   `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
@@ -198,9 +204,11 @@ they drift.
   `ontopunk-windows-nsis` artifact; the workflow itself has no signing or
   release step (the release asset is attached separately). The workflow runs
   on GitHub; the first full run passed on 2026-12-21.
-- Release asset: the GitHub release for 2.0.1 carries the unsigned NSIS
-  installer `ontopunk_2.0.1_x64-setup.exe` (1,328,105 bytes; released
-  2026-12-22); the installer size above was measured on the v2.0.0 build.
+- Release asset: the GitHub release for 2.1.0 carries the unsigned NSIS
+  installer `ontopunk_2.1.0_x64-setup.exe` (1,329,181 bytes; released
+  2026-12-23, from the CI `ui-bundle` artifact of the tagged run); the 2.0.1
+  release carries `ontopunk_2.0.1_x64-setup.exe` (1,328,105 bytes; released
+  2026-12-22). The executable size above was measured on the v2.0.0 build.
 - Owner visual sign-off: **v1.0.0 given** (2026-12-21); **v2.0.0 inbox
   given** (2026-12-22; the 11 v2 screenshots were refreshed 2026-12-22 from
   the 2.0.1 build). The 2.1.0 repository selector has **no visual sign-off and
@@ -532,12 +540,14 @@ Measured on the Windows development machine:
   JS 601.45 kB / 186.16 kB gzip).
 - Rust (2.1.0): `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK
   (9 unit + 21 integration); `cargo check --manifest-path
-  src-tauri/Cargo.toml` OK. The executable/installer sizes below are from the
-  v2.0.0 build (no 2.1.0 bundle was built): `npm run tauri build -- --no-bundle`
-  writes the unsigned executable (3,403,264 bytes / 3.40 MB); `npm run tauri
-  build` writes the unsigned NSIS installer
-  `ui/src-tauri/target/release/bundle/nsis/ontopunk_2.0.0_x64-setup.exe`
-  (1.27 MiB / 1,327,379 bytes) on Windows.
+  src-tauri/Cargo.toml` OK. No local 2.1.0 bundle was built: the 2.1.0 NSIS
+  installer comes from the CI `ui-bundle` job on the tagged commit
+  (`ontopunk_2.1.0_x64-setup.exe`, 1,329,181 bytes / 1.27 MiB). The
+  executable size is still the v2.0.0 build measurement: `npm run tauri build
+  -- --no-bundle` writes the unsigned executable (3,403,264 bytes / 3.40 MB);
+  `npm run tauri build` writes the unsigned NSIS installer under
+  `ui/src-tauri/target/release/bundle/nsis/` (`ontopunk_2.0.0_x64-setup.exe`
+  was the v2.0.0 build, 1.27 MiB / 1,327,379 bytes) on Windows.
 - CI: the `ui` job in `.github/workflows/ci.yml` runs `npm ci`,
   `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
   `cargo check` and `npm run tauri build -- --no-bundle` on `ubuntu-22.04`
@@ -553,4 +563,9 @@ Measured on the Windows development machine:
   tag `v2.0.1` at `7e1cb37` with green CI and the GitHub release "ontopunk
   v2.0.1" whose assets carry the unsigned NSIS installer
   `ontopunk_2.0.1_x64-setup.exe` (1,328,105 bytes); the CLI adds `onto
-  install-chat`.
+  install-chat`. Version `2.1.0` was released on 2026-12-23: tag `v2.1.0` at
+  `25fee9e` with green CI on the tagged commit and on main, and the GitHub
+  release "ontopunk v2.1.0" whose assets carry the unsigned NSIS installer
+  `ontopunk_2.1.0_x64-setup.exe` (1,329,181 bytes, from the CI `ui-bundle`
+  artifact of the tagged run); it adds the repository selector, `onto repos`
+  and the user-level `repos.json` registry.

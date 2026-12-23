@@ -9,11 +9,16 @@ was released on 2026-12-22 (tag `v2.0.0` and the GitHub release, with green CI
 on the tagged commit, owner go). Version `2.0.1` was released on 2026-12-22
 (tag `v2.0.1` on a commit with green CI, and the GitHub release "ontopunk
 v2.0.1" with the unsigned Windows NSIS installer
-`ontopunk_2.0.1_x64-setup.exe` as an asset).
+`ontopunk_2.0.1_x64-setup.exe` as an asset). Version `2.1.0` was released on
+2026-12-23 (tag `v2.1.0` on a commit with green CI, and the GitHub release
+"ontopunk v2.1.0" with the unsigned Windows NSIS installer
+`ontopunk_2.1.0_x64-setup.exe` as an asset).
 
 ## [2.1.0] - 2026-12-23
 
-Prepared on 2026-12-23; not tagged or released yet.
+Released on 2026-12-23: tag `v2.1.0` at `25fee9e` with green CI and the
+GitHub release carrying the unsigned Windows installer asset
+`ontopunk_2.1.0_x64-setup.exe` (1,329,181 bytes).
 
 ### Added
 

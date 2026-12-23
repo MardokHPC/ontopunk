@@ -261,6 +261,7 @@ class RootFileTests(unittest.TestCase):
             "onto install-chat",
             "onto repos",
             "ontopunk_2.0.1_x64-setup.exe",
+            "ontopunk_2.1.0_x64-setup.exe",
             "showcase/17-repo-selector.md",
             "510 unittest tests OK",
             "188 Vitest tests in 13 files",
@@ -295,11 +296,30 @@ class RootFileTests(unittest.TestCase):
             "aria-disabled",
             "510",
             "188",
+            "Version 2.1.0 was released on 2026-12-23",
+            "ontopunk_2.1.0_x64-setup.exe",
+            "1,329,181 bytes",
         ):
             self.assertIn(needle, ui)
         showcase = self.read("showcase/README.md")
         self.assertIn("17-repo-selector.md", showcase)
-        self.assertTrue((support.ROOT / "showcase" / "17-repo-selector.md").is_file())
+        showcase_entry = support.ROOT / "showcase" / "17-repo-selector.md"
+        self.assertTrue(showcase_entry.is_file())
+        entry_text = " ".join(showcase_entry.read_text(encoding="utf-8").split())
+        for needle in (
+            "released on 2026-12-23",
+            "tag `v2.1.0` at `25fee9e`",
+            "ontopunk_2.1.0_x64-setup.exe",
+            "1,329,181 bytes",
+        ):
+            self.assertIn(needle, entry_text)
+        for needle in (
+            "version 2.1.0 released 2026-12-23",
+            "tag `v2.1.0` at `25fee9e`",
+            "ontopunk_2.1.0_x64-setup.exe",
+            "1,329,181 bytes",
+        ):
+            self.assertIn(needle, showcase)
         license_text = self.read("LICENSE")
         self.assertIn("MIT License", license_text)
         holder = "Tai" + "ola " + "Simo" + "ne (MardokHPC)"
@@ -316,8 +336,15 @@ class RootFileTests(unittest.TestCase):
             "### Migration from 1.0.0",
         ):
             self.assertIn(needle, changelog)
-        self.assertIn("Prepared on 2026-12-23; not tagged or released yet", " ".join(changelog.split()))
-        self.assertIn("never wrote `.git/hooks`", " ".join(changelog.split()))
+        compact_changelog = " ".join(changelog.split())
+        self.assertIn(
+            "Released on 2026-12-23: tag `v2.1.0` at `25fee9e` with green CI and "
+            "the GitHub release carrying the unsigned Windows installer asset "
+            "`ontopunk_2.1.0_x64-setup.exe` (1,329,181 bytes).",
+            compact_changelog,
+        )
+        self.assertIn("Version `2.1.0` was released on 2026-12-23", compact_changelog)
+        self.assertIn("never wrote `.git/hooks`", compact_changelog)
         self.assertIn("# Contributing", self.read("CONTRIBUTING.md"))
         self.assertIn("docs/chat.md", self.read("CONTRIBUTING.md"))
         for rel in ("docs/format.md", "docs/freshness.md", "docs/ranking.md"):
@@ -333,6 +360,23 @@ class RootFileTests(unittest.TestCase):
         self.assertIn("16-desktop-inbox.png", readme)
         self.assertNotIn("15-desktop-", readme)
         self.assertNotIn("not released yet", readme)
+        self.assertIn("`v2.1.0` was released on 2026-12-23", readme)
+        self.assertIn("`v2.1.0` (2026-12-23)", readme)
+        self.assertIn("ontopunk_2.1.0_x64-setup.exe", readme)
+        self.assertIn("1,329,181 bytes", readme)
+        for rel in (
+            "README.md",
+            "CHANGELOG.md",
+            "docs/ui.md",
+            "docs/contracts.md",
+            "showcase/README.md",
+            "showcase/17-repo-selector.md",
+        ):
+            text = " ".join(self.read(rel).split())
+            self.assertNotIn("not tagged or released yet", text, rel)
+            self.assertNotIn("prepared on main (not tagged or released)", text, rel)
+            self.assertNotIn("prepared on `main` (not tagged", text, rel)
+            self.assertNotIn("version 2.1.0 prepared (not tagged/released)", text, rel)
 
     def assert_ui_release_contract(self):
         package = json.loads(self.read("ui/package.json"))

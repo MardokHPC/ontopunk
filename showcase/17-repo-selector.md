@@ -1,8 +1,11 @@
-# 17 — v2.1.0 preparation: repository selector and `onto repos`
+# 17 — v2.1.0: repository selector and `onto repos`
 
-Date: 2026-12-23. State: version `2.1.0` prepared on `main` (not tagged, not
-pushed, no GitHub release); four local commits through the pre-commit hook
-(three for the 2.1.0 preparation plus one follow-up fix commit).
+Date: 2026-12-23. State: version `2.1.0` released on 2026-12-23 (tag `v2.1.0`
+at `25fee9e`, green CI on the tagged commit and on main, GitHub release
+"ontopunk v2.1.0" with the unsigned NSIS installer asset
+`ontopunk_2.1.0_x64-setup.exe`, 1,329,181 bytes); four local commits through
+the pre-commit hook (three for the 2.1.0 preparation plus one follow-up fix
+commit).
 
 The owner asked for an intuitive selector listing the repositories where
 ontopunk is installed (scaffolded by `onto init`), so the desktop app can
@@ -113,8 +116,10 @@ choose which repository it is looking at.
   `npm run build` OK (CSS 58.44 kB, JS 601.45 kB / 186.16 kB gzip);
   `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK (9 unit + 21
   integration); `cargo check --manifest-path src-tauri/Cargo.toml` OK.
-- Scope: no tag, push or GitHub release; no 2.1.0 installer or `--no-bundle`
-  executable was built (installer sizes in docs remain the v2.0.0 build); no
+- Scope at preparation: no tag, push or GitHub release yet; no local 2.1.0
+  installer or `--no-bundle` executable was built (the 2.1.0 installer comes
+  from the CI `ui-bundle` artifact of the tagged run: `ontopunk_2.1.0_x64-setup.exe`,
+  1,329,181 bytes; the executable size in docs remains the v2.0.0 build); no
   visual sign-off for the selector (SSR markup tests plus pure helper tests;
   outside-click/Escape closing and live `openRepo` wiring remain manual).
 
@@ -124,7 +129,8 @@ choose which repository it is looking at.
 - `20a38a0` `ui: add the repository selector to the desktop app and bridge`
 - `54413c9` release-prep commit: version 2.1.0, badge, docs, README, CHANGELOG,
   showcase entry 17 and `tests/test_repo_files.py`
-- follow-up fix commit on top of `54413c9`: serialized registry writes with
-  lock + unique temp files, absolute `ONTOPUNK_CONFIG_DIR`, selector path
-  normalization, `aria-disabled` entries, header error/close behaviour and the
-  pure `planRepoOpen` helper
+- `25fee9e` follow-up fix commit on top of `54413c9`: serialized registry
+  writes with lock + unique temp files, absolute `ONTOPUNK_CONFIG_DIR`,
+  selector path normalization, `aria-disabled` entries, header error/close
+  behaviour and the pure `planRepoOpen` helper; tagged `v2.1.0` and released
+  on 2026-12-23

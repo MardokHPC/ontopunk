@@ -89,15 +89,23 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 
 1. `ONTOPUNK_UI_BIN` when it names an existing file;
 2. `ontopunk-desktop` (`.exe` on Windows) on `PATH`;
-3. the repository build `ui/src-tauri/target/release/ontopunk-desktop(.exe)`
+3. on Windows only, the per-user NSIS install
+   `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe` when `LOCALAPPDATA` is set
+   and the file exists (a missing or empty `LOCALAPPDATA` skips this step
+   silently);
+4. the repository build `ui/src-tauri/target/release/ontopunk-desktop(.exe)`
    relative to the ontopunk package root.
 
-With `--repo PATH`, `PATH` must be an existing directory; it is resolved to an
-absolute path and passed as `--repo <path>`. Without `--repo`, no repository
-argument is passed. If the binary is not found, the command exits 2 with build
-instructions (`npm ci` then `npm run tauri build -- --no-bundle`, or set
-`ONTOPUNK_UI_BIN`); an invalid `--repo` or spawn failure also exits 2 with
-stderr `onto: <message>` and empty stdout. `--json` is not accepted.
+The installed-app step is Windows-only (the NSIS installer installs per user
+and does not put the app on `PATH`); macOS and Linux have no verified install
+path yet and keep the order env, `PATH`, repository build. With `--repo PATH`,
+`PATH` must be an existing directory; it is resolved to an absolute path and
+passed as `--repo <path>`. Without `--repo`, no repository argument is passed.
+If the binary is not found, the command exits 2 with build instructions
+(`npm ci` then `npm run tauri build -- --no-bundle`), the per-user Windows
+install location, or `ONTOPUNK_UI_BIN`; an invalid `--repo` or spawn failure
+also exits 2 with stderr `onto: <message>` and empty stdout. `--json` is not
+accepted.
 
 ### `onto repos`
 

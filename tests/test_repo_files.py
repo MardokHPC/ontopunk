@@ -18,7 +18,7 @@ class RootFileTests(unittest.TestCase):
             'requires = ["setuptools>=61"]',
             'build-backend = "setuptools.build_meta"',
             'name = "ontopunk"',
-            'version = "2.1.0"',
+            'version = "2.1.1"',
             'requires-python = ">=3.8"',
             "dependencies = []",
             'onto = "ontopunk.cli.main:main"',
@@ -32,13 +32,13 @@ class RootFileTests(unittest.TestCase):
         import ontopunk
         from ontopunk.cli.main import main
 
-        self.assertEqual(ontopunk.__version__, "2.1.0")
+        self.assertEqual(ontopunk.__version__, "2.1.1")
         self.assertTrue(callable(main))
         main_module = self.read("ontopunk/__main__.py")
         self.assertIn("from ontopunk.cli.main import main", main_module)
         self.assertIn("sys.exit(main())", main_module)
         init_text = self.read("ontopunk/__init__.py")
-        self.assertIn('__version__ = "2.1.0"', init_text)
+        self.assertIn('__version__ = "2.1.1"', init_text)
 
     def test_gitignore_entries(self):
         lines = [line.strip() for line in self.read(".gitignore").split("\n")]
@@ -183,6 +183,8 @@ class RootFileTests(unittest.TestCase):
             "cannot lock repos.json: timed out",
             "ONTOPUNK_UI_BIN",
             "ontopunk-desktop",
+            "%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe",
+            "Windows-only",
             "npm run tauri build -- --no-bundle",
         ):
             self.assertIn(needle, text)
@@ -233,7 +235,7 @@ class RootFileTests(unittest.TestCase):
             "dependencies-0.svg",
             "no-network-in-checks.svg",
             "mit.svg",
-            "version-2-1-0.svg",
+            "version-2-1-1.svg",
         )
         for name in badges:
             self.assertIn("assets/badges/" + name, readme)
@@ -241,7 +243,10 @@ class RootFileTests(unittest.TestCase):
         self.assertFalse(
             (support.ROOT / "assets" / "badges" / "version-2-0-1.svg").exists()
         )
-        self.assertIn("version-2-1-0.svg", readme)
+        self.assertFalse(
+            (support.ROOT / "assets" / "badges" / "version-2-1-0.svg").exists()
+        )
+        self.assertIn("version-2-1-1.svg", readme)
         for needle in (
             "## What it is / What it is not",
             "## The loop",
@@ -257,13 +262,14 @@ class RootFileTests(unittest.TestCase):
             "v2.0.0",
             "v2.0.1",
             "2.1.0",
+            "2.1.1",
             "docs/chat.md",
             "onto install-chat",
             "onto repos",
             "ontopunk_2.0.1_x64-setup.exe",
             "ontopunk_2.1.0_x64-setup.exe",
             "showcase/17-repo-selector.md",
-            "510 unittest tests OK",
+            "513 unittest tests OK",
             "188 Vitest tests in 13 files",
             "30 Rust tests (9 unit + 21 integration)",
         ):
@@ -294,9 +300,12 @@ class RootFileTests(unittest.TestCase):
             "20-method allowlist",
             "planRepoOpen",
             "aria-disabled",
-            "510",
+            "513",
             "188",
+            "Launcher (`onto ui`)",
+            "%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe",
             "Version 2.1.0 was released on 2026-12-23",
+            "Version 2.1.1 is prepared on main",
             "ontopunk_2.1.0_x64-setup.exe",
             "1,329,181 bytes",
         ):
@@ -311,6 +320,9 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.1.0` at `25fee9e`",
             "ontopunk_2.1.0_x64-setup.exe",
             "1,329,181 bytes",
+            "Follow-up (2026-12-24, v2.1.1 prepared)",
+            "not tagged or released yet",
+            "%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe",
         ):
             self.assertIn(needle, entry_text)
         for needle in (
@@ -318,6 +330,7 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.1.0` at `25fee9e`",
             "ontopunk_2.1.0_x64-setup.exe",
             "1,329,181 bytes",
+            "2.1.1 prepared 2026-12-24",
         ):
             self.assertIn(needle, showcase)
         license_text = self.read("LICENSE")
@@ -329,6 +342,8 @@ class RootFileTests(unittest.TestCase):
         for needle in (
             "# Changelog",
             "Keep a Changelog",
+            "## [2.1.1] - 2026-12-24",
+            "Prepared on 2026-12-24; not tagged or released yet.",
             "## [2.1.0]",
             "## [2.0.1]",
             "## [2.0.0]",
@@ -337,6 +352,11 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, changelog)
         compact_changelog = " ".join(changelog.split())
+        self.assertIn(
+            "Version `2.1.1` is prepared on main on 2026-12-24 (not tagged or "
+            "released yet)",
+            compact_changelog,
+        )
         self.assertIn(
             "Released on 2026-12-23: tag `v2.1.0` at `25fee9e` with green CI and "
             "the GitHub release carrying the unsigned Windows installer asset "
@@ -364,6 +384,11 @@ class RootFileTests(unittest.TestCase):
         self.assertIn("`v2.1.0` (2026-12-23)", readme)
         self.assertIn("ontopunk_2.1.0_x64-setup.exe", readme)
         self.assertIn("1,329,181 bytes", readme)
+        self.assertIn(
+            "Version 2.1.1 is prepared on main (not tagged or released): "
+            "`onto ui` finds the Windows installed app before the repository build.",
+            readme,
+        )
         for rel in (
             "README.md",
             "CHANGELOG.md",
@@ -373,14 +398,13 @@ class RootFileTests(unittest.TestCase):
             "showcase/17-repo-selector.md",
         ):
             text = " ".join(self.read(rel).split())
-            self.assertNotIn("not tagged or released yet", text, rel)
-            self.assertNotIn("prepared on main (not tagged or released)", text, rel)
-            self.assertNotIn("prepared on `main` (not tagged", text, rel)
             self.assertNotIn("version 2.1.0 prepared (not tagged/released)", text, rel)
+            self.assertNotIn("2.1.0 prepared on main", text, rel)
+            self.assertNotIn("version 2.1.1 prepared (not tagged/released)", text, rel)
 
     def assert_ui_release_contract(self):
         package = json.loads(self.read("ui/package.json"))
-        self.assertEqual(package["version"], "2.1.0")
+        self.assertEqual(package["version"], "2.1.1")
         self.assertEqual(package["engines"]["node"], ">=26 <27")
         dependencies = {
             "@tauri-apps/api": "2.13.0",
@@ -403,10 +427,10 @@ class RootFileTests(unittest.TestCase):
         for version in list(dependencies.values()) + list(dev_dependencies.values()):
             self.assertFalse(version.startswith(("^", "~")), version)
         lock = json.loads(self.read("ui/package-lock.json"))
-        self.assertEqual(lock["version"], "2.1.0")
-        self.assertEqual(lock["packages"][""]["version"], "2.1.0")
+        self.assertEqual(lock["version"], "2.1.1")
+        self.assertEqual(lock["packages"][""]["version"], "2.1.1")
         cargo_toml = self.read("ui/src-tauri/Cargo.toml")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.1.0"', cargo_toml)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.1.1"', cargo_toml)
         for needle in (
             'tauri = { version = "=2.13.1"',
             'tauri-build = { version = "=2.8.1"',
@@ -415,13 +439,13 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, cargo_toml)
         cargo_lock = self.read("ui/src-tauri/Cargo.lock")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.1.0"', cargo_lock)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.1.1"', cargo_lock)
         toolchain = self.read("ui/src-tauri/rust-toolchain.toml")
         self.assertIn('channel = "1.99.0"', toolchain)
         capabilities = json.loads(self.read("ui/src-tauri/capabilities/default.json"))
         self.assertEqual(capabilities["permissions"], ["core:default"])
         tauri = json.loads(self.read("ui/src-tauri/tauri.conf.json"))
-        self.assertEqual(tauri["version"], "2.1.0")
+        self.assertEqual(tauri["version"], "2.1.1")
         self.assertEqual(tauri["bundle"]["active"], True)
         self.assertEqual(tauri["bundle"]["targets"], ["nsis"])
         self.assertEqual(

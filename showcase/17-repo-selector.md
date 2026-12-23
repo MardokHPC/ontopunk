@@ -134,3 +134,41 @@ choose which repository it is looking at.
   selector path normalization, `aria-disabled` entries, header error/close
   behaviour and the pure `planRepoOpen` helper; tagged `v2.1.0` and released
   on 2026-12-23
+
+## Follow-up (2026-12-24, v2.1.1 prepared)
+
+After the v2.1.0 release the owner reported that `onto ui` on Windows opened
+the old Setup screen without the 2.1.0 repository selector. The launcher
+resolved `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on `PATH`, then the
+repository build `ui/src-tauri/target/release/ontopunk-desktop.exe`; a stale
+development build there shadowed the app installed per user by the NSIS
+installer at `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe`, because the
+installer does not put the app on `PATH`.
+
+Version 2.1.1 is prepared on 2026-12-24 on main (not tagged or released yet):
+`resolve_ui_binary` now tries `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on
+`PATH`, then on Windows the per-user NSIS install
+`%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe` when `LOCALAPPDATA` is set and
+the file exists (missing or empty `LOCALAPPDATA` skips the step silently), and
+only then the repository build; macOS and Linux have no verified install path
+yet and keep the env, `PATH`, repository-build order. The not-found message
+now also mentions the installed location, and the version manifests and badge
+move to 2.1.1 (`assets/badges/version-2-1-1.svg` replaces
+`version-2-1-0.svg`). New unit tests isolate `LOCALAPPDATA`, the package root
+and `PATH` so the machine's real installed app and repository build never
+affect the result: env override wins, `PATH` wins over the installed app, the
+installed app wins over the repository build, missing/empty `LOCALAPPDATA`
+falls through, and the installed step is Windows-only.
+
+Verification on 2026-12-24: `python -m compileall -q ontopunk tests` OK;
+`python tests/check_repo.py` OK; `python -m unittest discover -s tests -p
+"test_*.py"` 513 tests OK (Python 3.14.8, one symlink test skipped); `python
+-m ontopunk check` -> `check ok`, `no lint findings, no info` (dogfood pages
+`ranking/relevance` and `cli/exit-codes` re-certified); `python
+tests/bench_brief.py` and `python tests/bench_agent_score.py` OK; UI `npm run
+typecheck`, `npm test` (188 Vitest tests in 13 files), `npm run build` OK;
+`cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK and `cargo
+check` OK. Commit `3e64005` carries the fix, tests and dogfood
+re-certification; the release-prep commit carries version 2.1.1, the badge,
+docs, CHANGELOG and this follow-up. No tag, push, GitHub release or 2.1.1
+installer was produced; the lead handles release separately.

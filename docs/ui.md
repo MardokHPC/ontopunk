@@ -1,4 +1,4 @@
-# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5), 2.0.1 and 2.1.0 release assets
+# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5), 2.0.1 and 2.1.0 release assets, 2.1.1 prepared
 
 **Status: v2.0.0 was released on 2026-12-22 (tag `v2.0.0`, GitHub release,
 green CI on the tagged commit, owner go; version bumped, tests green, unsigned
@@ -16,7 +16,10 @@ history). Version 2.1.0 was released on 2026-12-23 (tag `v2.1.0` at `25fee9e`
 with green CI and the GitHub release "ontopunk v2.1.0" carrying the unsigned
 Windows NSIS installer `ontopunk_2.1.0_x64-setup.exe`, 1,329,181 bytes, as an
 asset); it adds the CLI-owned user-level repository registry and the
-repository selector in the desktop app.**
+repository selector in the desktop app. Version 2.1.1 is prepared on main on
+2026-12-24 (not tagged or released yet): `onto ui` finds the Windows installed
+app before the repository build, and the version manifests and badge move to
+2.1.1.**
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
@@ -174,12 +177,13 @@ they drift.
 
 ### Verification (measured)
 
-- Core: 510 `unittest` tests OK (Python 3.14.8, 119.9 s; 1 skipped: symlink
-  creation without privilege on Windows; 481 at 2.0.1, 29 added for 2.1.0);
-  `tests/test_ui_fixtures.py` proves the committed fixtures match regenerated
-  core envelopes. The v2 core adds `ontopunk.inbox/1`, `ontopunk.revise/1`,
-  `ontopunk.init/1` and `ontopunk.check/2` (F1/F2); 2.1.0 adds
-  `ontopunk.repos/1` and `ontopunk.repos_change/1`.
+- Core: 513 `unittest` tests OK (Python 3.14.8, 130.1 s; 1 skipped: symlink
+  creation without privilege on Windows; 481 at 2.0.1, 29 added for 2.1.0
+  and 3 for 2.1.1); `tests/test_ui_fixtures.py` proves the committed fixtures
+  match regenerated core envelopes. The v2 core adds `ontopunk.inbox/1`,
+  `ontopunk.revise/1`, `ontopunk.init/1` and `ontopunk.check/2` (F1/F2); 2.1.0
+  adds `ontopunk.repos/1` and `ontopunk.repos_change/1`; 2.1.1 adds the
+  Windows installed-app step to `onto ui` binary resolution.
 - Frontend (2.1.0): `npm test` (Vitest) 188 tests in 13 files OK;
   `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 58.44 kB,
   JS 601.45 kB (186.16 kB gzip).
@@ -449,17 +453,24 @@ order:
 
 1. `ONTOPUNK_UI_BIN` when it names an existing file;
 2. `ontopunk-desktop` (`.exe` on Windows) on `PATH`;
-3. the repository build
+3. on Windows only, the per-user NSIS install
+   `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe` when `LOCALAPPDATA` is set
+   and the file exists (a missing or empty `LOCALAPPDATA` skips this step);
+4. the repository build
    `ui/src-tauri/target/release/ontopunk-desktop(.exe)` relative to the
    ontopunk package root.
 
-With `--repo PATH`, `PATH` must be an existing directory; it is resolved to an
-absolute path and passed as `--repo <path>`. Without `--repo`, no repository
-argument is passed. If the binary is not found, the command exits 2 with build
-instructions (`npm ci` then `npm run tauri build -- --no-bundle` from `ui/`, or
-set `ONTOPUNK_UI_BIN`); an invalid `--repo` or spawn failure also exits 2 with
-stderr `onto: <message>` and empty stdout. `--json` is not accepted. The full
-contract is in [docs/contracts.md](contracts.md) under `onto ui`.
+The installed-app step is Windows-only (the NSIS installer installs per user
+and does not put the app on `PATH`); macOS and Linux have no verified install
+path yet and keep env, `PATH`, repository build. With `--repo PATH`, `PATH`
+must be an existing directory; it is resolved to an absolute path and passed
+as `--repo <path>`. Without `--repo`, no repository argument is passed. If the
+binary is not found, the command exits 2 with build instructions (`npm ci`
+then `npm run tauri build -- --no-bundle` from `ui/`), the per-user Windows
+install location, or `ONTOPUNK_UI_BIN`; an invalid `--repo` or spawn failure
+also exits 2 with stderr `onto: <message>` and empty stdout. `--json` is not
+accepted. The full contract is in [docs/contracts.md](contracts.md) under
+`onto ui`.
 
 ## App security
 
@@ -531,10 +542,10 @@ inbox visual sign-off was given on 2026-12-22. The v1 screenshots remain in
 
 Measured on the Windows development machine:
 
-- Core: `unittest` suite 510 tests OK (Python 3.14.8, 119.9 s; 1 skipped:
+- Core: `unittest` suite 513 tests OK (Python 3.14.8, 130.1 s; 1 skipped:
   symlink creation without privilege on Windows; 481 at 2.0.1, 29 added for
-  2.1.0); `tests/test_ui_fixtures.py` regenerates the committed fixtures and
-  fails on drift.
+  2.1.0 and 3 for 2.1.1); `tests/test_ui_fixtures.py` regenerates the
+  committed fixtures and fails on drift.
 - Frontend (2.1.0): `npm test` (Vitest) 188 tests in 13 files OK;
   `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 58.44 kB,
   JS 601.45 kB / 186.16 kB gzip).
@@ -568,4 +579,7 @@ Measured on the Windows development machine:
   release "ontopunk v2.1.0" whose assets carry the unsigned NSIS installer
   `ontopunk_2.1.0_x64-setup.exe` (1,329,181 bytes, from the CI `ui-bundle`
   artifact of the tagged run); it adds the repository selector, `onto repos`
-  and the user-level `repos.json` registry.
+  and the user-level `repos.json` registry. Version `2.1.1` is prepared on
+  main on 2026-12-24 (not tagged or released yet): `onto ui` finds the
+  Windows installed app before the repository build; no 2.1.1 installer has
+  been built yet.

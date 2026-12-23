@@ -1,6 +1,6 @@
 [package]
 name = "ontopunk-desktop"
-version = "2.1.0"
+version = "2.1.1"
 description = "Desktop memory interface for ontopunk: Tauri shell over the onto CLI"
 authors = ["MardokHPC"]
 license = "MIT"

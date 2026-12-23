@@ -12,7 +12,38 @@ v2.0.1" with the unsigned Windows NSIS installer
 `ontopunk_2.0.1_x64-setup.exe` as an asset). Version `2.1.0` was released on
 2026-12-23 (tag `v2.1.0` on a commit with green CI, and the GitHub release
 "ontopunk v2.1.0" with the unsigned Windows NSIS installer
-`ontopunk_2.1.0_x64-setup.exe` as an asset).
+`ontopunk_2.1.0_x64-setup.exe` as an asset). Version `2.1.1` is prepared on
+main on 2026-12-24 (not tagged or released yet): it fixes `onto ui` to prefer
+the installed Windows desktop app over the repository build.
+
+## [2.1.1] - 2026-12-24
+
+Prepared on 2026-12-24; not tagged or released yet.
+
+### Fixed
+
+- `onto ui` now finds the installed Windows desktop app before the repository
+  build: binary resolution tries `ONTOPUNK_UI_BIN`, then `ontopunk-desktop`
+  on `PATH`, then on Windows the per-user NSIS install
+  `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe` when `LOCALAPPDATA` is set
+  and the file exists, and only then the repository build
+  `ui/src-tauri/target/release/ontopunk-desktop(.exe)`. Previously a stale
+  development build in the repository target directory could shadow the
+  installed 2.1.0 app because the NSIS installer does not add the app to
+  `PATH`. The not-found message now also mentions the installed location.
+  Other platforms keep the env, `PATH`, repository-build order (no verified
+  install path yet).
+
+### Changed
+
+- Version `2.1.1` across `pyproject.toml`, `ontopunk/__init__.py`,
+  `ui/package.json` and its lockfile, `ui/src-tauri/Cargo.toml`, the
+  `ontopunk-desktop` `Cargo.lock` entry, `ui/src-tauri/tauri.conf.json`, the
+  version badge `assets/badges/version-2-1-1.svg` (replacing
+  `version-2-1-0.svg`) and tests.
+- `docs/contracts.md`, `docs/ui.md`, README, `memory/cli/exit-codes.md`,
+  `showcase/17-repo-selector.md` and `tests/test_repo_files.py` document and
+  lock the 2.1.1 resolution order and measured test counts.
 
 ## [2.1.0] - 2026-12-23
 

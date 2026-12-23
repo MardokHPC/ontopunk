@@ -179,6 +179,8 @@ class RootFileTests(unittest.TestCase):
             "onto install-chat",
             "onto repos",
             "ONTOPUNK_CONFIG_DIR",
+            "repos.json.lock",
+            "cannot lock repos.json: timed out",
             "ONTOPUNK_UI_BIN",
             "ontopunk-desktop",
             "npm run tauri build -- --no-bundle",
@@ -260,6 +262,9 @@ class RootFileTests(unittest.TestCase):
             "onto repos",
             "ontopunk_2.0.1_x64-setup.exe",
             "showcase/17-repo-selector.md",
+            "510 unittest tests OK",
+            "188 Vitest tests in 13 files",
+            "30 Rust tests (9 unit + 21 integration)",
         ):
             self.assertIn(needle, readme)
         self.assertNotIn("check " + "--staged", readme)
@@ -286,6 +291,10 @@ class RootFileTests(unittest.TestCase):
             "RepoList",
             "repos.json",
             "20-method allowlist",
+            "planRepoOpen",
+            "aria-disabled",
+            "510",
+            "188",
         ):
             self.assertIn(needle, ui)
         showcase = self.read("showcase/README.md")

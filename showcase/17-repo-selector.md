@@ -1,7 +1,8 @@
 # 17 — v2.1.0 preparation: repository selector and `onto repos`
 
 Date: 2026-12-23. State: version `2.1.0` prepared on `main` (not tagged, not
-pushed, no GitHub release); three local commits through the pre-commit hook.
+pushed, no GitHub release); four local commits through the pre-commit hook
+(three for the 2.1.0 preparation plus one follow-up fix commit).
 
 The owner asked for an intuitive selector listing the repositories where
 ontopunk is installed (scaffolded by `onto init`), so the desktop app can
@@ -14,8 +15,14 @@ choose which repository it is looking at.
   (`ONTOPUNK_CONFIG_DIR` overrides it; Windows `%APPDATA%`,
   `~/.config` on Linux, `~/Library/Application Support` on macOS, always under
   `dev.ontopunk.desktop`). Canonical JSON `{"format": 1, "repos": [{"path"}]}`,
-  UTF-8 LF, `ensure_ascii=True`, two-space indent, trailing newline, atomic
-  writes via a sibling `.tmp` file and `os.replace`. Paths are
+  UTF-8 LF, `ensure_ascii=True`, two-space indent, trailing newline.
+  Mutations serialize across processes with a `repos.json.lock` file
+  (`O_CREAT | O_EXCL`, bounded retry, stale takeover after 30 s, strict
+  re-read inside the lock) and write a unique `mkstemp` temp file in the same
+  directory followed by `os.replace`; lock timeout is a clear exit 2 for
+  `add`/`remove` and a warning with exit 0 for `onto init`.
+  `ONTOPUNK_CONFIG_DIR` is stripped, `~`-expanded, whitespace-only ignored and
+  made absolute against the current working directory. Paths are
   `realpath(abspath(...))`, deduplicated and sorted by `normcase`. States are
   computed on read and never pruned: `ready` (directory with `memory/`),
   `missing` (directory absent), `uninitialized` (directory without `memory/`).
@@ -40,12 +47,18 @@ choose which repository it is looking at.
   "Open another folder…" link to setup. The Setup panel (also rendered by the
   no-repository gate) gets an "Installed repositories" panel with the same list
   and refresh action, plus loading, empty, warning and error states. Ready
-  entries open on pick through `onto_ping({repo: path})` (the same switch point
-  routes to the inbox); `missing`/`uninitialized` entries stay disabled with
-  labels `Folder missing` and `No memory/ (run onto init)`. The typed path
-  field stays as fallback, including when an old CLI rejects `onto repos
-  --json`. `ui/src/lib/repos.ts` holds ordering, labels, `isOpenableRepo` and
-  `sameRepoPath` (exact, case-insensitive only for Windows drive paths).
+  entries open on pick through `onto_ping({repo: path})` (the pure
+  `planRepoOpen` helper in `ui/src/lib/repos.ts` maps success to the inbox
+  route/hash and failure to an error message; `openRepo` stays the thin single
+  switch point); `missing`/`uninitialized` entries stay focusable with
+  `aria-disabled="true"` and labels `Folder missing` and `No memory/ (run onto
+  init)`. The header `<details>` closes on entry pick, on the setup link, on
+  outside pointerdown and on Escape, and shows a failed switch as a
+  `role="alert"` line inside the menu. The typed path field stays as fallback,
+  including when an old CLI rejects `onto repos --json`.
+  `ui/src/lib/repos.ts` holds ordering, labels, `isOpenableRepo` and
+  `sameRepoPath` (POSIX exact; Windows drive paths normalized for slashes,
+  trailing separators and case).
 - **Rust bridge.** `Method::Repos` maps to fixed argv `["repos", "--json"]`,
   expects `ontopunk.repos/1`, is read-only, and is the only method with
   `needs_repo() == false`: validation order is parse method -> params -> argv
@@ -69,7 +82,13 @@ choose which repository it is looking at.
   writes only `settings.json` (last repository path and `onto_bin`) and only
   reads `repos.json` through `onto repos --json`. Tests isolate the registry
   with a per-run `ONTOPUNK_CONFIG_DIR` under the temp directory, never the real
-  user config.
+  user config (the override is stripped, `~`-expanded and made absolute).
+- Registry mutations are cross-process safe: a per-config lock file serializes
+  read-modify-write, and each writer uses its own `mkstemp` temp file so two
+  saves can never share a temp path; stale locks age out and the loser of a
+  lock race times out with a clear error (`onto init` warns instead of
+  failing). Eight parallel `onto init` and concurrent add/remove tests are in
+  `tests/test_repos.py`.
 - Tolerant read vs strict write: a damaged registry never breaks browsing or
   `onto init`, but `add`/`remove` refuse to overwrite it. The warning is
   carried both in the list envelope and on stderr.
@@ -82,23 +101,30 @@ choose which repository it is looking at.
 ## Verification
 
 - Python: `python -m compileall -q ontopunk tests`; `python tests/check_repo.py`
-  OK; `python -m unittest discover -s tests -p "test_*.py"` 506 tests OK
-  (Python 3.14.8; one symlink test skipped on Windows without privilege);
-  `python -m ontopunk check` -> `check ok`, `no lint findings, no info`
-  (dogfood pages `cli/exit-codes` and `ranking/relevance` re-certified for the
-  new file hashes); `python tests/bench_brief.py` and
+  OK; `python -m unittest discover -s tests -p "test_*.py"` 510 tests OK
+  (Python 3.14.8; one symlink test skipped on Windows without privilege;
+  includes the 8-process concurrent `onto init` and concurrent `add`/`remove`
+  registry tests); `python -m ontopunk check` -> `check ok`, `no lint
+  findings, no info` (dogfood pages `cli/exit-codes` and `ranking/relevance`
+  stay fresh after the fixes); `python tests/bench_brief.py` and
   `python tests/bench_agent_score.py` OK.
-- UI/Rust: `npm run typecheck` OK; `npm test` 185 Vitest tests in 13 files OK;
-  `npm run build` OK (CSS 58.42 kB, JS 600.34 kB / 185.84 kB gzip);
+- UI/Rust: `npm run typecheck` OK; `npm test` 188 Vitest tests in 13 files OK
+  (includes `planRepoOpen` success/failure and Windows path normalization);
+  `npm run build` OK (CSS 58.44 kB, JS 601.45 kB / 186.16 kB gzip);
   `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK (9 unit + 21
   integration); `cargo check --manifest-path src-tauri/Cargo.toml` OK.
 - Scope: no tag, push or GitHub release; no 2.1.0 installer or `--no-bundle`
   executable was built (installer sizes in docs remain the v2.0.0 build); no
-  visual sign-off for the selector (SSR markup tests only).
+  visual sign-off for the selector (SSR markup tests plus pure helper tests;
+  outside-click/Escape closing and live `openRepo` wiring remain manual).
 
 ## Commits
 
 - `9583966` `core: add the user-level repository registry and onto repos`
 - `20a38a0` `ui: add the repository selector to the desktop app and bridge`
-- release-prep commit: version 2.1.0, badge, docs, README, CHANGELOG, showcase
-  entry 17 and `tests/test_repo_files.py`
+- `54413c9` release-prep commit: version 2.1.0, badge, docs, README, CHANGELOG,
+  showcase entry 17 and `tests/test_repo_files.py`
+- follow-up fix commit on top of `54413c9`: serialized registry writes with
+  lock + unique temp files, absolute `ONTOPUNK_CONFIG_DIR`, selector path
+  normalization, `aria-disabled` entries, header error/close behaviour and the
+  pure `planRepoOpen` helper

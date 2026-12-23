@@ -345,7 +345,7 @@ h1:focus {
   cursor: pointer;
 }
 
-.repo-list__item:hover:not([disabled]) {
+.repo-list__item:hover:not([aria-disabled='true']) {
   background: var(--iron-hi);
   color: var(--bone);
 }
@@ -357,7 +357,7 @@ h1:focus {
   color: var(--bone);
 }
 
-.repo-list__item[disabled] {
+.repo-list__item[aria-disabled='true'] {
   opacity: 0.65;
   cursor: not-allowed;
 }

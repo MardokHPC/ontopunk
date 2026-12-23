@@ -170,15 +170,15 @@ they drift.
 
 ### Verification (measured)
 
-- Core: 506 `unittest` tests OK (Python 3.14.8, 136.5 s; 1 skipped: symlink
-  creation without privilege on Windows; 481 at 2.0.1, 25 added for 2.1.0);
+- Core: 510 `unittest` tests OK (Python 3.14.8, 119.9 s; 1 skipped: symlink
+  creation without privilege on Windows; 481 at 2.0.1, 29 added for 2.1.0);
   `tests/test_ui_fixtures.py` proves the committed fixtures match regenerated
   core envelopes. The v2 core adds `ontopunk.inbox/1`, `ontopunk.revise/1`,
   `ontopunk.init/1` and `ontopunk.check/2` (F1/F2); 2.1.0 adds
   `ontopunk.repos/1` and `ontopunk.repos_change/1`.
-- Frontend (2.1.0): `npm test` (Vitest) 185 tests in 13 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 58.42 kB,
-  JS 600.34 kB (185.84 kB gzip).
+- Frontend (2.1.0): `npm test` (Vitest) 188 tests in 13 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 58.44 kB,
+  JS 601.45 kB (186.16 kB gzip).
 - Rust (2.1.0): `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK
   (9 unit + 21 integration); `cargo check --manifest-path
   src-tauri/Cargo.toml` OK. The executable and installer sizes below are from
@@ -204,8 +204,9 @@ they drift.
 - Owner visual sign-off: **v1.0.0 given** (2026-12-21); **v2.0.0 inbox
   given** (2026-12-22; the 11 v2 screenshots were refreshed 2026-12-22 from
   the 2.0.1 build). The 2.1.0 repository selector has **no visual sign-off and
-  no new screenshots yet**: it is covered by SSR markup tests (`views.test.tsx`),
-  pure helper tests (`repos.test.ts`) and `npm run typecheck`.
+  no new screenshots yet**: it is covered by SSR markup tests (`views.test.tsx`:
+  states, `aria-disabled`, switch-error alert), pure helper and switch-plan
+  tests (`repos.test.ts`) and `npm run typecheck`.
 
 ### Screenshots
 
@@ -263,7 +264,7 @@ file watcher).
 | Brief builder | `brief_preview`, `brief_mark_used` (`ontopunk.brief/1`) | Task, domain, max-chars inputs; preview calls `brief_preview` (`onto brief ... --no-usage --json`) and never writes usage; "mark used" calls `brief_mark_used` (`onto brief ... --json`); copy button; omitted list; lint errors shown as an error state |
 | Search | `search` (`ontopunk.search/1`) | Query with domain, status, kind and limit filters; ranked results with score, state, tier and unverified label; click opens the page |
 | Memory map | `graph` (`ontopunk.graph/1`) | The React Flow graph described below |
-| Setup / Repository & CLI | `onto_ping`, `init` (`ontopunk.init/1`), `repos` (`ontopunk.repos/1`) | **Installed repositories** panel (ready entries open via `onto_ping({repo})`, non-ready disabled with state label, Refresh list), repository path and `onto_bin` fields, CLI probe result (`onto --version`), Initialize repository action (`onto init --json`, reloads the list), install instructions when no CLI candidate answers; the app installs and downloads nothing |
+| Setup / Repository & CLI | `onto_ping`, `init` (`ontopunk.init/1`), `repos` (`ontopunk.repos/1`) | **Installed repositories** panel (ready entries open via `onto_ping({repo})`, non-ready entries focusable with `aria-disabled` and a state label, Refresh list), repository path and `onto_bin` fields, CLI probe result (`onto --version`), Initialize repository action (`onto init --json`, reloads the list), install instructions when no CLI candidate answers; the app installs and downloads nothing |
 
 The editor is the minimal edit-and-certify form only: there is no full prose
 editor and no page deletion. Discard applies to proposal cards only; pages are
@@ -281,8 +282,11 @@ appears in two places:
 - **Header switcher**: the repository name is a `<details>`/`<summary>`
   (`title="Switch repository"`); opening it shows "Installed repositories",
   the sorted `RepoList` (`ui/src/components/RepoList.tsx`), a "Refresh list"
-  button and an "Open another folder…" link to `#/setup`. Picking an entry
-  closes the details.
+  button and an "Open another folder…" link to `#/setup`. The details closes
+  when an entry is picked, when the setup link is clicked, on an outside
+  pointerdown and on Escape. A failed switch is shown inside the menu with
+  `role="alert"` via the `switchError` prop from `App.tsx` (cleared on the next
+  attempt).
 - **Setup panel**: an "Installed repositories" panel after "CLI status" (also
   rendered by the no-repository gate), with the same list, "Refresh list", and
   the typed repository path / `onto_bin` form kept as the fallback.
@@ -291,13 +295,19 @@ Behavior:
 
 - `ui/src/lib/repos.ts` sorts ready entries first, then lowercase name, then
   path; labels states `Ready`, `Folder missing` and `No memory/ (run onto
-  init)`; only `ready` entries are openable; `sameRepoPath` compares exactly
-  except Windows drive paths (`^[A-Za-z]:[\\/]`), which compare
-  case-insensitively. `aria-current="true"` marks the current repository.
-- Picking a ready entry calls `onto_ping({repo: path})`, which saves
-  `settings.json` and routes to the inbox (`openRepo` in `App.tsx` is the one
-  switch point for header, Setup and gate). `missing` and `uninitialized`
-  entries stay disabled with their state label.
+  init)`; only `ready` entries are openable; `sameRepoPath` compares POSIX
+  paths exactly and normalizes Windows drive paths (`^[A-Za-z]:[\\/]`) by
+  converting backslashes to slashes, stripping trailing separators (except the
+  root) and lowercasing. `aria-current="true"` marks the current repository.
+- Non-ready entries are focusable buttons with `aria-disabled="true"` (not the
+  HTML `disabled` attribute), keep their state chip text, and their click
+  handler is a no-op so keyboard and screen-reader users can read the state.
+- `planRepoOpen(result)` in `ui/src/lib/repos.ts` is the pure transition used
+  by `openRepo`: a successful `onto_ping({repo})` result maps to the inbox
+  route (`#/`) and a failure maps to the error message (stderr or `Could not
+  open repository`), with no navigation. `openRepo` in `App.tsx` stays the thin
+  caller and single switch point for header, Setup and gate. `missing` and
+  `uninitialized` entries stay non-openable with their state label.
 - On load (once the CLI answers) and on Refresh / after `onto init`, the app
   calls `bridge.call('repos', {}, '')`; a warning payload (`corrupt repos.json:
   treated as empty` or `cannot read repos.json: <reason>`) is shown inline;
@@ -308,10 +318,16 @@ Behavior:
   Setup gate with the selector instead of the inbox.
 - The app never writes `repos.json` and never registers a repository itself:
   `onto init` (best effort) and `onto repos add`/`remove` are the only writers.
-- Verification is markup-level SSR (`views.test.tsx`: SetupPanel states, header
-  details/summary, list filtering/ordering, error and old-CLI fallbacks) plus
-  `ui/src/lib/repos.test.ts`, `envelopes.test.ts` and `results.test.ts`. No
-  2.1.0 visual sign-off or screenshots yet.
+- Verification: pure helpers and the switch transition are unit-tested in
+  `ui/src/lib/repos.test.ts` (`sortRepoEntries`, `sameRepoPath` including
+  Windows separators/trailing separator/root, `planRepoOpen` success and
+  failure) plus `envelopes.test.ts` and `results.test.ts`; markup is covered by
+  SSR in `views.test.tsx` (SetupPanel states, header details/summary, link
+  class, `aria-disabled` entries, switch error alert, error and old-CLI
+  fallbacks). Closing the `<details>` on outside pointerdown/Escape and the
+  actual `openRepo` integration in a live webview are not unit-tested (no DOM
+  testing library dependency); they rely on the SSR markup, typecheck and
+  manual browser checks. No 2.1.0 visual sign-off or screenshots yet.
 
 ## Memory map (React Flow)
 
@@ -507,13 +523,13 @@ inbox visual sign-off was given on 2026-12-22. The v1 screenshots remain in
 
 Measured on the Windows development machine:
 
-- Core: `unittest` suite 506 tests OK (Python 3.14.8, 136.5 s; 1 skipped:
-  symlink creation without privilege on Windows; 481 at 2.0.1, 25 added for
+- Core: `unittest` suite 510 tests OK (Python 3.14.8, 119.9 s; 1 skipped:
+  symlink creation without privilege on Windows; 481 at 2.0.1, 29 added for
   2.1.0); `tests/test_ui_fixtures.py` regenerates the committed fixtures and
   fails on drift.
-- Frontend (2.1.0): `npm test` (Vitest) 185 tests in 13 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 58.42 kB,
-  JS 600.34 kB / 185.84 kB gzip).
+- Frontend (2.1.0): `npm test` (Vitest) 188 tests in 13 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 58.44 kB,
+  JS 601.45 kB / 186.16 kB gzip).
 - Rust (2.1.0): `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK
   (9 unit + 21 integration); `cargo check --manifest-path
   src-tauri/Cargo.toml` OK. The executable/installer sizes below are from the

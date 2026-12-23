@@ -114,8 +114,11 @@ lives in the same application config directory as the app's `settings.json`
 | Linux | `${XDG_CONFIG_HOME:-~/.config}/dev.ontopunk.desktop/repos.json` |
 | macOS | `~/Library/Application Support/dev.ontopunk.desktop/repos.json` |
 
-`ONTOPUNK_CONFIG_DIR`, when non-empty, overrides that config directory on every
-OS. The file format is UTF-8 LF JSON (`ensure_ascii=True`, two-space indent,
+`ONTOPUNK_CONFIG_DIR`, when non-blank, overrides that config directory on every
+OS: the value is stripped, `~` is expanded and relative values are resolved to
+an absolute path against the current working directory
+(`os.path.abspath(os.path.expanduser(...))`); whitespace-only values are
+ignored. The file format is UTF-8 LF JSON (`ensure_ascii=True`, two-space indent,
 trailing newline):
 
 ```json
@@ -130,9 +133,18 @@ trailing newline):
 - The registry is a list of repository paths only; no timestamps and no
   network. Paths are normalized with `os.path.realpath(os.path.abspath(raw))`,
   deduplicated by `os.path.normcase` (case-insensitive where the OS folds
-  case) and written in canonical `normcase`-sorted order. Writes use a sibling
-  `.tmp` file and `os.replace` (creating missing parent directories); the
-  registry is never stored inside a repository.
+  case) and written in canonical `normcase`-sorted order. Mutations
+  (`add`/`remove`) serialize across processes with a `repos.json.lock` file
+  created exclusively (`os.open` with `O_CREAT | O_EXCL`) in the config
+  directory, retry for up to 5 seconds (0.02 s sleeps), treat a lock older than
+  30 seconds as stale, re-read strictly inside the lock, write to a unique
+  sibling temp file created with `tempfile.mkstemp`, `os.replace` it over
+  `repos.json`, clean it up on failure and release the lock in `finally`. A
+  lock timeout exits 2 with `cannot lock repos.json: timed out` (`onto init`
+  turns it into a warning and keeps exit 0). The registry is user-level by
+  default (never inside a repository); an explicit relative
+  `ONTOPUNK_CONFIG_DIR` is resolved against the current working directory, so
+  only an explicit override can point elsewhere.
 - Writers are `onto init` (after a successful scaffold), `onto repos add PATH`
   and `onto repos remove PATH`. `onto repos list`, read-only commands and
   `onto ui --repo` never write the registry. The desktop app only reads it via
@@ -166,12 +178,13 @@ trailing newline):
   repos.json: <detail>` (`not UTF-8`, `invalid JSON`, `not a JSON object`,
   `format is not 1`, `repos is not a list`, `entry is not an object`, `entry
   has no valid path`, `path is not absolute`), an unreadable file exits 2 with
-  `cannot read repos.json: <reason>`, and a write failure exits 2 with `cannot
-  write repos.json: <reason>`. Nothing is written on any failure.
+  `cannot read repos.json: <reason>`, a write failure exits 2 with `cannot
+  write repos.json: <reason>`, and a lock timeout exits 2 with `cannot lock
+  repos.json: timed out`. Nothing is written on any failure.
 - `onto init` registers the initialized directory after the scaffold succeeds
   as a best-effort CLI effect (`ontopunk.init/1` stdout is unchanged). If the
-  registry cannot be read or written, `onto init` still exits 0 and prints
-  `onto: warning: <message>` on stderr.
+  registry cannot be read, locked (timeout) or written, `onto init` still exits
+  0 and prints `onto: warning: <message>` on stderr.
 - Exit codes: `onto repos` exits 0 whether the registry is empty, populated or
   carries a warning; `add`/`remove` exit 0 on success (including idempotent
   no-ops) and 2 cannot judge; argparse errors (unknown subcommand, missing
@@ -326,7 +339,8 @@ directory after the scaffold succeeds (best effort, warning on stderr; see
 ### `list_repos(env=None) -> dict` (schema `ontopunk.repos/1`)
 
 Read-only; never writes. `env` defaults to `os.environ`; `ONTOPUNK_CONFIG_DIR`
-overrides the config directory (see `onto repos`). Reads `repos.json`
+overrides the config directory (stripped, `~`-expanded and made absolute; see
+`onto repos`). Reads `repos.json`
 tolerantly: a missing file is an empty list with no warning; corrupt content
 returns an empty list with `warning: "corrupt repos.json: treated as empty"`;
 an unreadable file returns an empty list with `warning: "cannot read
@@ -345,8 +359,10 @@ control characters (`repository path is empty` / `repository path contains
 control characters`, exit 2). The path is normalized with
 `os.path.realpath(os.path.abspath(...))` and deduplicated by `os.path.normcase`;
 adding an existing entry is an idempotent no-op with `changed: false` and no
-write. Reading the registry is strict: corrupt `repos.json` exits 2 with
-`invalid repos.json: <detail>`. Returns `{"schema":
+write. The mutation is serialized with `repos.json.lock` (see `repos.json`) and
+reads the registry strictly inside the lock: corrupt `repos.json` exits 2 with
+`invalid repos.json: <detail>` and a lock timeout exits 2 with `cannot lock
+repos.json: timed out`. Returns `{"schema":
 "ontopunk.repos_change/1", "action": "added", "path": ..., "changed": bool}`.
 
 ### `remove_repo(path, env=None) -> dict` (schema `ontopunk.repos_change/1`)
@@ -354,7 +370,8 @@ write. Reading the registry is strict: corrupt `repos.json` exits 2 with
 Write to the user-level registry only; `path` validation matches
 `register_repo`, and the directory need not exist. Removes the matching
 normalized entry (`changed: true`) or is a no-op when absent (`changed: false`,
-no write); reading and writing are strict as in `register_repo`. Returns
+no write); serialization, lock timeout and strict reads are as in
+`register_repo`. Returns
 `{"schema": "ontopunk.repos_change/1", "action": "removed", "path": ...,
 "changed": bool}`.
 
@@ -907,9 +924,11 @@ candidate status, brief, search, learn).
 
 ### `repos.json` (user-level repository registry)
 
-Stored in the app config directory, never inside a repository; see
-`onto repos` for the OS paths and the `ONTOPUNK_CONFIG_DIR` override. Canonical
-file (UTF-8 LF, `ensure_ascii=True`, two-space indent, trailing newline):
+Stored in the app config directory by default (never inside a repository); see
+`onto repos` for the OS paths. `ONTOPUNK_CONFIG_DIR` is stripped, whitespace-only
+values are ignored, `~` is expanded and relative values are resolved to an
+absolute path against the current working directory. Canonical file (UTF-8 LF,
+`ensure_ascii=True`, two-space indent, trailing newline):
 
 ```json
 {
@@ -938,10 +957,18 @@ file (UTF-8 LF, `ensure_ascii=True`, two-space indent, trailing newline):
   (`not UTF-8`, `invalid JSON`, `not a JSON object`, `format is not 1`, `repos
   is not a list`, `entry is not an object`, `entry has no valid path`, `path
   is not absolute`); other OSError raises `cannot read repos.json: <reason>`.
-- Writes go through `store.write_atomic` (sibling `.tmp`, `os.replace`, missing
-  parent config directory created); IO failures raise `cannot write repos.json:
-  <reason>` (exit 2). `onto init` catches any `OntoError` from registration and
-  prints `onto: warning: <message>` on stderr, keeping exit 0.
+- Mutations (`register`/`unregister`) acquire `repos.json.lock` with
+  `os.open(..., O_CREAT | O_EXCL)` in the config directory (bounded 5 s retry
+  with 0.02 s sleeps; locks older than 30 s are treated as stale and removed;
+  the ownership token is checked on release; strict re-read happens inside the
+  lock), then write a unique sibling temp file created with
+  `tempfile.mkstemp(prefix="repos.json.", suffix=".tmp", dir=config_dir)`,
+  replace `repos.json` with `os.replace`, remove the temp file on failure and
+  release the lock in `finally`. Lock acquisition failures raise `cannot lock
+  repos.json: <reason>` (`cannot lock repos.json: timed out` after 5 s, exit 2);
+  write failures raise `cannot write repos.json: <reason>` (exit 2). `onto init`
+  catches any `OntoError` from registration and prints `onto: warning:
+  <message>` on stderr, keeping exit 0.
 
 ### Atomic writes
 
@@ -953,10 +980,12 @@ directories (`memory/<domain>/`, `.onto/`, `.onto/learned/`) are created. IO fai
 `OntoError("cannot-judge", "cannot write <relative path>: <reason>", 2)` and
 leave no `.tmp` file behind. Validation failures happen before any file is
 touched. `register_repo` and `remove_repo` (`onto repos add/remove`) write only
-the user-level `repos.json` in the app config directory (same atomic helper,
-label `repos.json`), never a repository file; the CLI `onto init` calls
-`register_repo` best-effort after the scaffold and turns failures into an
-`onto: warning:` line (exit 0). The one two-file write, `certify_candidate`
+the user-level `repos.json` in the app config directory, never a repository
+file; they do not use `store.write_atomic`: each mutation takes `repos.json.lock`
+and writes a unique `mkstemp` temp file in the same directory plus `os.replace`
+(see `repos.json`). The CLI `onto init` calls
+`register_repo` best-effort after the scaffold and turns failures (including a
+lock timeout) into an `onto: warning:` line (exit 0). The one two-file write, `certify_candidate`
 (and `revise` on a candidate target), removes the new page file best-effort if
 the subsequent `.onto/decisions.json` write fails (an empty `memory/<domain>/`
 directory may remain) before re-raising the same `OntoError`. `brief`,
@@ -1670,6 +1699,7 @@ Snippet object: `{"id", "kind": "snippet", "source_kind": "doc"|"comment"|"commi
 | `onto repos add` on a missing directory or directory without `memory/` | cannot-judge | 2 | `project directory not found` / `memory/ not found (run onto init)` |
 | corrupt `repos.json` on repos add/remove | cannot-judge | 2 | `invalid repos.json: <detail>` |
 | unreadable or unwritable `repos.json` | cannot-judge | 2 | `cannot read repos.json: <reason>` / `cannot write repos.json: <reason>` |
+| `repos.json` lock timeout | cannot-judge | 2 | `cannot lock repos.json: timed out` |
 | registry failure during `onto init` | (warning only) | 0 | `onto: warning: <message>` on stderr; init envelope unchanged |
 
 The commit gate (staged index checks, index reads, gate rules) is removed:

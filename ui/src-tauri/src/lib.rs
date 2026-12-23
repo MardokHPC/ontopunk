@@ -156,9 +156,7 @@ pub fn saved_repo(settings: &Settings) -> Option<String> {
 fn probe_installed(settings: &Settings) -> PingResult {
     let candidates: Vec<CliSpec> = onto::resolve_candidates(settings.onto_bin.as_deref());
     let repo = saved_repo(settings);
-    let cwd = repo
-        .as_deref()
-        .and_then(|path| onto::validate_repo_dir(path).ok());
+    let cwd = repo.as_deref().map(PathBuf::from);
     let mut diagnostics: Vec<String> = Vec::new();
     for candidate in &candidates {
         match onto::probe_candidate(candidate, cwd.as_deref(), onto::PROBE_TIMEOUT) {

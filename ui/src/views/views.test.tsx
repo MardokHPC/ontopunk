@@ -452,7 +452,7 @@ describe('SetupPanel', () => {
     expect(out).toContain('/srv/beta');
     expect(out).toContain('/srv/gamma');
     expect(out).toContain('aria-current="true"');
-    expect((out.match(/class="repo-list__item" disabled=""/g) ?? []).length).toBe(2);
+    expect((out.match(/class="repo-list__item" aria-disabled="true"/g) ?? []).length).toBe(2);
     const list = repoListHtml(out);
     expect(list).not.toBe('');
     expect(list.indexOf('/srv/alpha')).toBeLessThan(list.indexOf('/srv/beta'));
@@ -543,6 +543,7 @@ describe('Header repository switcher', () => {
     repos: reposPayload,
     reposLoading: false,
     reposError: null,
+    switchError: null,
     onSwitchRepo: () => undefined,
     onReloadRepos: () => undefined,
   };
@@ -559,13 +560,27 @@ describe('Header repository switcher', () => {
     expect(out).toContain('No memory/ (run onto init)');
     expect(out).toContain('/srv/alpha');
     expect(out).toContain('aria-current="true"');
-    expect((out.match(/class="repo-list__item" disabled=""/g) ?? []).length).toBe(2);
+    expect((out.match(/class="repo-list__item" aria-disabled="true"/g) ?? []).length).toBe(2);
     const list = repoListHtml(out);
     expect(list.indexOf('/srv/alpha')).toBeLessThan(list.indexOf('/srv/beta'));
     expect(list.indexOf('/srv/beta')).toBeLessThan(list.indexOf('/srv/gamma'));
     expect(out).toContain('Refresh list');
     expect(out).toContain('href="#/setup"');
+    expect(out).toContain('repo-switcher__setup-link');
     expect(out).toContain('Open another folder');
+  });
+
+  it('shows a switch error inside the menu', () => {
+    const out = html(
+      <Header
+        repo="/srv/alpha"
+        {...headerProps}
+        switchError="repository path does not exist"
+      />,
+    );
+    expect(out).toContain('role="alert"');
+    expect(out).toContain('repository path does not exist');
+    expect(out).toContain('aria-disabled="true"');
   });
 
   it('shows loading, error, empty and warning states', () => {

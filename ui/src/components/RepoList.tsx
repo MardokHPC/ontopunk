@@ -15,23 +15,31 @@ export function RepoList({
 }) {
   return (
     <ul className="repo-list">
-      {repos.map((entry) => (
-        <li key={entry.path}>
-          <button
-            type="button"
-            className="repo-list__item"
-            disabled={!isOpenableRepo(entry) || busy}
-            aria-current={sameRepoPath(entry.path, current ?? '') ? 'true' : undefined}
-            onClick={() => onPick?.(entry.path)}
-          >
-            <span className="repo-list__name">{entry.name}</span>
-            <span className="repo-list__state" data-state={entry.state}>
-              {repoStateLabel(entry.state)}
-            </span>
-            <span className="repo-list__path mono">{entry.path}</span>
-          </button>
-        </li>
-      ))}
+      {repos.map((entry) => {
+        const openable = isOpenableRepo(entry);
+        const unavailable = !openable || busy;
+        return (
+          <li key={entry.path}>
+            <button
+              type="button"
+              className="repo-list__item"
+              aria-disabled={unavailable ? 'true' : undefined}
+              aria-current={sameRepoPath(entry.path, current ?? '') ? 'true' : undefined}
+              onClick={() => {
+                if (openable && !busy) {
+                  onPick?.(entry.path);
+                }
+              }}
+            >
+              <span className="repo-list__name">{entry.name}</span>
+              <span className="repo-list__state" data-state={entry.state}>
+                {repoStateLabel(entry.state)}
+              </span>
+              <span className="repo-list__path mono">{entry.path}</span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { InboxPayload, ReposPayload, ReviewPayload } from '../lib/envelopes';
 import { basename } from '../lib/format';
 import { sortRepoEntries } from '../lib/repos';
@@ -37,6 +38,7 @@ export function Header({
   repos,
   reposLoading,
   reposError,
+  switchError,
   onSwitchRepo,
   onReloadRepos,
 }: {
@@ -50,6 +52,7 @@ export function Header({
   repos: ReposPayload | null;
   reposLoading: boolean;
   reposError: string | null;
+  switchError: string | null;
   onSwitchRepo: (path: string) => void;
   onReloadRepos: () => void;
 }) {
@@ -58,6 +61,37 @@ export function Header({
   // The inbox is the landing route; the dashboard stays reachable at #/dashboard.
   const navRoutes = NAV_ROUTES;
   const entries = repos === null ? [] : sortRepoEntries(repos.repos);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (switchError !== null) {
+      detailsRef.current?.setAttribute('open', '');
+    }
+  }, [switchError]);
+
+  useEffect(() => {
+    const details = detailsRef.current;
+    if (details === null) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!details.open) return;
+      const target = event.target as Node | null;
+      if (target === null || !details.contains(target)) {
+        details.removeAttribute('open');
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && details.open) {
+        details.removeAttribute('open');
+      }
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, []);
+
   return (
     <header className="app-header">
       <div className="app-header__band">
@@ -67,7 +101,7 @@ export function Header({
           </span>
           <span className="app-brand__name">ontopunk</span>
         </div>
-        <details className="repo-switcher">
+        <details className="repo-switcher" ref={detailsRef}>
           <summary className="app-repo__name" title="Switch repository">
             {repo === null ? 'No repository open' : basename(repo)}
           </summary>
@@ -80,8 +114,11 @@ export function Header({
             className="repo-switcher__menu"
             onClick={(event) => {
               const target = event.target as Element | null;
-              if (target !== null && target.closest('.repo-list__item') !== null) {
-                event.currentTarget.closest('details')?.removeAttribute('open');
+              if (
+                target !== null &&
+                target.closest('.repo-list__item, .repo-switcher__setup-link') !== null
+              ) {
+                detailsRef.current?.removeAttribute('open');
               }
             }}
           >
@@ -94,6 +131,11 @@ export function Header({
             {reposError !== null && (
               <p className="repo-switcher__error" role="alert">
                 {reposError}
+              </p>
+            )}
+            {switchError !== null && (
+              <p className="repo-switcher__error" role="alert">
+                {switchError}
               </p>
             )}
             {entries.length > 0 && (
@@ -121,7 +163,10 @@ export function Header({
               >
                 Refresh list
               </button>
-              <a className="btn btn--small" href={routeHref({ name: 'setup' })}>
+              <a
+                className="btn btn--small repo-switcher__setup-link"
+                href={routeHref({ name: 'setup' })}
+              >
                 Open another folder…
               </a>
             </div>

@@ -13,6 +13,7 @@ import {
   type ReviewPayload,
 } from './lib/envelopes';
 import { basename } from './lib/format';
+import { planRepoOpen } from './lib/repos';
 import { firstLine, mapBridgeResult, type CallOutcome, type OntoMethod } from './lib/results';
 import { parseRoute, routeHref, routeTitle, type Route } from './routes';
 import { BriefScreen } from './views/Brief';
@@ -41,6 +42,7 @@ export default function App() {
   const [inboxLoading, setInboxLoading] = useState(false);
   const [reposOutcome, setReposOutcome] = useState<CallOutcome | null>(null);
   const [reposLoading, setReposLoading] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
 
   useEffect(() => {
     const onHash = () => setRoute(parseRoute(readHash()));
@@ -148,6 +150,9 @@ export default function App() {
       const wasReady = ready;
       const result = await bridge.ping(update);
       setPing(result);
+      if (result.ok) {
+        setSwitchError(null);
+      }
       if (result.ok && result.repo !== null && !wasReady) {
         window.location.hash = routeHref({ name: 'inbox' });
       }
@@ -158,12 +163,16 @@ export default function App() {
 
   const openRepo = useCallback(
     async (path: string): Promise<PingResult> => {
+      setSwitchError(null);
       const result = await bridge.ping({ repo: path });
-      if (result.ok) {
+      const plan = planRepoOpen(result);
+      if (plan.ok && plan.route !== null && plan.hash !== null) {
         setPing(result);
-        window.location.hash = routeHref({ name: 'inbox' });
-        setRoute({ name: 'inbox' });
+        window.location.hash = plan.hash;
+        setRoute(plan.route);
         setRefreshKey((value) => value + 1);
+      } else {
+        setSwitchError(plan.error ?? 'Could not open repository');
       }
       return result;
     },
@@ -340,6 +349,7 @@ export default function App() {
           repos={repos}
           reposLoading={reposLoading}
           reposError={reposError}
+          switchError={switchError}
           onSwitchRepo={openRepo}
           onReloadRepos={refresh}
         />

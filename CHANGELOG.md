@@ -52,8 +52,20 @@ Prepared on 2026-12-23; not tagged or released yet.
   `assets/badges/version-2-1-0.svg` (replacing `version-2-0-1.svg`) and tests.
 - `docs/contracts.md`, `docs/ui.md`, README and `tests/test_repo_files.py`
   document and lock `onto repos`, the registry format, the repo-less bridge
-  method and the selector; measured numbers updated (506 Python tests, 185
-  Vitest tests in 13 files, 30 Rust tests, Vite CSS 58.42 kB / JS 600.34 kB).
+  method and the selector; measured numbers updated (510 Python tests, 188
+  Vitest tests in 13 files, 30 Rust tests, Vite CSS 58.44 kB / JS 601.45 kB).
+- Registry concurrency and selector polish: `onto repos add/remove` serialize
+  mutations across processes with `repos.json.lock` (exclusive create, bounded
+  5 s retry, stale takeover after 30 s, ownership check, strict re-read inside
+  the lock) and write through a unique `mkstemp` temp file plus `os.replace`,
+  so concurrent `onto init` or add/remove processes keep every entry (a lock
+  timeout exits 2 for `add`/`remove` and warns with exit 0 for `onto init`).
+  `ONTOPUNK_CONFIG_DIR` is stripped, `~`-expanded and resolved to an absolute
+  path (whitespace-only ignored). The selector normalizes Windows drive paths
+  (separators, trailing separator, case), uses focusable `aria-disabled`
+  entries, closes the header `<details>` on pick/setup link/outside
+  pointerdown/Escape, shows switch errors in the menu, and moves the open-repo
+  transition into the unit-tested `planRepoOpen` helper.
 
 ## [2.0.1] - 2026-12-22
 

@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import shutil
+import subprocess
+import sys
+import tempfile
+import time
 import types
 import unittest
 from pathlib import Path
@@ -12,6 +18,7 @@ from unittest import mock
 
 import support
 
+from ontopunk.cli import main as cli_main
 from ontopunk.core import model, repos, service
 
 
@@ -39,6 +46,33 @@ def normalized(path):
     return os.path.realpath(os.path.abspath(path))
 
 
+def spawn_cli(args, cwd, env):
+    proc_env = os.environ.copy()
+    existing = proc_env.get("PYTHONPATH")
+    proc_env["PYTHONPATH"] = str(support.ROOT) + (
+        os.pathsep + existing if existing else ""
+    )
+    proc_env["PYTHONDONTWRITEBYTECODE"] = "1"
+    proc_env.pop("PYTHONIOENCODING", None)
+    proc_env[repos.CONFIG_DIR_ENV] = env[repos.CONFIG_DIR_ENV]
+    return subprocess.Popen(
+        [sys.executable, "-m", "ontopunk"] + list(args),
+        cwd=str(cwd),
+        env=proc_env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
+def wait_cli(proc):
+    out, err = proc.communicate(timeout=60)
+    return (
+        proc.returncode,
+        out.decode("utf-8", "replace"),
+        err.decode("utf-8", "replace"),
+    )
+
+
 class ConfigDirTests(unittest.TestCase):
     def test_override_env_wins(self):
         env = {
@@ -46,10 +80,23 @@ class ConfigDirTests(unittest.TestCase):
             "APPDATA": "/srv/appdata",
             "HOME": "/srv/home",
         }
-        self.assertEqual(repos.config_dir(env), Path("/srv/override"))
+        self.assertEqual(repos.config_dir(env), Path(os.path.abspath("/srv/override")))
         self.assertEqual(
-            repos.registry_path(env), Path("/srv/override") / repos.REGISTRY_FILE
+            repos.registry_path(env),
+            Path(os.path.abspath("/srv/override")) / repos.REGISTRY_FILE,
         )
+        relative = os.path.join("relative-config", "nested")
+        resolved = repos.config_dir({repos.CONFIG_DIR_ENV: "  " + relative + "  "})
+        self.assertEqual(
+            resolved, Path(os.path.abspath(os.path.expanduser(relative)))
+        )
+        self.assertTrue(resolved.is_absolute())
+        expanded = repos.config_dir({repos.CONFIG_DIR_ENV: "~/onto-registry"})
+        self.assertEqual(
+            expanded,
+            Path(os.path.abspath(os.path.expanduser("~/onto-registry"))),
+        )
+        self.assertTrue(expanded.is_absolute())
 
     def test_windows_branch(self):
         with mock.patch.object(repos, "os", fake_os("nt")):
@@ -99,6 +146,12 @@ class ConfigDirTests(unittest.TestCase):
             self.assertEqual(
                 repos.config_dir({}),
                 Path.home() / ".config" / repos.APP_DIR_NAME,
+            )
+            self.assertEqual(
+                repos.config_dir(
+                    {"HOME": "/srv/linhome", repos.CONFIG_DIR_ENV: "   "}
+                ),
+                Path("/srv/linhome") / ".config" / repos.APP_DIR_NAME,
             )
 
 
@@ -347,6 +400,177 @@ class RegistryFileTests(unittest.TestCase):
         with self.assertRaises(model.OntoError) as raised:
             repos.register(target, env=env)
         self.assertEqual(raised.exception.message, "invalid repos.json: not UTF-8")
+
+    def test_unique_temp_files_and_cleanup(self):
+        env = config_env(self)
+        parent = support.make_temp_dir(self)
+        first = os.path.join(parent, "first")
+        second = os.path.join(parent, "second")
+        os.mkdir(first)
+        os.mkdir(second)
+        names = []
+        real_mkstemp = tempfile.mkstemp
+
+        def recording_mkstemp(*args, **kwargs):
+            fd, name = real_mkstemp(*args, **kwargs)
+            names.append(name)
+            return fd, name
+
+        with mock.patch.object(
+            repos.tempfile, "mkstemp", side_effect=recording_mkstemp
+        ):
+            repos.register(first, env=env)
+            repos.register(second, env=env)
+        self.assertEqual(len(names), 2)
+        self.assertNotEqual(names[0], names[1])
+        config = registry_file(env).parent
+        for name in names:
+            self.assertFalse(os.path.exists(name))
+            self.assertEqual(os.path.dirname(name), str(config))
+        self.assertEqual(os.listdir(str(config)), [repos.REGISTRY_FILE])
+        before = registry_file(env).read_bytes()
+        third = os.path.join(parent, "third")
+        os.mkdir(third)
+        with mock.patch.object(
+            repos.os, "replace", side_effect=OSError(13, "denied")
+        ):
+            with self.assertRaises(model.OntoError) as raised:
+                repos.register(third, env=env)
+        self.assertEqual(raised.exception.exit_code, 2)
+        self.assertEqual(raised.exception.message, "cannot write repos.json: denied")
+        self.assertEqual(os.listdir(str(config)), [repos.REGISTRY_FILE])
+        self.assertEqual(registry_file(env).read_bytes(), before)
+        self.assertEqual(
+            len([name for name in os.listdir(str(config)) if name.endswith(".tmp")]),
+            0,
+        )
+
+    def test_lock_timeout_and_stale_lock_recovery(self):
+        env = config_env(self)
+        target = registry_file(env)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        lock = target.with_name(repos.LOCK_FILE)
+        lock.write_text("other\n", encoding="ascii")
+        with mock.patch.object(repos, "LOCK_TIMEOUT", 0.08), mock.patch.object(
+            repos, "LOCK_RETRY", 0.01
+        ):
+            for call in (
+                lambda: repos.register("/srv/locked", env=env),
+                lambda: repos.unregister("/srv/locked", env=env),
+            ):
+                with self.assertRaises(model.OntoError) as raised:
+                    call()
+                self.assertEqual(raised.exception.category, "cannot-judge")
+                self.assertEqual(raised.exception.exit_code, 2)
+                self.assertEqual(
+                    raised.exception.message, "cannot lock repos.json: timed out"
+                )
+        self.assertTrue(lock.is_file())
+        self.assertEqual(lock.read_text(encoding="ascii"), "other\n")
+        self.assertFalse(target.exists())
+        old = time.time() - repos.LOCK_STALE_SECONDS - 10
+        os.utime(str(lock), (old, old))
+        outcome = repos.register("/srv/stale", env=env)
+        self.assertTrue(outcome["changed"])
+        self.assertFalse(lock.exists())
+        entries, warning = repos.list_repos(env)
+        self.assertIsNone(warning)
+        self.assertEqual(
+            [entry["path"] for entry in entries], [normalized("/srv/stale")]
+        )
+        cli_env = config_env(self)
+        cli_dir = repos.registry_path(cli_env).parent
+        cli_dir.mkdir(parents=True, exist_ok=True)
+        (cli_dir / repos.LOCK_FILE).write_text("other\n", encoding="ascii")
+        root = support.make_temp_dir(self)
+        previous = os.getcwd()
+        os.chdir(root)
+        try:
+            with mock.patch.dict(
+                os.environ, {repos.CONFIG_DIR_ENV: cli_dir.as_posix()}
+            ):
+                with mock.patch.object(repos, "LOCK_TIMEOUT", 0.05), mock.patch.object(
+                    repos, "LOCK_RETRY", 0.01
+                ):
+                    stdout = io.StringIO()
+                    stderr = io.StringIO()
+                    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(
+                        stderr
+                    ):
+                        code = cli_main.main(["init"])
+                    self.assertEqual(code, 0)
+                    self.assertIn("created memory/\n", stdout.getvalue())
+                    self.assertEqual(
+                        stderr.getvalue(),
+                        "onto: warning: cannot lock repos.json: timed out\n",
+                    )
+                    self.assertTrue(os.path.isdir(os.path.join(root, "memory")))
+                    stdout = io.StringIO()
+                    stderr = io.StringIO()
+                    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(
+                        stderr
+                    ):
+                        code = cli_main.main(["repos", "add", root])
+                    self.assertEqual(code, 2)
+                    self.assertEqual(stdout.getvalue(), "")
+                    self.assertEqual(
+                        stderr.getvalue(),
+                        "onto: cannot lock repos.json: timed out\n",
+                    )
+        finally:
+            os.chdir(previous)
+
+    def test_concurrent_init_registers_all_repositories(self):
+        config = support.make_temp_dir(self)
+        env = {repos.CONFIG_DIR_ENV: config}
+        roots = [support.make_temp_dir(self) for _ in range(8)]
+        procs = [spawn_cli(["init"], root, env) for root in roots]
+        results = [wait_cli(proc) for proc in procs]
+        for root, (code, out, err) in zip(roots, results):
+            self.assertEqual(code, 0, msg="%s: %s" % (root, err))
+            self.assertEqual(err, "")
+            self.assertIn("created memory/\n", out)
+        entries, warning = repos.list_repos(env)
+        self.assertIsNone(warning)
+        self.assertEqual(len(entries), 8)
+        self.assertEqual(
+            {entry["path"] for entry in entries},
+            {normalized(root) for root in roots},
+        )
+        self.assertTrue(all(entry["state"] == "ready" for entry in entries))
+        document = json.loads(registry_file(env).read_bytes().decode("utf-8"))
+        self.assertEqual(document["format"], 1)
+        self.assertEqual(len(document["repos"]), 8)
+        self.assertEqual(sorted(os.listdir(config)), [repos.REGISTRY_FILE])
+
+    def test_concurrent_add_remove_preserves_entries(self):
+        config = support.make_temp_dir(self)
+        env = {repos.CONFIG_DIR_ENV: config}
+        parent = support.make_temp_dir(self)
+        seed = os.path.join(parent, "seed")
+        os.makedirs(os.path.join(seed, "memory"))
+        self.assertTrue(repos.register(seed, env=env)["changed"])
+        repos_to_add = []
+        for name in ("alpha", "beta", "gamma", "delta"):
+            path = os.path.join(parent, name)
+            os.makedirs(os.path.join(path, "memory"))
+            repos_to_add.append(path)
+        procs = [spawn_cli(["repos", "add", path], parent, env) for path in repos_to_add]
+        procs.append(spawn_cli(["repos", "add", "alpha"], parent, env))
+        procs.append(spawn_cli(["repos", "remove", seed], parent, env))
+        procs.append(spawn_cli(["repos", "remove", seed], parent, env))
+        for code, out, err in (wait_cli(proc) for proc in procs):
+            self.assertEqual(code, 0, msg="%s / %s" % (out, err))
+            self.assertEqual(err, "")
+        entries, warning = repos.list_repos(env)
+        self.assertIsNone(warning)
+        expected = sorted(
+            (normalized(path) for path in repos_to_add), key=os.path.normcase
+        )
+        self.assertEqual([entry["path"] for entry in entries], expected)
+        self.assertEqual(sorted(os.listdir(config)), [repos.REGISTRY_FILE])
+        document = json.loads(registry_file(env).read_bytes().decode("utf-8"))
+        self.assertEqual(len(document["repos"]), len(repos_to_add))
 
     def test_registry_path_as_directory(self):
         env = config_env(self)

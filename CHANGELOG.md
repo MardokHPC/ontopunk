@@ -11,6 +11,50 @@ on the tagged commit, owner go). Version `2.0.1` was released on 2026-12-22
 v2.0.1" with the unsigned Windows NSIS installer
 `ontopunk_2.0.1_x64-setup.exe` as an asset).
 
+## [2.1.0] - 2026-12-23
+
+Prepared on 2026-12-23; not tagged or released yet.
+
+### Added
+
+- `onto repos [list | add PATH | remove PATH] [--json]`: CLI management of the
+  user-level repository registry `repos.json` (same app config directory as the
+  desktop settings; `ONTOPUNK_CONFIG_DIR` override; OS paths in
+  `docs/contracts.md`). `onto repos` lists normalized, normcase-deduplicated
+  entries with states `ready`/`missing`/`uninitialized` computed on read;
+  `add` requires an initialized repository (`memory/`); `remove` is idempotent
+  and works for vanished directories. `onto init` registers the repository
+  best-effort after success (a registry failure warns on stderr and keeps exit
+  0). Tolerant read vs strict write: listing a corrupt registry exits 0 with
+  `warning: "corrupt repos.json: treated as empty"`; `add`/`remove` exit 2 with
+  `invalid repos.json: <detail>`.
+- `ontopunk.repos/1` (`counts`, `repos`, `warning`) and
+  `ontopunk.repos_change/1` (`action`, `path`, `changed`) JSON envelopes.
+- `service.list_repos(env=None)`, `register_repo(root, env=None)` and
+  `remove_repo(path, env=None)` exported by `ontopunk.core`; new
+  `ontopunk/core/repos.py` module; contract and architecture tests.
+- Desktop repository selector: the header repository name is a
+  `<details>/<summary>` switcher listing installed repositories; the Setup
+  panel (also used by the no-repository gate) shows the same "Installed
+  repositories" panel with "Refresh list". Ready entries open the repository
+  through `onto_ping({repo})`; `missing`/`uninitialized` entries stay disabled
+  with state labels; the typed path field remains as fallback. Rust bridge
+  method `repos` (`onto repos --json`, repo-less, allowlist 19 -> 20 methods)
+  and `saved_repo` in `lib.rs` so a vanished saved repository opens the Setup
+  gate with the selector.
+- Development showcase entry 17 (`showcase/17-repo-selector.md`).
+
+### Changed
+
+- Version `2.1.0` across `pyproject.toml`, `ontopunk/__init__.py`,
+  `ui/package.json` and its lockfile, `ui/src-tauri/Cargo.toml` and
+  `Cargo.lock`, `ui/src-tauri/tauri.conf.json`, the version badge
+  `assets/badges/version-2-1-0.svg` (replacing `version-2-0-1.svg`) and tests.
+- `docs/contracts.md`, `docs/ui.md`, README and `tests/test_repo_files.py`
+  document and lock `onto repos`, the registry format, the repo-less bridge
+  method and the selector; measured numbers updated (506 Python tests, 185
+  Vitest tests in 13 files, 30 Rust tests, Vite CSS 58.42 kB / JS 600.34 kB).
+
 ## [2.0.1] - 2026-12-22
 
 Released on 2026-12-22: tag `v2.0.1` at `7e1cb37` with green CI and the

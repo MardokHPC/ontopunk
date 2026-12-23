@@ -18,7 +18,7 @@ class RootFileTests(unittest.TestCase):
             'requires = ["setuptools>=61"]',
             'build-backend = "setuptools.build_meta"',
             'name = "ontopunk"',
-            'version = "2.0.1"',
+            'version = "2.1.0"',
             'requires-python = ">=3.8"',
             "dependencies = []",
             'onto = "ontopunk.cli.main:main"',
@@ -32,13 +32,13 @@ class RootFileTests(unittest.TestCase):
         import ontopunk
         from ontopunk.cli.main import main
 
-        self.assertEqual(ontopunk.__version__, "2.0.1")
+        self.assertEqual(ontopunk.__version__, "2.1.0")
         self.assertTrue(callable(main))
         main_module = self.read("ontopunk/__main__.py")
         self.assertIn("from ontopunk.cli.main import main", main_module)
         self.assertIn("sys.exit(main())", main_module)
         init_text = self.read("ontopunk/__init__.py")
-        self.assertIn('__version__ = "2.0.1"', init_text)
+        self.assertIn('__version__ = "2.1.0"', init_text)
 
     def test_gitignore_entries(self):
         lines = [line.strip() for line in self.read(".gitignore").split("\n")]
@@ -139,6 +139,8 @@ class RootFileTests(unittest.TestCase):
             "ontopunk.feedback/1",
             "ontopunk.usage/1",
             "ontopunk.learn/1",
+            "ontopunk.repos/1",
+            "ontopunk.repos_change/1",
             "ontopunk.error/1",
             "init(root, domain=None)",
             "inbox(root)",
@@ -160,6 +162,9 @@ class RootFileTests(unittest.TestCase):
             "search(root, query, domain=None, status=None, kind=None, limit=20)",
             "feedback(root, target, kind)",
             "learn(root, history=200, include=(), exclude=())",
+            "list_repos(env=None)",
+            "register_repo(root, env=None)",
+            "remove_repo(path, env=None)",
             "onto learn",
             "onto inbox",
             "onto revise",
@@ -172,6 +177,8 @@ class RootFileTests(unittest.TestCase):
             "onto graph",
             "onto ui [--repo PATH]",
             "onto install-chat",
+            "onto repos",
+            "ONTOPUNK_CONFIG_DIR",
             "ONTOPUNK_UI_BIN",
             "ontopunk-desktop",
             "npm run tauri build -- --no-bundle",
@@ -224,11 +231,15 @@ class RootFileTests(unittest.TestCase):
             "dependencies-0.svg",
             "no-network-in-checks.svg",
             "mit.svg",
-            "version-2-0-1.svg",
+            "version-2-1-0.svg",
         )
         for name in badges:
             self.assertIn("assets/badges/" + name, readme)
             self.assertTrue((support.ROOT / "assets" / "badges" / name).is_file(), name)
+        self.assertFalse(
+            (support.ROOT / "assets" / "badges" / "version-2-0-1.svg").exists()
+        )
+        self.assertIn("version-2-1-0.svg", readme)
         for needle in (
             "## What it is / What it is not",
             "## The loop",
@@ -243,9 +254,12 @@ class RootFileTests(unittest.TestCase):
             "assets/hero/loop.gif",
             "v2.0.0",
             "v2.0.1",
+            "2.1.0",
             "docs/chat.md",
             "onto install-chat",
+            "onto repos",
             "ontopunk_2.0.1_x64-setup.exe",
+            "showcase/17-repo-selector.md",
         ):
             self.assertIn(needle, readme)
         self.assertNotIn("check " + "--staged", readme)
@@ -263,16 +277,37 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertTrue((support.ROOT / rel).is_file(), rel)
         ui = self.read("docs/ui.md")
-        for needle in ("As built (M8)", "CLI bridge", "App security", "Design bar"):
+        for needle in (
+            "As built (M8)",
+            "CLI bridge",
+            "App security",
+            "Design bar",
+            "Repository selector (2.1.0)",
+            "RepoList",
+            "repos.json",
+            "20-method allowlist",
+        ):
             self.assertIn(needle, ui)
+        showcase = self.read("showcase/README.md")
+        self.assertIn("17-repo-selector.md", showcase)
+        self.assertTrue((support.ROOT / "showcase" / "17-repo-selector.md").is_file())
         license_text = self.read("LICENSE")
         self.assertIn("MIT License", license_text)
         holder = "Tai" + "ola " + "Simo" + "ne (MardokHPC)"
         copyright_line = "Copyright (c) " + "2026 " + holder
         self.assertIn(copyright_line, license_text)
         changelog = self.read("CHANGELOG.md")
-        for needle in ("# Changelog", "Keep a Changelog", "## [2.0.1]", "## [2.0.0]", "## [1.0.0]", "### Migration from 1.0.0"):
+        for needle in (
+            "# Changelog",
+            "Keep a Changelog",
+            "## [2.1.0]",
+            "## [2.0.1]",
+            "## [2.0.0]",
+            "## [1.0.0]",
+            "### Migration from 1.0.0",
+        ):
             self.assertIn(needle, changelog)
+        self.assertIn("Prepared on 2026-12-23; not tagged or released yet", " ".join(changelog.split()))
         self.assertIn("never wrote `.git/hooks`", " ".join(changelog.split()))
         self.assertIn("# Contributing", self.read("CONTRIBUTING.md"))
         self.assertIn("docs/chat.md", self.read("CONTRIBUTING.md"))
@@ -292,7 +327,7 @@ class RootFileTests(unittest.TestCase):
 
     def assert_ui_release_contract(self):
         package = json.loads(self.read("ui/package.json"))
-        self.assertEqual(package["version"], "2.0.1")
+        self.assertEqual(package["version"], "2.1.0")
         self.assertEqual(package["engines"]["node"], ">=26 <27")
         dependencies = {
             "@tauri-apps/api": "2.13.0",
@@ -315,10 +350,10 @@ class RootFileTests(unittest.TestCase):
         for version in list(dependencies.values()) + list(dev_dependencies.values()):
             self.assertFalse(version.startswith(("^", "~")), version)
         lock = json.loads(self.read("ui/package-lock.json"))
-        self.assertEqual(lock["version"], "2.0.1")
-        self.assertEqual(lock["packages"][""]["version"], "2.0.1")
+        self.assertEqual(lock["version"], "2.1.0")
+        self.assertEqual(lock["packages"][""]["version"], "2.1.0")
         cargo_toml = self.read("ui/src-tauri/Cargo.toml")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.0.1"', cargo_toml)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.1.0"', cargo_toml)
         for needle in (
             'tauri = { version = "=2.13.1"',
             'tauri-build = { version = "=2.8.1"',
@@ -327,13 +362,13 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, cargo_toml)
         cargo_lock = self.read("ui/src-tauri/Cargo.lock")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.0.1"', cargo_lock)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.1.0"', cargo_lock)
         toolchain = self.read("ui/src-tauri/rust-toolchain.toml")
         self.assertIn('channel = "1.99.0"', toolchain)
         capabilities = json.loads(self.read("ui/src-tauri/capabilities/default.json"))
         self.assertEqual(capabilities["permissions"], ["core:default"])
         tauri = json.loads(self.read("ui/src-tauri/tauri.conf.json"))
-        self.assertEqual(tauri["version"], "2.0.1")
+        self.assertEqual(tauri["version"], "2.1.0")
         self.assertEqual(tauri["bundle"]["active"], True)
         self.assertEqual(tauri["bundle"]["targets"], ["nsis"])
         self.assertEqual(

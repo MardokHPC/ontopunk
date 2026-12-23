@@ -12,7 +12,9 @@ v1.0.0 M8 app shipped on 2026-12-21 (owner visual sign-off, tag `v1.0.0`); the
 11 v2 screenshots were refreshed on 2026-12-22 from the 2.0.1 build (same file
 names, neutral checkout path) and the v2 inbox owner visual check was given on
 2026-12-22 (the v1 screenshots in `showcase/screenshots/` remain v1
-history).**
+history). Version 2.1.0 is prepared on main (not tagged or released): it adds
+the CLI-owned user-level repository registry and the repository selector in
+the desktop app.**
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
@@ -36,9 +38,9 @@ ui/
 │   ├── views/       Inbox (initial), InboxEditor, Dashboard, Pages, PageDetail, Review, Brief,
 │   │                Search, Graph, Setup (+ views.test.tsx, inbox.test.tsx)
 │   ├── components/  AnchorPanel, ConfirmDialog, CopyButton, EmptyState, ErrorPanel, GraphLegend,
-│   │                Header, InboxCard, LintFindings, LoadingState, PageTable, StateBadge, StateShape
+│   │                Header, InboxCard, LintFindings, LoadingState, PageTable, RepoList, StateBadge, StateShape
 │   ├── graph/       buildGraph.ts, layout.ts (+ buildGraph.test.ts, layout.test.ts)
-│   ├── lib/         bridge.ts, envelopes.ts, filters.ts, format.ts, forms.ts, results.ts, shapes.ts (+ tests)
+│   ├── lib/         bridge.ts, envelopes.ts, filters.ts, format.ts, forms.ts, repos.ts, results.ts, shapes.ts (+ tests)
 │   ├── styles/      tokens.css, app.css, tokens.test.ts (contrast ledger)
 │   └── fixtures/    18 committed JSON envelopes (mini-*, bench-*, inbox, check/2, error-exit1/2)
 └── src-tauri/
@@ -113,15 +115,19 @@ they drift.
   `onto_call(method, params, repo)` and `onto_ping(options?)`; the webview can
   call nothing else (`capabilities/default.json` lists only `core:default`
   for the main window).
-- `onto_call` maps a fixed 19-method allowlist to fixed argv templates:
+- `onto_call` maps a fixed 20-method allowlist to fixed argv templates:
   read `review`, `inbox`, `page`, `candidates`, `graph`, `domains`, `domain`,
-  `brief_preview`, `search`, `check` (no `staged` parameter); write
+  `brief_preview`, `search`, `check` (no `staged` parameter), `repos`; write
   `certify_candidate`, `certify_page`, `demote_page`, `revise`, `discard`,
   `feedback`, `brief_mark_used`, `init`, `learn`. Every field is validated
   server-side (ids and slugs `^[a-z0-9][a-z0-9-]*$`; owner 1..80 characters
   safe role token; title <= 200, task <= 2000, query <= 500, revise text <=
   1000, anchor <= 300; `max_chars` <= 1,000,000; search limit <= 200; `repo`
-  an existing directory). No raw argv or shell string crosses the bridge.
+  an existing directory for repository methods). `repos` (`onto repos --json`,
+  expected schema `ontopunk.repos/1`) is repo-less: it ignores the `repo`
+  argument, validates no repository directory, runs without a `cwd`, and is
+  parsed/validated before repository validation so `repo: ""` is accepted. No
+  raw argv or shell string crosses the bridge.
   `revise` passes the replacement body through child stdin with
   `--body-file -`, so the app writes no temporary file into the repository.
 - Spawn: `std::process::Command` (no shell), `cwd` = repository root; stdout
@@ -141,7 +147,12 @@ they drift.
   candidate answered; if none does, the Setup view opens with install
   instructions and an `onto_bin` field. The only persisted settings are the
   last repository path and `onto_bin`, in `settings.json` in the OS app config
-  directory (never in the repository).
+  directory (never in the repository). `saved_repo` reports the saved
+  repository only while its directory still exists (`repo: null` otherwise),
+  so a vanished repository makes the app open the Setup gate with the
+  repository selector instead of an unusable inbox. The separate `repos.json`
+  registry lives in the same config directory, is written only by the CLI and
+  is read by the app through `onto repos --json` (bridge method `repos`).
 - Security: CSP exactly
   `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'ipc: http://ipc.localhost'; frame-ancestors 'none'; base-uri 'none'`;
   no HTTP listener, port, remote URL, CDN, font, analytics or update endpoint;
@@ -159,21 +170,25 @@ they drift.
 
 ### Verification (measured)
 
-- Core: 480 `unittest` tests OK (Python 3.14.8, 95.9 s; 473 in the v2.0.0 release, 7 added for 2.0.1);
+- Core: 506 `unittest` tests OK (Python 3.14.8, 136.5 s; 1 skipped: symlink
+  creation without privilege on Windows; 481 at 2.0.1, 25 added for 2.1.0);
   `tests/test_ui_fixtures.py` proves the committed fixtures match regenerated
   core envelopes. The v2 core adds `ontopunk.inbox/1`, `ontopunk.revise/1`,
-  `ontopunk.init/1` and `ontopunk.check/2` (F1/F2).
-- Frontend (v2): `npm test` (Vitest) 173 tests in 12 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 55.95 kB,
-  JS 595.23 kB (184.37 kB gzip).
-- Rust (v2): `cargo test --manifest-path src-tauri/Cargo.toml` 28 tests OK
-  (8 unit + 20 integration); `cargo check --manifest-path
-  src-tauri/Cargo.toml` OK. `npm run tauri build -- --no-bundle` writes the
-  unsigned executable (`ui/src-tauri/target/release/ontopunk-desktop.exe`,
-  3,403,264 bytes / 3.40 MB); `npm run tauri build` writes the unsigned NSIS installer
+  `ontopunk.init/1` and `ontopunk.check/2` (F1/F2); 2.1.0 adds
+  `ontopunk.repos/1` and `ontopunk.repos_change/1`.
+- Frontend (2.1.0): `npm test` (Vitest) 185 tests in 13 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 58.42 kB,
+  JS 600.34 kB (185.84 kB gzip).
+- Rust (2.1.0): `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK
+  (9 unit + 21 integration); `cargo check --manifest-path
+  src-tauri/Cargo.toml` OK. The executable and installer sizes below are from
+  the v2.0.0 build (no 2.1.0 bundle was built): `npm run tauri build --
+  --no-bundle` writes the unsigned executable
+  (`ui/src-tauri/target/release/ontopunk-desktop.exe`, 3,403,264 bytes / 3.40
+  MB); `npm run tauri build` writes the unsigned NSIS installer
   `ui/src-tauri/target/release/bundle/nsis/ontopunk_2.0.0_x64-setup.exe`
-  (1.27 MiB / 1,327,379 bytes) on Windows; the v1.0.0 build was an unsigned executable
-  about 3.39 MB.
+  (1.27 MiB / 1,327,379 bytes) on Windows; the v1.0.0 build was an unsigned
+  executable about 3.39 MB.
 - CI: the `ui` job in `.github/workflows/ci.yml` (ubuntu-22.04, Node 26,
   pinned Rust, `webkit2gtk-4.1` and Tauri build packages) runs `npm ci`,
   `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,
@@ -188,7 +203,9 @@ they drift.
   2026-12-22); the installer size above was measured on the v2.0.0 build.
 - Owner visual sign-off: **v1.0.0 given** (2026-12-21); **v2.0.0 inbox
   given** (2026-12-22; the 11 v2 screenshots were refreshed 2026-12-22 from
-  the 2.0.1 build).
+  the 2.0.1 build). The 2.1.0 repository selector has **no visual sign-off and
+  no new screenshots yet**: it is covered by SSR markup tests (`views.test.tsx`),
+  pure helper tests (`repos.test.ts`) and `npm run typecheck`.
 
 ### Screenshots
 
@@ -246,7 +263,7 @@ file watcher).
 | Brief builder | `brief_preview`, `brief_mark_used` (`ontopunk.brief/1`) | Task, domain, max-chars inputs; preview calls `brief_preview` (`onto brief ... --no-usage --json`) and never writes usage; "mark used" calls `brief_mark_used` (`onto brief ... --json`); copy button; omitted list; lint errors shown as an error state |
 | Search | `search` (`ontopunk.search/1`) | Query with domain, status, kind and limit filters; ranked results with score, state, tier and unverified label; click opens the page |
 | Memory map | `graph` (`ontopunk.graph/1`) | The React Flow graph described below |
-| Setup / Repository & CLI | `onto_ping`, `init` (`ontopunk.init/1`) | Repository path and `onto_bin` fields, CLI probe result (`onto --version`), Initialize repository action (`onto init --json`), install instructions when no CLI candidate answers; the app installs and downloads nothing |
+| Setup / Repository & CLI | `onto_ping`, `init` (`ontopunk.init/1`), `repos` (`ontopunk.repos/1`) | **Installed repositories** panel (ready entries open via `onto_ping({repo})`, non-ready disabled with state label, Refresh list), repository path and `onto_bin` fields, CLI probe result (`onto --version`), Initialize repository action (`onto init --json`, reloads the list), install instructions when no CLI candidate answers; the app installs and downloads nothing |
 
 The editor is the minimal edit-and-certify form only: there is no full prose
 editor and no page deletion. Discard applies to proposal cards only; pages are
@@ -254,6 +271,47 @@ never deleted in the app or CLI. Certifying, revising and discarding are
 human actions in the app or CLI; no agent chat command certifies, and no tray
 badge or popup exists. The app never commits and never writes repository
 files itself.
+
+## Repository selector (2.1.0)
+
+The app reads the CLI-owned user-level registry through the repo-less `repos`
+bridge method (`onto repos --json`, schema `ontopunk.repos/1`). The list
+appears in two places:
+
+- **Header switcher**: the repository name is a `<details>`/`<summary>`
+  (`title="Switch repository"`); opening it shows "Installed repositories",
+  the sorted `RepoList` (`ui/src/components/RepoList.tsx`), a "Refresh list"
+  button and an "Open another folder…" link to `#/setup`. Picking an entry
+  closes the details.
+- **Setup panel**: an "Installed repositories" panel after "CLI status" (also
+  rendered by the no-repository gate), with the same list, "Refresh list", and
+  the typed repository path / `onto_bin` form kept as the fallback.
+
+Behavior:
+
+- `ui/src/lib/repos.ts` sorts ready entries first, then lowercase name, then
+  path; labels states `Ready`, `Folder missing` and `No memory/ (run onto
+  init)`; only `ready` entries are openable; `sameRepoPath` compares exactly
+  except Windows drive paths (`^[A-Za-z]:[\\/]`), which compare
+  case-insensitively. `aria-current="true"` marks the current repository.
+- Picking a ready entry calls `onto_ping({repo: path})`, which saves
+  `settings.json` and routes to the inbox (`openRepo` in `App.tsx` is the one
+  switch point for header, Setup and gate). `missing` and `uninitialized`
+  entries stay disabled with their state label.
+- On load (once the CLI answers) and on Refresh / after `onto init`, the app
+  calls `bridge.call('repos', {}, '')`; a warning payload (`corrupt repos.json:
+  treated as empty` or `cannot read repos.json: <reason>`) is shown inline;
+  an old CLI that rejects `onto repos --json` shows the error in the same panel
+  while the typed path field keeps working.
+- When the saved repository directory vanished, `onto_ping` reports
+  `repo: null` (`saved_repo` in `src-tauri/src/lib.rs`), so the app opens the
+  Setup gate with the selector instead of the inbox.
+- The app never writes `repos.json` and never registers a repository itself:
+  `onto init` (best effort) and `onto repos add`/`remove` are the only writers.
+- Verification is markup-level SSR (`views.test.tsx`: SetupPanel states, header
+  details/summary, list filtering/ordering, error and old-CLI fallbacks) plus
+  `ui/src/lib/repos.test.ts`, `envelopes.test.ts` and `results.test.ts`. No
+  2.1.0 visual sign-off or screenshots yet.
 
 ## Memory map (React Flow)
 
@@ -431,7 +489,9 @@ inbox visual sign-off was given on 2026-12-22. The v1 screenshots remain in
 - No page deletion; Discard applies to proposal candidates only.
 - No tray badge, popup or notification surface.
 - No commit gate, pre-commit delegate, hook installer or auto-commit.
-- No settings beyond `onto_bin` and the repository path.
+- No app settings beyond `onto_bin` and the repository path in `settings.json`;
+  the installed-repositories list is a CLI-owned user-level registry
+  (`repos.json`) read via `onto repos --json` and never written by the app.
 - Read-only memory map; no graph editing and no page-to-page semantic links.
 - No accounts, multi-user, remote access, file watcher, plugins, HTTP server,
   bundled Python or telemetry.
@@ -447,17 +507,20 @@ inbox visual sign-off was given on 2026-12-22. The v1 screenshots remain in
 
 Measured on the Windows development machine:
 
-- Core: `unittest` suite 480 tests OK (Python 3.14.8, 95.9 s; 473 in the v2.0.0 release, 7 added for 2.0.1);
-  `tests/test_ui_fixtures.py` regenerates the committed fixtures and fails on
-  drift.
-- Frontend (v2): `npm test` (Vitest) 173 tests in 12 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 55.95 kB,
-  JS 595.23 kB / 184.37 kB gzip).
-- Rust (v2): `cargo test --manifest-path src-tauri/Cargo.toml` 28 tests OK
-  (8 unit + 20 integration); `cargo check --manifest-path
-  src-tauri/Cargo.toml` OK. `npm run tauri build -- --no-bundle` writes the
-  unsigned executable (3,403,264 bytes / 3.40 MB); `npm run tauri build` writes the
-  unsigned NSIS installer `ui/src-tauri/target/release/bundle/nsis/ontopunk_2.0.0_x64-setup.exe`
+- Core: `unittest` suite 506 tests OK (Python 3.14.8, 136.5 s; 1 skipped:
+  symlink creation without privilege on Windows; 481 at 2.0.1, 25 added for
+  2.1.0); `tests/test_ui_fixtures.py` regenerates the committed fixtures and
+  fails on drift.
+- Frontend (2.1.0): `npm test` (Vitest) 185 tests in 13 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 58.42 kB,
+  JS 600.34 kB / 185.84 kB gzip).
+- Rust (2.1.0): `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK
+  (9 unit + 21 integration); `cargo check --manifest-path
+  src-tauri/Cargo.toml` OK. The executable/installer sizes below are from the
+  v2.0.0 build (no 2.1.0 bundle was built): `npm run tauri build -- --no-bundle`
+  writes the unsigned executable (3,403,264 bytes / 3.40 MB); `npm run tauri
+  build` writes the unsigned NSIS installer
+  `ui/src-tauri/target/release/bundle/nsis/ontopunk_2.0.0_x64-setup.exe`
   (1.27 MiB / 1,327,379 bytes) on Windows.
 - CI: the `ui` job in `.github/workflows/ci.yml` runs `npm ci`,
   `npm run typecheck`, `npm test`, `npm run build`, `cargo test`,

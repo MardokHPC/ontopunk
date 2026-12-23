@@ -2,7 +2,8 @@
 
 This file is the source of truth for the current Python service API and JSON
 payloads (read/check, write loop, ranking, brief, search, feedback,
-page/candidates/graph views, learn, the inbox, certify defaults and revise).
+page/candidates/graph views, learn, the inbox, certify defaults, revise and
+the user-level repository registry).
 The desktop app consumes the same `--json` envelopes through the CLI; read
 models and write commands share these shapes.
 
@@ -22,23 +23,24 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 `ontopunk.certify/1`, `ontopunk.discard/1`, `ontopunk.page/1`,
 `ontopunk.candidates/1`, `ontopunk.graph/1`, `ontopunk.brief/1`,
 `ontopunk.search/1`, `ontopunk.feedback/1`, `ontopunk.usage/1`,
-`ontopunk.learn/1`, `ontopunk.install_chat/1`, `ontopunk.error/1`.
+`ontopunk.learn/1`, `ontopunk.install_chat/1`, `ontopunk.repos/1`,
+`ontopunk.repos_change/1`, `ontopunk.error/1`.
 
 ## Exit codes and streams (CLI)
 
 | exit | meaning |
 |---|---|
-| 0 | success; `check` passed (no structural lint, even with informational rows in `info`); brief assembled; learn rebuilt `.onto/learned/snippets.jsonl` |
+| 0 | success; `check` passed (no structural lint, even with informational rows in `info`); brief assembled; learn rebuilt `.onto/learned/snippets.jsonl`; `onto repos` listed the registry even with a warning |
 | 1 | violation: `check` failed (structural lint findings), a write validation failure or existing page target, or `onto brief` on memory with structural lint errors (payload still printed) |
-| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input or unresolvable certify defaults, corrupt local state on write, IO failure, `onto ui` launch failure (invalid `--repo`, missing binary, spawn error) |
+| 2 | cannot judge: usage error, unknown command or option, missing `memory/`, unknown domain/candidate/page/target, invalid input or unresolvable certify defaults, corrupt or unreadable local state on write (including `repos.json`), IO failure, `onto ui` launch failure (invalid `--repo`, missing binary, spawn error) |
 
 - Data goes to stdout; diagnostics go to stderr. Every non-zero exit writes a
   reason line to stderr (`onto: <message>`, a check summary, or the brief lint
   summary).
 - `--json` exists on every command except `ui` (`init`, `inbox`, `domain`,
   `review`, `check`, `note`, `certify`, `revise`, `discard`, `brief`, `search`,
-  `learn`, `feedback`, `page`, `candidates`, `graph`, `install-chat`); passing
-  it to `ui` is an unknown option, exit 2.
+  `learn`, `feedback`, `page`, `candidates`, `graph`, `install-chat`, `repos`);
+  passing it to `ui` is an unknown option, exit 2.
 - With `--json`, stdout is exactly one JSON object plus newline. For exit 0,
   for `check` exit 1 (`ontopunk.check/2` with `"ok": false`) and for `brief`
   exit 1 (`ontopunk.brief/1` with `"lint_errors"` > 0) this is the command's
@@ -48,7 +50,9 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 - Text mode prints the same data as human-readable lines to stdout (for `brief`
   the payload's `markdown`); on errors stdout is empty and stderr carries the
   reason. Usage warnings are one `onto: warning: <text>` line on stderr per
-  distinct warning; they never change the exit code.
+  distinct warning (`onto repos` with a corrupt or unreadable registry, and
+  `onto init` when its best-effort registry write fails); they never change
+  the exit code.
 - Commands so far:
   - `onto init [--domain NAME] [--json]`
   - `onto inbox [--json]`
@@ -68,9 +72,11 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   - `onto graph [--domain D] [--json]`
   - `onto ui [--repo PATH]`
   - `onto install-chat [--home DIR] [--no-agent-rules] [--no-agent-commands] [--rules-only] [--json]`
+  - `onto repos [list | add PATH | remove PATH] [--json]`
 
-  `onto domain` without a subcommand is `list`; `--json` may appear before or
-  after `list`/`show`.
+  `onto domain` without a subcommand is `list`; `onto repos` without a
+  subcommand is `list`. `--json` may appear before or after
+  `list`/`show`/`add`/`remove`.
 - `--max-chars`, `--limit` and `--history` are parsed by argparse as integers:
   a non-integer value is a usage error (exit 2, argparse message on stderr,
   empty stdout); in-range validation (positive integer) is a service
@@ -92,6 +98,96 @@ argument is passed. If the binary is not found, the command exits 2 with build
 instructions (`npm ci` then `npm run tauri build -- --no-bundle`, or set
 `ONTOPUNK_UI_BIN`); an invalid `--repo` or spawn failure also exits 2 with
 stderr `onto: <message>` and empty stdout. `--json` is not accepted.
+
+### `onto repos`
+
+`onto repos [list] [--json]`, `onto repos add PATH [--json]` and
+`onto repos remove PATH [--json]` manage the user-level repository registry
+`repos.json`: the list of repositories where ontopunk is installed (scaffolded
+by `onto init`), shown by the desktop app's repository selector. The registry
+lives in the same application config directory as the app's `settings.json`
+(Tauri identifier `dev.ontopunk.desktop`):
+
+| OS | registry path |
+|---|---|
+| Windows | `%APPDATA%\dev.ontopunk.desktop\repos.json` |
+| Linux | `${XDG_CONFIG_HOME:-~/.config}/dev.ontopunk.desktop/repos.json` |
+| macOS | `~/Library/Application Support/dev.ontopunk.desktop/repos.json` |
+
+`ONTOPUNK_CONFIG_DIR`, when non-empty, overrides that config directory on every
+OS. The file format is UTF-8 LF JSON (`ensure_ascii=True`, two-space indent,
+trailing newline):
+
+```json
+{
+  "format": 1,
+  "repos": [
+    {"path": "/srv/alpha"}
+  ]
+}
+```
+
+- The registry is a list of repository paths only; no timestamps and no
+  network. Paths are normalized with `os.path.realpath(os.path.abspath(raw))`,
+  deduplicated by `os.path.normcase` (case-insensitive where the OS folds
+  case) and written in canonical `normcase`-sorted order. Writes use a sibling
+  `.tmp` file and `os.replace` (creating missing parent directories); the
+  registry is never stored inside a repository.
+- Writers are `onto init` (after a successful scaffold), `onto repos add PATH`
+  and `onto repos remove PATH`. `onto repos list`, read-only commands and
+  `onto ui --repo` never write the registry. The desktop app only reads it via
+  `onto repos --json` (bridge method `repos`); it never registers a repository
+  itself.
+- `onto repos add PATH` requires `PATH` to be an existing project directory
+  with `memory/` (`memory/ not found (run onto init)` or `project directory
+  not found`, exit 2); empty or whitespace path exits 2 with `repository path
+  is empty`, control characters with `repository path contains control
+  characters`. Adding an already registered path is an idempotent no-op
+  (`changed: false`, no write).
+- `onto repos remove PATH` removes the matching normalized path
+  (`changed: true`); an absent path is an idempotent no-op with
+  `changed: false` and no write. It works for directories that no longer
+  exist. Path validation matches `add`.
+- States are computed on read and never pruned by reads: `ready` (directory
+  exists and contains `memory/`), `missing` (directory absent) and
+  `uninitialized` (directory exists, `memory/` absent).
+- Reading (`onto repos`) is tolerant: a missing file is an empty list with no
+  warning; a corrupt file returns an empty list with `warning: "corrupt
+  repos.json: treated as empty"` and exit 0; an unreadable file returns an
+  empty list with `warning: "cannot read repos.json: <reason>"` and exit 0.
+  The warning is printed on stderr as `onto: warning: <warning>` (in addition
+  to the `warning` payload field). The `warning` string is `"corrupt
+  repos.json: treated as empty"` for any invalid content, including invalid
+  JSON, non-object root, `format` not integer `1` (booleans rejected), `repos`
+  not a list, an entry that is not an object, an entry without a non-empty
+  string `path` free of control characters (`entry has no valid path`), or a
+  relative path (`path is not absolute`).
+- Writing (`add`/`remove`) is strict: a corrupt file exits 2 with `invalid
+  repos.json: <detail>` (`not UTF-8`, `invalid JSON`, `not a JSON object`,
+  `format is not 1`, `repos is not a list`, `entry is not an object`, `entry
+  has no valid path`, `path is not absolute`), an unreadable file exits 2 with
+  `cannot read repos.json: <reason>`, and a write failure exits 2 with `cannot
+  write repos.json: <reason>`. Nothing is written on any failure.
+- `onto init` registers the initialized directory after the scaffold succeeds
+  as a best-effort CLI effect (`ontopunk.init/1` stdout is unchanged). If the
+  registry cannot be read or written, `onto init` still exits 0 and prints
+  `onto: warning: <message>` on stderr.
+- Exit codes: `onto repos` exits 0 whether the registry is empty, populated or
+  carries a warning; `add`/`remove` exit 0 on success (including idempotent
+  no-ops) and 2 cannot judge; argparse errors (unknown subcommand, missing
+  `PATH`) exit 2. With `--json` and exit 2 stdout is `ontopunk.error/1`.
+
+Text output:
+
+- `onto repos` first line `repos: <total> (ready <n>, missing <n>, uninitialized
+  <n>)`; when empty, `no repositories registered (run onto init in a
+  repository, or onto repos add PATH)`; then one line per repository
+  `  <state> | <name> | <path>` in registry order (`name` is the path
+  basename).
+- `onto repos add PATH` prints `added <path>` or `already registered <path>`;
+  `onto repos remove PATH` prints `removed <path>` or `not registered <path>`.
+- `--json` prints `ontopunk.repos/1` for the list and
+  `ontopunk.repos_change/1` for `add`/`remove`.
 
 ### `onto install-chat`
 
@@ -222,7 +318,45 @@ ignored when matching). Returns the `ontopunk.init/1` envelope:
 
 Raises `OntoError("cannot-judge", ..., 2)` for an invalid domain name
 (`^[a-z0-9][a-z0-9-]*$`), a missing root directory, or IO failure. It never
-raises exit 1. `onto init --json` prints this envelope.
+raises exit 1. `onto init --json` prints this envelope. `service.init` itself
+does not touch `repos.json`; the CLI `onto init` registers the initialized
+directory after the scaffold succeeds (best effort, warning on stderr; see
+`onto repos`).
+
+### `list_repos(env=None) -> dict` (schema `ontopunk.repos/1`)
+
+Read-only; never writes. `env` defaults to `os.environ`; `ONTOPUNK_CONFIG_DIR`
+overrides the config directory (see `onto repos`). Reads `repos.json`
+tolerantly: a missing file is an empty list with no warning; corrupt content
+returns an empty list with `warning: "corrupt repos.json: treated as empty"`;
+an unreadable file returns an empty list with `warning: "cannot read
+repos.json: <reason>"`. Each entry is `{"path", "name", "state"}` with `state`
+in `ready`, `missing` or `uninitialized` computed on read, sorted by
+`os.path.normcase` path. Returns `{"schema": "ontopunk.repos/1", "counts":
+{"total", "ready", "missing", "uninitialized"}, "repos": [...], "warning":
+string or null}`.
+
+### `register_repo(root, env=None) -> dict` (schema `ontopunk.repos_change/1`)
+
+Write to the user-level registry only (never the repository); requires an
+existing directory with `memory/` (`project directory not found` / `memory/
+not found (run onto init)`, exit 2). `root` must be a non-empty string without
+control characters (`repository path is empty` / `repository path contains
+control characters`, exit 2). The path is normalized with
+`os.path.realpath(os.path.abspath(...))` and deduplicated by `os.path.normcase`;
+adding an existing entry is an idempotent no-op with `changed: false` and no
+write. Reading the registry is strict: corrupt `repos.json` exits 2 with
+`invalid repos.json: <detail>`. Returns `{"schema":
+"ontopunk.repos_change/1", "action": "added", "path": ..., "changed": bool}`.
+
+### `remove_repo(path, env=None) -> dict` (schema `ontopunk.repos_change/1`)
+
+Write to the user-level registry only; `path` validation matches
+`register_repo`, and the directory need not exist. Removes the matching
+normalized entry (`changed: true`) or is a no-op when absent (`changed: false`,
+no write); reading and writing are strict as in `register_repo`. Returns
+`{"schema": "ontopunk.repos_change/1", "action": "removed", "path": ...,
+"changed": bool}`.
 
 ### `inbox(root) -> dict` (schema `ontopunk.inbox/1`)
 
@@ -771,6 +905,44 @@ candidate status, brief, search, learn).
   write failure message joined by `; `. The CLI prints one `onto: warning:
   <warning>` line on stderr per distinct warning and keeps exit 0.
 
+### `repos.json` (user-level repository registry)
+
+Stored in the app config directory, never inside a repository; see
+`onto repos` for the OS paths and the `ONTOPUNK_CONFIG_DIR` override. Canonical
+file (UTF-8 LF, `ensure_ascii=True`, two-space indent, trailing newline):
+
+```json
+{
+  "format": 1,
+  "repos": [
+    {"path": "/srv/alpha"}
+  ]
+}
+```
+
+- `format` must be integer `1` (booleans rejected); `repos` is a list of
+  objects with a non-empty string `path` without control characters that is
+  absolute (`os.path.isabs`).
+- On write paths are normalized with `realpath(abspath(...))`, deduplicated by
+  `os.path.normcase` and sorted by `os.path.normcase`; reads keep the first of
+  duplicate `normcase` paths and return the sorted list. States are computed on
+  read, never pruned: `ready` (directory and `memory/` exist), `missing`
+  (directory absent), `uninitialized` (directory exists without `memory/`).
+- Tolerant read (`list_repos`): missing file = empty list, no warning; invalid
+  content (not UTF-8, invalid JSON, non-object root, `format` not 1, `repos`
+  not a list, entry not an object, entry without a valid path, relative path) =
+  empty list with warning `corrupt repos.json: treated as empty`; other OSError
+  = empty list with warning `cannot read repos.json: <reason>`.
+- Strict read (`register`/`unregister`): missing file = empty list; invalid
+  content raises `OntoError("cannot-judge", "invalid repos.json: <detail>", 2)`
+  (`not UTF-8`, `invalid JSON`, `not a JSON object`, `format is not 1`, `repos
+  is not a list`, `entry is not an object`, `entry has no valid path`, `path
+  is not absolute`); other OSError raises `cannot read repos.json: <reason>`.
+- Writes go through `store.write_atomic` (sibling `.tmp`, `os.replace`, missing
+  parent config directory created); IO failures raise `cannot write repos.json:
+  <reason>` (exit 2). `onto init` catches any `OntoError` from registration and
+  prints `onto: warning: <message>` on stderr, keeping exit 0.
+
 ### Atomic writes
 
 `note`, `certify_candidate`, `certify_page`, `demote_page`, `revise`,
@@ -780,12 +952,16 @@ and are then moved over the target with `os.replace`. Missing parent
 directories (`memory/<domain>/`, `.onto/`, `.onto/learned/`) are created. IO failures raise
 `OntoError("cannot-judge", "cannot write <relative path>: <reason>", 2)` and
 leave no `.tmp` file behind. Validation failures happen before any file is
-touched. The one two-file write, `certify_candidate` (and `revise` on a
-candidate target), removes the new page file best-effort if the subsequent
-`.onto/decisions.json` write fails (an empty `memory/<domain>/` directory may
-remain) before re-raising the same `OntoError`. `brief`, `search`, `check`,
-`inbox` and the page/candidates/graph views never write. `learn` writes only
-`.onto/learned/snippets.jsonl`.
+touched. `register_repo` and `remove_repo` (`onto repos add/remove`) write only
+the user-level `repos.json` in the app config directory (same atomic helper,
+label `repos.json`), never a repository file; the CLI `onto init` calls
+`register_repo` best-effort after the scaffold and turns failures into an
+`onto: warning:` line (exit 0). The one two-file write, `certify_candidate`
+(and `revise` on a candidate target), removes the new page file best-effort if
+the subsequent `.onto/decisions.json` write fails (an empty `memory/<domain>/`
+directory may remain) before re-raising the same `OntoError`. `brief`,
+`search`, `check`, `inbox`, `list_repos` and the page/candidates/graph views
+never write. `learn` writes only `.onto/learned/snippets.jsonl`.
 
 ## Shared shapes
 
@@ -1141,6 +1317,24 @@ and `warnings` are removed.
 | `gitignore` | string | `"created"`, `"updated"` or `"unchanged"` |
 | `domain` | string or null | the requested domain or null |
 
+### `ontopunk.repos/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.repos/1"` | |
+| `counts` | object | `{"total": int, "ready": int, "missing": int, "uninitialized": int}` over `repos` |
+| `repos` | array of objects | `{"path": string, "name": string, "state": string}` sorted by `normcase` path; `state` is `"ready"`, `"missing"` or `"uninitialized"`; `name` is the path basename (or the path when empty) |
+| `warning` | string or null | read warning (`corrupt repos.json: treated as empty` or `cannot read repos.json: <reason>`), else null |
+
+### `ontopunk.repos_change/1`
+
+| field | type | meaning |
+|---|---|---|
+| `schema` | string, exactly `"ontopunk.repos_change/1"` | |
+| `action` | string | `"added"` for `register_repo`, `"removed"` for `remove_repo` |
+| `path` | string | normalized registry path added, matched or looked up |
+| `changed` | bool | true when the registry was written; false on idempotent no-op |
+
 ### `ontopunk.inbox/1`
 
 | field | type | meaning |
@@ -1471,6 +1665,12 @@ Snippet object: `{"id", "kind": "snippet", "source_kind": "doc"|"comment"|"commi
 | invalid learn `history` | cannot-judge | 2 | `history must be a positive integer` |
 | invalid learn include/exclude | cannot-judge | 2 | `include must be a sequence of glob patterns` / `exclude must be a sequence of glob patterns` / `invalid include glob: <repr>` / `invalid exclude glob: <repr>` |
 | learn write failure | cannot-judge | 2 | `cannot write .onto/learned/snippets.jsonl: <reason>` |
+| empty or whitespace repository path for repos add/remove | cannot-judge | 2 | `repository path is empty` |
+| repository path with control characters | cannot-judge | 2 | `repository path contains control characters` |
+| `onto repos add` on a missing directory or directory without `memory/` | cannot-judge | 2 | `project directory not found` / `memory/ not found (run onto init)` |
+| corrupt `repos.json` on repos add/remove | cannot-judge | 2 | `invalid repos.json: <detail>` |
+| unreadable or unwritable `repos.json` | cannot-judge | 2 | `cannot read repos.json: <reason>` / `cannot write repos.json: <reason>` |
+| registry failure during `onto init` | (warning only) | 0 | `onto: warning: <message>` on stderr; init envelope unchanged |
 
 The commit gate (staged index checks, index reads, gate rules) is removed:
 there is no staged check error category.

@@ -58,6 +58,30 @@ def build_parser():
     p_review = commands.add_parser("review", help="memory dashboard by domain and state")
     p_review.add_argument("--json", action="store_true", help="print the JSON envelope")
 
+    p_repos = commands.add_parser(
+        "repos", help="list or register repositories initialized with onto init"
+    )
+    p_repos.add_argument("--json", action="store_true", help="print the JSON envelope")
+    repos_commands = p_repos.add_subparsers(dest="repos_command", metavar="command")
+    p_repos_list = repos_commands.add_parser("list", help="list registered repositories")
+    p_repos_list.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS, help="print the JSON envelope"
+    )
+    p_repos_add = repos_commands.add_parser(
+        "add", help="register an initialized repository"
+    )
+    p_repos_add.add_argument("path", metavar="PATH", help="repository directory")
+    p_repos_add.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS, help="print the JSON envelope"
+    )
+    p_repos_remove = repos_commands.add_parser(
+        "remove", help="remove a repository from the registry"
+    )
+    p_repos_remove.add_argument("path", metavar="PATH", help="repository directory or registered path")
+    p_repos_remove.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS, help="print the JSON envelope"
+    )
+
     p_check = commands.add_parser(
         "check", help="lint memory and report informational freshness"
     )
@@ -292,6 +316,28 @@ def _dispatch(args):
             if outcome["message"]:
                 sys.stdout.write(outcome["message"] + "\n")
         return 0
+    if command == "repos":
+        if args.repos_command == "add":
+            payload = service.register_repo(args.path)
+            if args.json:
+                sys.stdout.write(render.dump_json(payload))
+            else:
+                sys.stdout.write(render.render_repos_change(payload))
+        elif args.repos_command == "remove":
+            payload = service.remove_repo(args.path)
+            if args.json:
+                sys.stdout.write(render.dump_json(payload))
+            else:
+                sys.stdout.write(render.render_repos_change(payload))
+        else:
+            payload = service.list_repos()
+            if args.json:
+                sys.stdout.write(render.dump_json(payload))
+            else:
+                sys.stdout.write(render.render_repos(payload))
+            if payload.get("warning"):
+                sys.stderr.write("onto: warning: %s\n" % payload["warning"])
+        return 0
     root = os.getcwd()
     if command == "init":
         result = service.init(root, domain=args.domain)
@@ -299,6 +345,10 @@ def _dispatch(args):
             sys.stdout.write(render.dump_json(result))
         else:
             sys.stdout.write(render.render_init(result))
+        try:
+            service.register_repo(root)
+        except OntoError as exc:
+            sys.stderr.write("onto: warning: %s\n" % exc.message)
         return 0
     if command == "inbox":
         payload = service.inbox(root)

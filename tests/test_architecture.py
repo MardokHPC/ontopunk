@@ -34,6 +34,7 @@ CORE_MODULES = {
     "usage",
     "learn",
     "inbox",
+    "repos",
 }
 FORBIDDEN_CORE_ROOTS = {
     "argparse",
@@ -500,6 +501,9 @@ class RuntimeArchitectureTests(unittest.TestCase):
             "assert callable(core.feedback); "
             "assert callable(core.page_detail); "
             "assert callable(core.list_candidates); "
+            "assert callable(core.list_repos); "
+            "assert callable(core.register_repo); "
+            "assert callable(core.remove_repo); "
             "assert callable(core.graph); "
             "assert callable(core.learn); "
             "assert callable(core.inbox); "

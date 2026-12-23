@@ -24,6 +24,8 @@ SCHEMA_FEEDBACK = "ontopunk.feedback/1"
 SCHEMA_USAGE = "ontopunk.usage/1"
 SCHEMA_LEARN = "ontopunk.learn/1"
 SCHEMA_INSTALL_CHAT = "ontopunk.install_chat/1"
+SCHEMA_REPOS = "ontopunk.repos/1"
+SCHEMA_REPOS_CHANGE = "ontopunk.repos_change/1"
 SCHEMA_NOTE = "ontopunk.note/1"
 SCHEMA_CERTIFY = "ontopunk.certify/1"
 SCHEMA_DISCARD = "ontopunk.discard/1"
@@ -243,6 +245,24 @@ def install_chat(home, entries, counts, message):
         "entries": list(entries),
         "counts": counts,
         "message": message,
+    }
+
+
+def repos(counts, entries, warning):
+    return {
+        "schema": SCHEMA_REPOS,
+        "counts": counts,
+        "repos": list(entries),
+        "warning": warning,
+    }
+
+
+def repos_change(action, path, changed):
+    return {
+        "schema": SCHEMA_REPOS_CHANGE,
+        "action": action,
+        "path": path,
+        "changed": bool(changed),
     }
 
 

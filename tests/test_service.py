@@ -34,6 +34,9 @@ class CoreExportsTests(unittest.TestCase):
             "feedback",
             "page_detail",
             "list_candidates",
+            "list_repos",
+            "register_repo",
+            "remove_repo",
             "graph",
         ):
             self.assertIs(getattr(core, name), getattr(service, name))
@@ -56,9 +59,12 @@ class CoreExportsTests(unittest.TestCase):
                 "init",
                 "learn",
                 "list_candidates",
+                "list_repos",
                 "note",
                 "page_detail",
                 "record_brief",
+                "register_repo",
+                "remove_repo",
                 "review",
                 "revise",
                 "search",

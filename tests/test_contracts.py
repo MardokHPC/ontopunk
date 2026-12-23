@@ -294,6 +294,25 @@ INSTALL_CHAT_RESULT = {
     "message": NULLABLE_STR,
 }
 
+REPO_ENTRY = {
+    "path": STR,
+    "name": STR,
+    "state": ENUM("ready", "missing", "uninitialized"),
+}
+REPOS_COUNTS = {"total": INT, "ready": INT, "missing": INT, "uninitialized": INT}
+REPOS_RESULT = {
+    "schema": ("const", "ontopunk.repos/1"),
+    "counts": REPOS_COUNTS,
+    "repos": [REPO_ENTRY],
+    "warning": NULLABLE_STR,
+}
+REPOS_CHANGE_RESULT = {
+    "schema": ("const", "ontopunk.repos_change/1"),
+    "action": ENUM("added", "removed"),
+    "path": STR,
+    "changed": BOOL,
+}
+
 SCHEMAS = {
     "ontopunk.review/1": {
         "schema": ("const", "ontopunk.review/1"),
@@ -451,6 +470,8 @@ SCHEMAS = {
         "snippets": [LEARN_SNIPPET],
     },
     "ontopunk.install_chat/1": INSTALL_CHAT_RESULT,
+    "ontopunk.repos/1": REPOS_RESULT,
+    "ontopunk.repos_change/1": REPOS_CHANGE_RESULT,
     "ontopunk.error/1": {
         "schema": ("const", "ontopunk.error/1"),
         "category": ENUM("violation", "cannot-judge"),
@@ -577,6 +598,8 @@ class ContractRegistryTests(unittest.TestCase):
             jsonfmt.SCHEMA_USAGE,
             jsonfmt.SCHEMA_LEARN,
             jsonfmt.SCHEMA_INSTALL_CHAT,
+            jsonfmt.SCHEMA_REPOS,
+            jsonfmt.SCHEMA_REPOS_CHANGE,
             jsonfmt.SCHEMA_NOTE,
             jsonfmt.SCHEMA_CERTIFY,
             jsonfmt.SCHEMA_DISCARD,
@@ -604,6 +627,8 @@ class ContractRegistryTests(unittest.TestCase):
                 "ontopunk.usage/1",
                 "ontopunk.learn/1",
                 "ontopunk.install_chat/1",
+                "ontopunk.repos/1",
+                "ontopunk.repos_change/1",
                 "ontopunk.note/1",
                 "ontopunk.certify/1",
                 "ontopunk.discard/1",
@@ -697,6 +722,16 @@ class ContractRegistryTests(unittest.TestCase):
                 "home", [], {"wrote": 0, "up_to_date": 0, "skipped": 0}, None
             )["schema"],
             "ontopunk.install_chat/1",
+        )
+        self.assertEqual(
+            jsonfmt.repos(
+                {"total": 0, "ready": 0, "missing": 0, "uninitialized": 0}, [], None
+            )["schema"],
+            "ontopunk.repos/1",
+        )
+        self.assertEqual(
+            jsonfmt.repos_change("added", "path", True)["schema"],
+            "ontopunk.repos_change/1",
         )
         self.assertEqual(
             jsonfmt.error("violation", "x", 1)["schema"], "ontopunk.error/1"
@@ -807,6 +842,75 @@ class PayloadSchemaTests(unittest.TestCase):
         payload = json.loads(stdout.getvalue())
         validate(payload, self)
         self.assertEqual(set(payload), {"schema", "home", "entries", "counts", "message"})
+
+    def test_repos_payloads_match_schema(self):
+        config = support.make_temp_dir(self)
+        env = {"ONTOPUNK_CONFIG_DIR": config}
+        service_root = support.make_temp_repo(
+            self, {"memory/README.md": "readme\n"}
+        )
+        empty = service.list_repos(env)
+        self.assertEqual(
+            empty,
+            {
+                "schema": "ontopunk.repos/1",
+                "counts": {"total": 0, "ready": 0, "missing": 0, "uninitialized": 0},
+                "repos": [],
+                "warning": None,
+            },
+        )
+        validate(empty, self)
+        uninitialized = support.make_temp_repo(
+            self, {"memory/README.md": "readme\n"}
+        )
+        missing = support.make_temp_repo(self, {"memory/README.md": "readme\n"})
+        added_ready = service.register_repo(service_root, env=env)
+        added_uninitialized = service.register_repo(uninitialized, env=env)
+        added_missing = service.register_repo(missing, env=env)
+        for payload in (added_ready, added_uninitialized, added_missing):
+            validate(payload, self)
+            self.assertEqual(
+                set(payload), {"schema", "action", "path", "changed"}
+            )
+            self.assertTrue(payload["changed"])
+        shutil.rmtree(missing)
+        shutil.rmtree(os.path.join(uninitialized, "memory"))
+        listed = service.list_repos(env)
+        validate(listed, self)
+        self.assertEqual(
+            set(listed), {"schema", "counts", "repos", "warning"}
+        )
+        self.assertEqual(
+            listed["counts"],
+            {"total": 3, "ready": 1, "uninitialized": 1, "missing": 1},
+        )
+        by_path = {
+            added_ready["path"]: "ready",
+            added_uninitialized["path"]: "uninitialized",
+            added_missing["path"]: "missing",
+        }
+        self.assertEqual(
+            {entry["path"]: entry["state"] for entry in listed["repos"]}, by_path
+        )
+        self.assertEqual(
+            [entry["path"] for entry in listed["repos"]],
+            sorted(by_path, key=os.path.normcase),
+        )
+        for entry in listed["repos"]:
+            self.assertEqual(set(entry), {"path", "name", "state"})
+        self.assertFalse(service.register_repo(service_root, env=env)["changed"])
+        removed = service.remove_repo(service_root, env=env)
+        validate(removed, self)
+        self.assertEqual(
+            set(removed), {"schema", "action", "path", "changed"}
+        )
+        self.assertEqual(removed["action"], "removed")
+        self.assertTrue(removed["changed"])
+        again = service.remove_repo(service_root, env=env)
+        self.assertFalse(again["changed"])
+        registry = os.path.join(config, "repos.json")
+        with open(registry, "rb") as handle:
+            self.assertNotIn(b"\r", handle.read())
 
     def test_error_envelopes_match_schema(self):
         for category, message, exit_code in (

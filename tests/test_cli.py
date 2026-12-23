@@ -62,6 +62,7 @@ class HelpAndUsageTests(unittest.TestCase):
             "discard",
             "ui",
             "install-chat",
+            "repos",
         ):
             self.assertIn(word, result.out)
 
@@ -87,6 +88,10 @@ class HelpAndUsageTests(unittest.TestCase):
             ["discard", "--help"],
             ["ui", "--help"],
             ["install-chat", "--help"],
+            ["repos", "--help"],
+            ["repos", "list", "--help"],
+            ["repos", "add", "--help"],
+            ["repos", "remove", "--help"],
         ):
             with self.subTest(args=args):
                 result = support.run_cli(args, support.ROOT)
@@ -121,6 +126,10 @@ class HelpAndUsageTests(unittest.TestCase):
             ["install-chat", "--bogus"],
             ["init", "--domain"],
             ["domain", "show", "a", "b"],
+            ["repos", "bogus"],
+            ["repos", "add"],
+            ["repos", "remove"],
+            ["repos", "--bogus"],
         ]
         for args in cases:
             with self.subTest(args=args):

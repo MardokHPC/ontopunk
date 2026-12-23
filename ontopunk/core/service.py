@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 from . import candidates, checks, freshness, gitscan, jsonfmt, model, ranking, store
+from . import repos as repos_lib
 from . import anchors as anchor_lib
 from . import brief as brief_mod
 from . import format as fmt
@@ -37,6 +38,30 @@ UI_NOT_FOUND_MESSAGE = (
 def init(root, domain=None):
     """Create memory/, memory/README.md, .onto/ and the .gitignore entry (idempotent)."""
     return store.initialize(root, domain)
+
+
+def list_repos(env=None):
+    """Return the ontopunk.repos/1 envelope for the user-level repository registry."""
+    entries, warning = repos_lib.list_repos(env)
+    counts = {"total": len(entries), "ready": 0, "missing": 0, "uninitialized": 0}
+    for entry in entries:
+        counts[entry["state"]] += 1
+    return jsonfmt.repos(counts, entries, warning)
+
+
+def register_repo(root, env=None):
+    """Add an initialized repository to the registry; return ontopunk.repos_change/1."""
+    raw = _require_repo_path(root)
+    resolved = store.require_project(raw)
+    outcome = repos_lib.register(str(resolved), env=env)
+    return jsonfmt.repos_change("added", outcome["path"], outcome["changed"])
+
+
+def remove_repo(path, env=None):
+    """Remove a path from the registry (idempotent); return ontopunk.repos_change/1."""
+    raw = _require_repo_path(path)
+    outcome = repos_lib.unregister(repos_lib.normalize_path(raw), env=env)
+    return jsonfmt.repos_change("removed", outcome["path"], outcome["changed"])
 
 
 def review(root):
@@ -1210,6 +1235,14 @@ def _validation_failed(details):
 
 def _has_control(text):
     return any(ord(char) < 32 or ord(char) == 127 for char in text)
+
+
+def _require_repo_path(value):
+    if not isinstance(value, str) or value.strip() == "":
+        _invalid("repository path is empty")
+    if _has_control(value):
+        _invalid("repository path contains control characters")
+    return value.strip()
 
 
 def _validate_owner(owner, required=False):

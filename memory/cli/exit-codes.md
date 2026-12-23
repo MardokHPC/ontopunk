@@ -4,9 +4,9 @@ owner: cli-team
 status: certified
 anchors: ontopunk/cli/main.py#main, ontopunk/core/jsonfmt.py
 sources: docs/contracts.md
-certified_anchors: ontopunk/cli/main.py#main=02b42f357fa0, ontopunk/core/jsonfmt.py=c825f0afc31b
+certified_anchors: ontopunk/cli/main.py#main=4aa08ab7f0b4, ontopunk/core/jsonfmt.py=4d0d60d03ecd
 certified_body: 2a47e8b6a3b1
-certified_commit: a07bc69
+certified_commit: dfff195
 ---
 ## Facts
 - `onto` dispatches through `ontopunk.cli.main.main` to `ontopunk.core.service`; CLI handlers parse arguments and render payloads without opening project files for writing.

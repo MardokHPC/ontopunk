@@ -52,6 +52,35 @@ def render_init(result):
     return "\n".join(lines) + "\n"
 
 
+def render_repos(payload):
+    counts = payload["counts"]
+    lines = [
+        "repos: %d (ready %d, missing %d, uninitialized %d)"
+        % (counts["total"], counts["ready"], counts["missing"], counts["uninitialized"])
+    ]
+    if not payload["repos"]:
+        lines.append(
+            "no repositories registered (run onto init in a repository, or onto repos add PATH)"
+        )
+    for entry in payload["repos"]:
+        lines.append("  %s | %s | %s" % (entry["state"], entry["name"], entry["path"]))
+    return "\n".join(lines) + "\n"
+
+
+def render_repos_change(payload):
+    if payload["action"] == "added":
+        line = "%s %s" % (
+            "added" if payload["changed"] else "already registered",
+            payload["path"],
+        )
+    else:
+        line = "%s %s" % (
+            "removed" if payload["changed"] else "not registered",
+            payload["path"],
+        )
+    return line + "\n"
+
+
 def render_review(payload):
     counts = payload["counts"]
     lines = ["memory: " + _counts_text(counts)]

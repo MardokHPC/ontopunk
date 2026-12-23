@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import hashlib
 import os
 import subprocess
@@ -16,6 +17,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ontopunk.core import anchors  # noqa: E402
+
+CONFIG_DIR = tempfile.mkdtemp(prefix="ontopunk-test-config-")
+atexit.register(shutil.rmtree, CONFIG_DIR, True)
 
 VALID_BODY = (
     "## Facts\n"
@@ -89,16 +93,19 @@ def snapshot_tree(root):
     return result
 
 
-def run_cli(args, cwd):
-    env = os.environ.copy()
-    existing = env.get("PYTHONPATH")
-    env["PYTHONPATH"] = str(ROOT) + (os.pathsep + existing if existing else "")
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env.pop("PYTHONIOENCODING", None)
+def run_cli(args, cwd, env=None):
+    proc_env = os.environ.copy()
+    existing = proc_env.get("PYTHONPATH")
+    proc_env["PYTHONPATH"] = str(ROOT) + (os.pathsep + existing if existing else "")
+    proc_env["PYTHONDONTWRITEBYTECODE"] = "1"
+    proc_env.pop("PYTHONIOENCODING", None)
+    proc_env["ONTOPUNK_CONFIG_DIR"] = CONFIG_DIR
+    if env:
+        proc_env.update(env)
     proc = subprocess.run(
         [sys.executable, "-m", "ontopunk"] + list(args),
         cwd=str(cwd),
-        env=env,
+        env=proc_env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         timeout=60,

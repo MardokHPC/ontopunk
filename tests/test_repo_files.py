@@ -268,6 +268,8 @@ class RootFileTests(unittest.TestCase):
             "onto repos",
             "ontopunk_2.0.1_x64-setup.exe",
             "ontopunk_2.1.0_x64-setup.exe",
+            "ontopunk_2.1.1_x64-setup.exe",
+            "1,329,182 bytes",
             "showcase/17-repo-selector.md",
             "513 unittest tests OK",
             "188 Vitest tests in 13 files",
@@ -305,9 +307,12 @@ class RootFileTests(unittest.TestCase):
             "Launcher (`onto ui`)",
             "%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe",
             "Version 2.1.0 was released on 2026-12-23",
-            "Version 2.1.1 is prepared on main",
+            "Version 2.1.1 was released on 2026-12-24",
+            "tag `v2.1.1` at `368b2c5`",
             "ontopunk_2.1.0_x64-setup.exe",
             "1,329,181 bytes",
+            "ontopunk_2.1.1_x64-setup.exe",
+            "1,329,182 bytes",
         ):
             self.assertIn(needle, ui)
         showcase = self.read("showcase/README.md")
@@ -320,8 +325,11 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.1.0` at `25fee9e`",
             "ontopunk_2.1.0_x64-setup.exe",
             "1,329,181 bytes",
-            "Follow-up (2026-12-24, v2.1.1 prepared)",
-            "not tagged or released yet",
+            "Follow-up (2026-12-24, v2.1.1 released)",
+            "released on 2026-12-24",
+            "tag `v2.1.1` at `368b2c5`",
+            "ontopunk_2.1.1_x64-setup.exe",
+            "1,329,182 bytes",
             "%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe",
         ):
             self.assertIn(needle, entry_text)
@@ -330,7 +338,10 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.1.0` at `25fee9e`",
             "ontopunk_2.1.0_x64-setup.exe",
             "1,329,181 bytes",
-            "2.1.1 prepared 2026-12-24",
+            "follow-up version 2.1.1 released 2026-12-24",
+            "tag `v2.1.1` at `368b2c5`",
+            "ontopunk_2.1.1_x64-setup.exe",
+            "1,329,182 bytes",
         ):
             self.assertIn(needle, showcase)
         license_text = self.read("LICENSE")
@@ -343,7 +354,8 @@ class RootFileTests(unittest.TestCase):
             "# Changelog",
             "Keep a Changelog",
             "## [2.1.1] - 2026-12-24",
-            "Prepared on 2026-12-24; not tagged or released yet.",
+            "Released on 2026-12-24: tag `v2.1.1` at `368b2c5` with green CI "
+            "and the GitHub",
             "## [2.1.0]",
             "## [2.0.1]",
             "## [2.0.0]",
@@ -353,8 +365,16 @@ class RootFileTests(unittest.TestCase):
             self.assertIn(needle, changelog)
         compact_changelog = " ".join(changelog.split())
         self.assertIn(
-            "Version `2.1.1` is prepared on main on 2026-12-24 (not tagged or "
-            "released yet)",
+            "Version `2.1.1` was released on 2026-12-24 (tag `v2.1.1` on a "
+            'commit with green CI, and the GitHub release "ontopunk v2.1.1" '
+            "with the unsigned Windows NSIS installer "
+            "`ontopunk_2.1.1_x64-setup.exe` as an asset).",
+            compact_changelog,
+        )
+        self.assertIn(
+            "Released on 2026-12-24: tag `v2.1.1` at `368b2c5` with green CI "
+            "and the GitHub release carrying the unsigned Windows installer "
+            "asset `ontopunk_2.1.1_x64-setup.exe` (1,329,182 bytes).",
             compact_changelog,
         )
         self.assertIn(
@@ -385,10 +405,16 @@ class RootFileTests(unittest.TestCase):
         self.assertIn("ontopunk_2.1.0_x64-setup.exe", readme)
         self.assertIn("1,329,181 bytes", readme)
         self.assertIn(
-            "Version 2.1.1 is prepared on main (not tagged or released): "
-            "`onto ui` finds the Windows installed app before the repository build.",
+            "`v2.1.1` was released on 2026-12-24 (tag `v2.1.1`, GitHub release "
+            "with the unsigned Windows installer asset "
+            "`ontopunk_2.1.1_x64-setup.exe`, 1,329,182 bytes): `onto ui` now "
+            "finds the Windows installed app "
+            "(`%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe`) before the "
+            "repository build.",
             readme,
         )
+        self.assertNotIn("is prepared on main", readme)
+        self.assertNotIn("not tagged or released", readme)
         for rel in (
             "README.md",
             "CHANGELOG.md",
@@ -401,6 +427,10 @@ class RootFileTests(unittest.TestCase):
             self.assertNotIn("version 2.1.0 prepared (not tagged/released)", text, rel)
             self.assertNotIn("2.1.0 prepared on main", text, rel)
             self.assertNotIn("version 2.1.1 prepared (not tagged/released)", text, rel)
+            self.assertNotIn("not tagged or released", text, rel)
+            self.assertNotIn("2.1.1 prepared", text, rel)
+            self.assertNotIn("is prepared on main", text, rel)
+            self.assertNotIn("Prepared on 2026-12-24", text, rel)
 
     def assert_ui_release_contract(self):
         package = json.loads(self.read("ui/package.json"))

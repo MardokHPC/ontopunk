@@ -5,7 +5,10 @@ at `25fee9e`, green CI on the tagged commit and on main, GitHub release
 "ontopunk v2.1.0" with the unsigned NSIS installer asset
 `ontopunk_2.1.0_x64-setup.exe`, 1,329,181 bytes); four local commits through
 the pre-commit hook (three for the 2.1.0 preparation plus one follow-up fix
-commit).
+commit). Follow-up version `2.1.1` released on 2026-12-24 (tag `v2.1.1` at
+`368b2c5`, green CI on the tagged commit and on main, GitHub release
+"ontopunk v2.1.1" with the unsigned NSIS installer asset
+`ontopunk_2.1.1_x64-setup.exe`, 1,329,182 bytes).
 
 The owner asked for an intuitive selector listing the repositories where
 ontopunk is installed (scaffolded by `onto init`), so the desktop app can
@@ -135,7 +138,7 @@ choose which repository it is looking at.
   behaviour and the pure `planRepoOpen` helper; tagged `v2.1.0` and released
   on 2026-12-23
 
-## Follow-up (2026-12-24, v2.1.1 prepared)
+## Follow-up (2026-12-24, v2.1.1 released)
 
 After the v2.1.0 release the owner reported that `onto ui` on Windows opened
 the old Setup screen without the 2.1.0 repository selector. The launcher
@@ -145,8 +148,10 @@ development build there shadowed the app installed per user by the NSIS
 installer at `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe`, because the
 installer does not put the app on `PATH`.
 
-Version 2.1.1 is prepared on 2026-12-24 on main (not tagged or released yet):
-`resolve_ui_binary` now tries `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on
+Version 2.1.1 was released on 2026-12-24 (tag `v2.1.1` at `368b2c5`, green
+CI on the tagged commit and on main, GitHub release "ontopunk v2.1.1" with the
+unsigned NSIS installer asset `ontopunk_2.1.1_x64-setup.exe`, 1,329,182
+bytes): `resolve_ui_binary` now tries `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on
 `PATH`, then on Windows the per-user NSIS install
 `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe` when `LOCALAPPDATA` is set and
 the file exists (missing or empty `LOCALAPPDATA` skips the step silently), and
@@ -169,6 +174,10 @@ tests/bench_brief.py` and `python tests/bench_agent_score.py` OK; UI `npm run
 typecheck`, `npm test` (188 Vitest tests in 13 files), `npm run build` OK;
 `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK and `cargo
 check` OK. Commit `3e64005` carries the fix, tests and dogfood
-re-certification; the release-prep commit carries version 2.1.1, the badge,
-docs, CHANGELOG and this follow-up. No tag, push, GitHub release or 2.1.1
-installer was produced; the lead handles release separately.
+re-certification; the release-prep commit `368b2c5` carries version 2.1.1, the
+badge, docs, CHANGELOG and this follow-up, and was tagged `v2.1.1` and released
+on 2026-12-24. CI is green on the tagged commit (run 51468135702) and on main
+at `368b2c5` (run 51468131090). No local 2.1.1 bundle was built: the release
+carries the unsigned Windows NSIS installer `ontopunk_2.1.1_x64-setup.exe`
+(1,329,182 bytes) from the CI `ui-bundle` artifact of the tagged run. The lead
+handled the release separately.

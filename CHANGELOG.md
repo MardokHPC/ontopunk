@@ -12,13 +12,17 @@ v2.0.1" with the unsigned Windows NSIS installer
 `ontopunk_2.0.1_x64-setup.exe` as an asset). Version `2.1.0` was released on
 2026-12-23 (tag `v2.1.0` on a commit with green CI, and the GitHub release
 "ontopunk v2.1.0" with the unsigned Windows NSIS installer
-`ontopunk_2.1.0_x64-setup.exe` as an asset). Version `2.1.1` is prepared on
-main on 2026-12-24 (not tagged or released yet): it fixes `onto ui` to prefer
-the installed Windows desktop app over the repository build.
+`ontopunk_2.1.0_x64-setup.exe` as an asset). Version `2.1.1` was released on
+2026-12-24 (tag `v2.1.1` on a commit with green CI, and the GitHub release
+"ontopunk v2.1.1" with the unsigned Windows NSIS installer
+`ontopunk_2.1.1_x64-setup.exe` as an asset). It fixes `onto ui` to prefer the
+installed Windows desktop app over the repository build.
 
 ## [2.1.1] - 2026-12-24
 
-Prepared on 2026-12-24; not tagged or released yet.
+Released on 2026-12-24: tag `v2.1.1` at `368b2c5` with green CI and the GitHub
+release carrying the unsigned Windows installer asset
+`ontopunk_2.1.1_x64-setup.exe` (1,329,182 bytes).
 
 ### Fixed
 

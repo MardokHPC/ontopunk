@@ -35,6 +35,9 @@ CORE_MODULES = {
     "learn",
     "inbox",
     "repos",
+    "canon",
+    "ed25519",
+    "canon_verify",
 }
 FORBIDDEN_CORE_ROOTS = {
     "argparse",

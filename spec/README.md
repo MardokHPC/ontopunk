@@ -1,4 +1,4 @@
-# gnosis — knowledge ontology specification (v0.2)
+# gnosis — knowledge ontology specification (v0.3)
 
 **Status:** working draft. `gnosis` is the specification name; `ontopunk-core` (version 1) is the
 vocabulary package name. Atto 0 delivered the charter, the specification and three test vectors;
@@ -39,11 +39,11 @@ MCP server or network call.
    is signed, attributed, never removable by a script or machine, and survives until a signed
    resolution node (new evidence, decision, or withdrawal by its author) closes it. A direct doubt
    keeps the node red even when an independent proof exists.
-4. **A4 — Fondamento (Foundation).** Justified means exactly: there exists a finite clean proof
-   tree rooted in admitted roots of trust, with no open doubt on the node and no active
-   contradiction on it. A clean proof tree avoids every node under an open doubt, every refuted
-   node and every active contradiction endpoint. Circular proofs, missing evidence and unsupported
-   assertions are not justified.
+4. **A4 — Fondamento (Foundation).** Justified means exactly: there exists a finite proof tree
+   rooted in admitted roots of trust that is accepted by the grounded argumentation graph
+   (Dung 1995), with no open doubt on the node and no active contradiction on it. A direct doubt
+   attacks every proof of its target, so it cannot be neutralized by an independent proof.
+   Circular proofs, missing evidence and unsupported assertions are not justified.
 5. **A5 — Revisione senza oblio (Revision without erasure).** Nothing is deleted. Pages are
    superseded by an explicit `supersedes` relation, proofs and doubts stay citable, and the
    tracked event log is append-only. Revision changes the active state, not the history.
@@ -89,9 +89,15 @@ engine justifies, the human doubts.
 
 - **green:** `justified` and not `affected`;
 - **yellow:** `justified` and `affected`: the node is in the cascade of an open doubt,
-  contradiction or refutation through `derived_from`/`quotes`, but it has an independent clean
-  proof that avoids every attacked node;
-- **red:** `contested` (no clean proof in the cascade) or `refuted` (a resolution rejects it).
+  contradiction or refutation through `derived_from`, but at least one proof argument is accepted
+  by the grounded semantics;
+- **red:** `contested` (no accepted proof argument) or `refuted` (a resolution rejects it).
+
+Evidence citations are anchored to sealed evidence blobs with W3C-style selectors (validated
+against the actual blob text/bytes); `quotes` is a reference relation, not a proof edge. The
+justification graph is inspired by Doyle's JTMS (1979); conflict labels use Dung's grounded
+semantics (Dung 1995); structured arguments follow ASPIC+ ideas (Modgil & Prakken 2014). No
+ATMS and no Datalog engine are used in the kernel.
 
 `.onto/` is staging: a proposal without a derivation does not enter the tracked record. Objects
 are content-addressed and near-duplicates canonicalize to a no-op. A statement that merely repeats
@@ -121,7 +127,7 @@ change to `memory/`, `showcase/` or `ui/`.
 | **Seal** | Canonical bytes plus digest and optional signatures that bind an object's content. |
 | **Root of trust** | Admitted leaf of a proof: sealed artifact, reproducible computation, signed human attestation, or signed vocabulary axiom. |
 | **Proof object** | Canonical deterministic tree object whose leaves are roots and whose edges follow permitted derivation relations. |
-| **Clean proof** | A proof whose tree avoids every node under an open doubt, every refuted node and every active contradiction endpoint. |
+| **Clean proof** | A proof tree accepted by the grounded argumentation graph; direct doubts attack every proof of their target. |
 | **Proof handle** | Short reference `proof:sha256:<hex>` naming a proof object; silence of the tree is allowed, full tree on request. |
 | **Doubt** | Signed human attack on a node; needs no proof, propagates to dependents, closed only by a resolution node. |
 | **Resolution node** | Signed record that closes a doubt: new evidence, a decision, or withdrawal by the doubt's author. |

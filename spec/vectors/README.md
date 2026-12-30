@@ -59,6 +59,11 @@ Statement digest: `handle("kp:statement", statement_record)`.
 Manifest digest: `handle("kp:manifest", manifest)`.
 Blob digest: plain `sha256(raw bytes)` (64 lowercase hex), stored as `"sha256:<hex>"` map key.
 
+v0.3 note: `quotes` is a reference relation, not a proof edge (derived proofs use
+`derived_from`); `TextQuoteSelector` annotations are validated against the decoded UTF-8 evidence
+blob (`exact`, optional `prefix`/`suffix`, code-point exact, no normalization) and states use
+Dung grounded argumentation labelling.
+
 ## Test trust policy
 
 `policy.json` (canonical bytes; file sha256 in "Vector hashes" below) carries public keys only.

@@ -254,6 +254,7 @@ def check_item_and_manifest(manifest, blobs):
     require(len(items) <= 20, "too many evidence items")
     total = 0
     names = {}
+    item_data = {}
     for item in items:
         require(isinstance(item, dict), "manifest item")
         require(set(item.keys()) == {"name", "file", "media", "bytes", "sha256"}, "item keys")
@@ -272,6 +273,7 @@ def check_item_and_manifest(manifest, blobs):
         require(blob["bytes"] == item["bytes"] == len(data), "blob size mismatch")
         require(raw_sha(data) == item["sha256"], "blob sha256 mismatch")
         names[name] = item
+        item_data[name] = data
         total += item["bytes"]
     require(total <= 8 * 1024 * 1024, "page evidence exceeds 8 MiB")
     ann_ids = set()
@@ -295,7 +297,25 @@ def check_item_and_manifest(manifest, blobs):
         elif sel.get("type") == "TextQuoteSelector":
             require(item["media"] in ("text/plain", "application/json"), "text selector on non-text")
             require(set(sel.keys()) <= {"type", "exact", "prefix", "suffix"} and "exact" in sel, "text selector keys")
-            require(isinstance(sel["exact"], str) and sel["exact"], "text selector exact")
+            exact = sel["exact"]
+            require(isinstance(exact, str) and 1 <= len(exact) <= 4096, "text selector exact")
+            for key in ("prefix", "suffix"):
+                if key in sel:
+                    require(isinstance(sel[key], str) and 1 <= len(sel[key]) <= 512, "text selector " + key)
+            try:
+                text_value = item_data[ann["evidence"]].decode("utf-8")
+            except UnicodeDecodeError:
+                raise Invalid("text selector evidence is not UTF-8")
+            found = False
+            start = text_value.find(exact)
+            while start != -1:
+                prefix_ok = "prefix" not in sel or text_value[:start].endswith(sel["prefix"])
+                suffix_ok = "suffix" not in sel or text_value[start + len(exact):].startswith(sel["suffix"])
+                if prefix_ok and suffix_ok:
+                    found = True
+                    break
+                start = text_value.find(exact, start + 1)
+            require(found, "text selector does not match evidence")
         else:
             raise Invalid("unknown selector type")
 
@@ -514,7 +534,7 @@ def verify_bundle(bundle, policy):
             return nodes_cache[pid]
         require(rule == "derived", "unknown proof rule")
         require(set(pr.keys()) == {"type", "format", "subject", "subject_digest", "rule", "relation", "premises"}, "derived proof keys")
-        require(pr["relation"] in ("derived_from", "quotes"), "proof relation")
+        require(pr["relation"] == "derived_from", "proof relation")
         premises = pr.get("premises")
         require(isinstance(premises, list) and premises, "proof premises")
         nodes = {sid}
@@ -597,6 +617,28 @@ def verify_bundle(bundle, policy):
         event_ids.append(eid)
     require(event_ids == sorted(event_ids) and len(event_ids) == len(set(event_ids)), "events not sorted/unique")
 
+    def grounded_labels(arguments, attacks):
+        nodes = set(arguments)
+        attackers = {node: set() for node in nodes}
+        for attacker, target in attacks:
+            require(attacker in nodes and target in nodes, "attack endpoint is not an argument")
+            attackers[target].add(attacker)
+        accepted = set()
+        rejected = set()
+        changed = True
+        while changed:
+            changed = False
+            new_in = {node for node in nodes - accepted - rejected if attackers[node] <= rejected}
+            new_out = {node for node in nodes - accepted - rejected if attackers[node] & accepted}
+            if new_in or new_out:
+                changed = True
+                accepted |= new_in
+                rejected |= new_out
+        return {
+            node: ("in" if node in accepted else "out" if node in rejected else "undecided")
+            for node in nodes
+        }
+
     doubts = {e["id"]: e for e in events if e["payload"]["type"] == "doubt"}
     resolutions_by_doubt = {}
     for e in events:
@@ -630,53 +672,72 @@ def verify_bundle(bundle, policy):
                     stack.append(dep)
         return seen
 
-    def has_clean_proof(sid, attacked):
-        for pid in valid_proofs.get(sid, []):
-            if not (proof_nodes.get(pid, frozenset()) & attacked):
-                return True
-        return False
-
     open_targets = set()
     refuted_targets = set()
+    open_doubts = []
+    refuted_attacks = []
     for did, doubt in doubts.items():
         target = doubt["payload"]["target"]
         outcomes = {r["outcome"] for r in resolutions_by_doubt.get(did, [])}
         if not outcomes or len(outcomes) > 1:
             open_targets.add(target)
+            open_doubts.append((did, target))
         elif "refuted" in outcomes:
             refuted_targets.add(target)
+            refuted_attacks.append((did, target))
 
-    s0 = open_targets | refuted_targets
-    clean0 = {sid for sid in statements if has_clean_proof(sid, s0)}
+    proof_ids = sorted({pid for pids in valid_proofs.values() for pid in pids})
+    arguments = set(proof_ids)
+    attacks = set()
+    for doubt_id, target in open_doubts:
+        node = "doubt:" + doubt_id
+        arguments.add(node)
+        for pid in proof_ids:
+            if target in proof_nodes.get(pid, frozenset()):
+                attacks.add((node, pid))
+    for doubt_id, target in refuted_attacks:
+        node = "refute:" + doubt_id
+        arguments.add(node)
+        for pid in proof_ids:
+            if target in proof_nodes.get(pid, frozenset()):
+                attacks.add((node, pid))
 
     contradiction_nodes = set()
     for sid, stmt in statements.items():
-        if sid not in clean0:
+        if not valid_proofs.get(sid):
             continue
         for link in stmt["links"]:
             if link["relation"] != "contradicts":
                 continue
             other = link["target"]
-            if other not in statements or other == sid or other not in clean0:
+            if other not in statements or other == sid or not valid_proofs.get(other):
                 continue
             if other in supersedes_links[sid] or sid in supersedes_links[other]:
                 continue
             contradiction_nodes.add(sid)
             contradiction_nodes.add(other)
+            group_a = [pid for pid in proof_ids if sid in proof_nodes.get(pid, frozenset())]
+            group_b = [pid for pid in proof_ids if other in proof_nodes.get(pid, frozenset())]
+            for proof_a in group_a:
+                for proof_b in group_b:
+                    attacks.add((proof_a, proof_b))
+                    attacks.add((proof_b, proof_a))
 
-    seeds = s0 | contradiction_nodes
+    labels = grounded_labels(arguments, attacks)
+    seeds = open_targets | refuted_targets | contradiction_nodes
     closure_all = closure(seeds)
-    clean = {sid for sid in statements if has_clean_proof(sid, seeds)}
-    red_nodes = closure_all - clean
-    yellow_candidates = closure_all & clean
+    accepted_by_statement = {}
+    for sid in statements:
+        accepted_by_statement[sid] = [
+            pid for pid in valid_proofs.get(sid, []) if labels.get(pid) == "in"
+        ]
 
     green_sources = [
         sid
         for sid in sorted(statements)
-        if sid not in closure_all
+        if accepted_by_statement[sid]
+        and sid not in closure_all
         and sid not in refuted_targets
-        and valid_proofs.get(sid)
-        and sid in clean
     ]
     superseded = set()
     for sid in green_sources:
@@ -686,33 +747,31 @@ def verify_bundle(bundle, policy):
     states = {}
     affected = []
     for sid in sorted(statements):
+        accepted = bool(accepted_by_statement[sid])
         if sid in refuted_targets:
             state = "refuted"
-        elif sid in red_nodes:
+        elif not accepted and (valid_proofs.get(sid) or sid in closure_all):
             state = "contested"
         elif sid in superseded:
             state = "superseded"
-        elif valid_proofs.get(sid):
+        elif accepted:
             state = "justified"
         else:
             state = "proposed"
         states[sid] = state
-        if state == "justified" and sid in yellow_candidates:
+        if state == "justified" and sid in closure_all:
             affected.append(sid)
 
     affected_set = set(affected)
     proof_handles = {}
     for sid in sorted(statements):
-        pids = list(valid_proofs.get(sid, []))
-        if not pids:
+        accepted = accepted_by_statement[sid]
+        if accepted:
+            proof_handles[sid] = "proof:" + sorted(accepted)[0]
             continue
-        if sid in affected_set:
-            clean_ids = [
-                pid for pid in pids if not (proof_nodes.get(pid, frozenset()) & seeds)
-            ]
-            if clean_ids:
-                pids = clean_ids
-        proof_handles[sid] = "proof:" + sorted(pids)[0]
+        pids = valid_proofs.get(sid, [])
+        if pids:
+            proof_handles[sid] = "proof:" + sorted(pids)[0]
 
     impact = {}
     for did, doubt in sorted(doubts.items()):
@@ -723,7 +782,9 @@ def verify_bundle(bundle, policy):
         target = doubt["payload"]["target"]
         region = closure({target})
         impact[target] = {
-            "red": sorted(region & (red_nodes | refuted_targets)),
+            "red": sorted(
+                node for node in region if states.get(node) in ("contested", "refuted")
+            ),
             "yellow": sorted(region & affected_set),
         }
 

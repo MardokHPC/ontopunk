@@ -1,6 +1,6 @@
-# gnosis — specification v0.2 (working draft)
+# gnosis — specification v0.3 (working draft)
 
-**Date:** 2026-12-30 · **Status:** draft for Atto I slice 1, read-only verifier only ·
+**Date:** 2026-12-30 · **Status:** draft for v0.3 argumentation core, read-only verifier only ·
 **Names:** `gnosis`, `ontopunk-core` (vocabulary package version 1). Where this specification and
 the earlier knowledge-ontology design diverge, this document follows the Atto 0 handoff.
 
@@ -10,25 +10,32 @@ Normative keywords: **MUST**, **MUST NOT**, **SHOULD**, **MAY**.
 
 Certification is not a human act. It is a **derivation**.
 
-- A statement is **justified** iff a finite clean proof tree exists whose leaves are admitted
-  roots of trust, whose edges follow permitted derivation relations, and which has no open doubt
-  on the node and no active contradiction on it. The engine computes the state; no file may
-  declare a justified state by hand.
+- A statement is **justified** iff a finite proof tree exists whose leaves are admitted roots of
+  trust, whose edges follow permitted derivation relations, which is accepted by the grounded
+  argumentation graph and which has no open doubt on the node and no active contradiction on it.
+  The engine computes the state; no file may declare a justified state by hand.
 - An agent may propose statements. The engine justifies them. A human may **doubt** any node,
   without proof, and a signed resolution node is the only way to close that doubt.
 - Logic is non-explosive: contradictory premises make both sides contested; they never justify an
   arbitrary statement.
-- The propagation semaforo (section 7.3) separates red (no clean proof in the cascade) from
-  yellow (`justified` and `affected`: connected to the cascade but with an independent clean
-  proof) and green (outside the cascade).
+- The propagation semaforo (section 7.3) separates red (not accepted in the grounded graph),
+  yellow (`justified` and `affected`: accepted proof but connected to the attacked cascade) and
+  green (accepted outside the cascade).
 - There is no deletion. Supersession is explicit (`supersedes`), history stays citable (A5).
+- **Conflict semantics (v0.3):** valid proof objects are arguments; open doubts, refutations
+  and contradictions add attacks; states use Dung's grounded semantics (Dung 1995): a unique
+  deterministic labelling into accepted (`in`), rejected (`out`) and undecided. A statement is
+  justified when at least one proof argument is accepted; contested when its proofs are not
+  accepted. Evidence citations are anchored to sealed evidence blobs with selectors, never to
+  prose in a page body. The justification graph is inspired by Doyle's JTMS (1979); no ATMS
+  multi-context labels are used; no Datalog engine is required.
 
 Two computed status families are orthogonal:
 
 | Family | Values | Meaning |
 |---|---|---|
 | Certification state | `proposed`, `justified`, `contested`, `refuted`, `superseded` | Logical standing of a statement (section 8). |
-| Qualifier | `affected` (boolean) | Yellow semaforo: justified in the cascade with a clean proof. |
+| Qualifier | `affected` (boolean) | Yellow semaforo: accepted proof but in the attacked cascade. |
 | Freshness | `draft`, `fresh`, `needs-review`, `stale` | Whether stored bytes still match stored stamps (section 9). |
 
 ## 2. Canonical bytes, digests, domains and signatures
@@ -155,14 +162,17 @@ Allowed relations and constraints:
 | `answers` | claim, decision → issue | — |
 | `contradicts` | claim, decision, argument → claim, decision, argument | symmetric in reading; never auto-resolved |
 | `derived_from` | any → any | acyclic; proof edge |
-| `quotes` | any → any | acyclic; proof edge when the quote is explicit |
+| `quotes` | any → any | acyclic; citation/reference only in v0.3, not a proof edge (evidence citations live in manifest selectors) |
 | `broader` | concept → concept | acyclic |
 | `part_of` | any → structure-note | acyclic |
 | `supersedes` | decision → decision, claim → claim | acyclic, no self |
 
 Forbidden: free page-to-page links and `related`. `supports` is corroboration only: it MUST NOT
-be used as a proof edge and agreement among sources is never a root. `derived_from` and `quotes`
-form the dependency edges used for propagation and proof derivation.
+be used as a proof edge and agreement among sources is never a root. `derived_from` forms the
+dependency edge used for proof derivation and propagation. `quotes` is a citation/reference
+relation: in v0.3 it is NOT a proof edge; quotes are anchored to sealed evidence through manifest
+selectors (section 4). A `derived_from` chain is the only syntactic derivation edge in v0.3;
+structured argument rules are the next v0.3 layer.
 
 ### 3.3 Canonical statement record
 
@@ -226,7 +236,11 @@ Rules:
 - Selectors: `FragmentSelector` with
   `{"type":"FragmentSelector","value":"xywh=percent:x,y,w,h"}` where `0 <= x,y`, `w,h > 0`,
   `x+w <= 100`, `y+h <= 100`; or `TextQuoteSelector` with `exact` (and optional `prefix`,
-  `suffix`) only on textual evidence (`text/plain`, `application/json`).
+  `suffix`) only on textual evidence (`text/plain`, `application/json`). A text selector MUST
+  match the decoded evidence blob (UTF-8, code-point exact, no normalization): `1 <= len(exact)
+  <= 4096`, optional `prefix`/`suffix` non-empty and `<= 512`, and there must be an occurrence
+  of `exact` with adjacent `prefix`/`suffix` when provided; otherwise the manifest is invalid.
+  Text evidence that is not UTF-8 is invalid for a text selector.
 - Hardening: `file` is a safe basename inside the evidence directory (no `/`, no `..`, no
   control characters, no dotfile); `sha256` is 64 lowercase hex over raw bytes; `bytes` matches
   raw size; caps: 1 MiB per file, 8 MiB per page, 20 items.
@@ -379,17 +393,16 @@ Rules:
 - Proof handle in responses is `proof:` + digest, i.e. `proof:sha256:<64 hex>`.
 - `rule: "root"`: `root_kind` is one of the four kinds; `root` names an existing root object whose
   validity and binding hold (section 6.1).
-- `rule: "derived"`: `relation` is `derived_from` or `quotes`; `premises` is a non-empty list;
-  every premise subject exists, matches its digests, has a valid proof, and the subject statement
-  has a link with that relation from `subject` to `premise.subject`. All premises must be valid
-  (conjunction). Cycles and self-derivation are invalid. A single proof payload uses one relation
-  for all its premises; mixed derivations use separate proof payloads. A `quotes` proof edge MUST
-  bind the quoted excerpt (exact excerpt/selector) in Atto I; current test vectors do not use
-  `quotes`.
-- A node is **justified** only if a **clean** proof tree exists (its statement nodes avoid every
-  attacked node from section 7.3) and no state override of section 8 applies. Multiple proofs MAY
-  exist; one clean proof suffices. The deterministic proof handle picks the lexicographically
-  smallest clean proof id for `affected` nodes and the smallest valid proof id otherwise.
+- `rule: "derived"`: `relation` is `derived_from`; `quotes` is not a proof edge in v0.3;
+  `premises` is a non-empty list; every premise subject exists, matches its digests, has a valid
+  proof, and the subject statement has a `derived_from` link from `subject` to
+  `premise.subject`. All premises must be valid (conjunction). Cycles and self-derivation are
+  invalid.
+- Valid proof objects are **arguments** in the grounded argumentation graph (section 7.3). A
+  statement is **justified** when at least one of its proof arguments is accepted (`in`), and
+  contested when none is accepted; multiple proofs MAY exist. The deterministic proof handle
+  picks the lexicographically smallest accepted proof id when one exists, else the smallest
+  valid proof id (diagnostic suspended handle).
 - A proof tree on request is bounded: default answer carries only the handle; `depth D` expands
   `premises` up to `D` levels (`0 <= D <= 32`, default `D = 0`).
 
@@ -441,29 +454,32 @@ key MUST equal `actor`.
   validation error. Multiple valid resolutions with conflicting outcomes leave the doubt open
   (contested), deterministically.
 
-### 7.3 Doubt propagation, semaforo and impact
+### 7.3 Argumentation graph, grounded semantics and impact
 
-Paper semantics; all sets are computed in one pass from the event log, statements and proof trees:
+The conflict semantics is Dung's grounded semantics (Dung 1995), not an ad-hoc closure:
 
-- `VP(v)` = structurally valid proof ids for statement `v`; `nodes(p)` = set of statement ids in
-  the proof tree of proof `p` (subject plus all premise subjects recursively).
-- `D` = targets of open doubts; `F` = targets of active `refuted` resolutions;
-  `S0 = D ∪ F`.
-- `Clean0(v)` = exists `p ∈ VP(v)` with `nodes(p) ∩ S0 = ∅`.
-- `X` = endpoints of active contradictions: a `contradicts` link between `a` and `b` where both
-  are `Clean0`. A `contradicts` link between a node and a node it explicitly `supersedes` is not
-  active (`supersedes` wins over `contradicts` on the same pair).
-- `S = S0 ∪ X` are the directly attacked nodes; `C = closure(S)` along all declared
-  `derived_from`/`quotes` links (direction: dependent → premise). Every seed in `S` is in `C`.
-- `Clean(v)` = exists `p ∈ VP(v)` with `nodes(p) ∩ S = ∅`.
-- **Red** = `C \ Clean`: the node is in the cascade and has no clean proof (this includes every
-  direct target in `S`, because its own subject is in its proof tree). **Yellow** = `C ∩ Clean`:
-  connected to the cascade but with an independent clean proof. **Green** = outside `C` with a
-  valid proof. A direct doubt stays red even when the node has an independent proof (A3).
-- The **impact** of a doubt on target `t` separates red and yellow:
-  `{"red": sorted(closure({t}) ∩ red), "yellow": sorted(closure({t}) ∩ yellow)}`. A closed doubt
-  has empty impact. Events are set-evaluated: order in `events.jsonl` is append order for audit,
-  not a timing or priority rule.
+- **Arguments:** every structurally valid proof object `p` is an argument node; its conclusion is
+  `subject(p)` and `nodes(p)` is the set of statement ids in its proof tree (subject plus
+  premise subjects recursively). Each open doubt or active refutation event is an attack node
+  that attacks every proof argument `p` whose `nodes(p)` contains the doubt/refutation target;
+  an attack node has no attackers. A `contradicts` link between `a` and `b` (both with valid
+  proofs; neither superseding the other) adds mutual attacks between every proof argument whose
+  tree contains `a` and every proof argument whose tree contains `b`. The `supersedes` relation
+  wins over `contradicts` on the same pair.
+- **Grounded labelling:** compute the unique grounded extension of this finite attack graph
+  (Dung 1995): `in` (accepted), `out` (rejected), `undecided`; the least fixed point is computed
+  deterministically. A statement is **accepted** when at least one of its proof arguments is
+  `in`. Contradictory cycles and mutual attacks stay non-explosive (`undecided`/`out`), never
+  deriving arbitrary conclusions. The justification graph is inspired by Doyle 1979 (JTMS
+  justifications/dependency-directed retraction); no ATMS environments are used.
+- **Semaforo:** **green** = accepted and outside the dependency cascade; **yellow** (`affected`)
+  = accepted but inside `closure(S)` along declared `derived_from` links from attacked seeds
+  `S` = open-doubt targets, refuted targets and contradiction endpoints; **red** = not accepted
+  (`contested`) or explicitly `refuted`. A direct doubt attacks every proof argument of its
+  target, so it stays red even with an independent proof (A3).
+- **Impact:** for a doubt on target `t`, `{"red": sorted(closure({t}) ∩ red states), "yellow":
+  sorted(closure({t}) ∩ affected)}`. A closed doubt has empty impact. Events are set-evaluated:
+  order in `events.jsonl` is append order for audit, not a timing or priority rule.
 
 ## 8. Computed certification states
 
@@ -471,22 +487,21 @@ States and the `affected` qualifier are computed by a pure function of admitted 
 objects, events and policy, in this precedence order:
 
 1. **`refuted`** — a valid resolution with `outcome: "refuted"` closes a doubt on this node.
-2. **`contested`** — node is in red (`C \ Clean`, section 7.3): directly attacked or in the
-   cascade without a clean proof. This includes dependents of a refuted node without a clean
-   proof.
-3. **`superseded`** — an admitted green statement `S` (justified, not affected) has an active
+2. **`contested`** — no proof argument is accepted (`in`) while the statement has valid proofs or
+   lies in the attacked closure (includes direct doubt targets and contradiction endpoints).
+3. **`superseded`** — a green accepted statement `S` (justified, not affected) has an active
    `supersedes` link to this node. A yellow node does not activate `supersedes`; a superseded
    target does not participate as an endpoint of an active contradiction. `superseded_by` is
    derived in reading; nothing is deleted and history remains citable.
-4. **`justified`** — a clean proof tree exists and no higher rule applies. Yellow nodes
-   (`justified` and in the cascade with a clean proof) carry `affected: true`; green nodes carry
+4. **`justified`** — at least one proof argument is accepted and no higher rule applies. Yellow
+   nodes (accepted inside the attacked closure) carry `affected: true`; green nodes carry
    `affected: false`. Superseded nodes can still serve as premises for historical proof chains;
    state of the dependent is computed separately.
 5. **`proposed`** — staging only: no admitted proof/tracked seal yet. A tracked statement
    without a valid proof is not admitted and is a validation error, not `justified`.
 
-Contradiction between two clean statements is never auto-resolved and never a license to derive
-anything arbitrary.
+Contradiction between two justified statements is never auto-resolved and never a license to
+derive anything arbitrary.
 
 ## 9. Freshness (hash only)
 
@@ -501,7 +516,7 @@ Freshness is computed from stored bytes and stamps; it is orthogonal to certific
   - `anchor-changed <anchor>` if anchored bytes differ from `certified_anchors`.
 - `stale`: an evidence item or anchor is missing (`evidence-missing <name>`,
   `anchor-missing <anchor>`); `stale` wins over `needs-review`.
-- Never stale by time. There is no `review_after` field in gnosis v0.2.
+- Never stale by time. There is no `review_after` field in gnosis v0.3.
 - `certified_evidence` stores the full `sha256:<hex>` manifest digest; existing anchor-page
   stamps keep their current 12-hex format. Knowledge freshness/derivation writes stamps only
   through the engine; a page file never declares a computed state.
@@ -550,11 +565,12 @@ Agents query the library; they do not read the whole store.
 
 - Minimal response object (`answer/1`):
   `{"format":1,"spec":"gnosis","id":"<kp id>","state":"justified","affected":false,"proof":"proof:sha256:<hex>"}`.
-  `affected` is true for yellow nodes (`state: "justified"` with a clean proof in the cascade);
-  `proof` is the clean proof handle when justified (including yellow) and `null` when no proof
-  applies (contested/refuted/proposed). `impact` on a doubt/attack query is an object with
-  sorted `red` and `yellow` id lists (section 7.3); verifier diagnostics may still expose a
-  suspended proof id for red/refuted nodes, but the minimal answer reports `null`.
+  `affected` is true for yellow nodes (`state: "justified"` with an accepted proof in the
+  attacked cascade); `proof` is the accepted proof handle when justified (including yellow) and
+  `null` when no proof is accepted (contested/refuted/proposed). `impact` on a doubt/attack
+  query is an object with sorted `red` and `yellow` id lists (section 7.3); verifier diagnostics
+  may still expose a suspended proof id for red/refuted nodes, but the minimal answer reports
+  `null`.
 - `proof <handle> --depth D` returns the proof payload with `premises` expanded to depth `D`
   (default 0, maximum 32); deeper nodes are referenced by handle.
 - `brief <topic> --budget N` is deterministic: no wall clock, no randomness, stable total order
@@ -572,10 +588,11 @@ At least one class is required:
 
 - **`gnosis-verifier-v0`** — offline stdlib verifier. MUST implement: canonical JSON and
   domain-separated digests; RFC 8032 Ed25519 verification; statement/manifest/vocabulary/root/
-  proof/bundle validation; doubt signature and state computation with `affected` and the split
-  red/yellow impact; acceptance of the four vectors in `spec/vectors/` and rejection of tampered
-  hashes/signatures/proofs. It does NOT need to implement ontopunk CLI, memory pages, graph, UI
-  or any engine command.
+  proof/bundle validation; text selector matching against evidence blobs; grounded argumentation
+  labelling (Dung 1995) from proofs, doubts, refutations and contradictions with `affected` and
+  the split red/yellow impact; acceptance of the vectors in `spec/vectors/` and rejection of
+  tampered hashes/signatures/proofs. It does NOT need to implement ontopunk CLI, memory pages,
+  graph, UI or any engine command.
 - Future classes (`engine-v0`, `bundle-producer`) are out of scope for the verifier slice.
 
 ## 13. Limits (what gnosis cannot know)
@@ -588,4 +605,8 @@ At least one class is required:
 - Freshness is byte freshness only, not semantic correctness; no time-based staleness exists.
 - The event log order is audit order; semantic state must not depend on clocks or machine local
   time. Conflicting concurrent histories require explicit resolution; git merge is transport.
+- Grounded semantics verifies structure, rules, provenance and conflict labels; it does not
+  understand the natural-language meaning of premises or implications. The argumentation layer
+  is inspired by ASPIC+ (Modgil & Prakken 2014) with Dung 1995 semantics; no Datalog engine
+  (Soufflé/Datomic) is part of the kernel.
 - No LLM, embedding, MCP, network fetch or remote verification is part of the kernel.

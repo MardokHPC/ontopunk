@@ -122,10 +122,43 @@ product read-only core: `ontopunk/core/gnosis.py`, `ontopunk/core/ed25519.py`,
    legacy anchor pages; `answer/1` returns `proof: null` for red/refuted/proposed.
    Yellow nodes are warnings outside the fact budget in `brief`.
 
+## D6 — v0.3 argumentation core (2026-12-30 owner approval)
+
+**Choice.** Move from ad-hoc propagation to published semantics and structured provenance:
+
+- **Grounded semantics (Dung 1995)** is the official conflict semantics. Valid proof objects are
+  arguments; open doubts, refutations and contradictions add attacks; the unique grounded
+  labelling (`in`/`out`/`undecided`) computes accepted proofs, `contested` and non-explosive
+  cycles. `affected` (yellow) is a dependency-cascade overlay over accepted proofs, separate
+  from logical acceptance.
+- **JTMS/ATMS:** the justification graph and dependency-directed retraction are inspired by
+  Doyle 1979 (JTMS); de Kleer 1986 (ATMS) multi-context assumption labels are not used because a
+  single global tracked context suffices.
+- **Structured arguments:** the next layer is an ASPIC+-inspired subset (Modgil & Prakken 2014;
+  Prakken 2010): strict/defeasible rules declared in the signed vocabulary package, typed attacks
+  (undermine/rebut/undercut), grounded evaluation. ABA (Bondarenko et al. 1997; Toni 2014) is
+  kept as theoretical reference/reduction, not as primary data model.
+- **Evidence citations (option B):** citations are selectors (`TextQuoteSelector`/`FragmentSelector`)
+  anchored to sealed evidence blobs in manifests; exact text matching against decoded UTF-8
+  evidence is enforced (1..4096 exact, prefix/suffix <=512, no normalization). `quotes` is no
+  longer a proof edge; page-body grep is rejected.
+- **No Datalog engine:** Soufflé (C++ compiled analysis engine) and Datomic (immutable database
+  with Datalog queries) are rejected for the offline stdlib kernel; deterministic Python graph
+  evaluation over proof arguments is sufficient. Datalog may return later only as an optional
+  query adapter.
+
+**Why.** The owner rejected the "hash + grep" direction: a citation must bind primary evidence
+and conflict must have a published semantics, not an improvised closure. Dung grounded is
+unique, deterministic and polynomial; ASPIC+ provides the rule/attack vocabulary; JTMS provides
+the dependency-retraction model; Datalog engines add infrastructure without a current reasoning
+need.
+
 ## Open implementation notes (not owner questions)
 
-- **`quotes` binding:** owner chose (a), but the exact excerpt/selector binding is not designed
-  yet; must be specified before `quotes` is used as a product proof edge (vectors do not use it).
+- **`quotes` binding/clarification:** v0.3 resolves the open point by removing `quotes` as a
+  proof edge; citations are evidence-manifest selectors validated against the sealed blob
+  (`TextQuoteSelector` exact/prefix/suffix, no normalization). The ASPIC+-like explicit
+  `argument`/rule layer and citation rule are the next v0.3 slice.
 - **Key file format (slice 3a, implemented):** user config dir `gnosis-keys/<fingerprint hex>.json`,
   canonical JSON with `format`, `alg`, `role`, `label`, `seed`, `public_key`, `fingerprint`; one
   key one role; atomic write, POSIX 0600/0700 (Windows best effort); `ONTOPUNK_CONFIG_DIR`

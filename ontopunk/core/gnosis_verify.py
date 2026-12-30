@@ -6,7 +6,7 @@ import base64
 import json
 import re
 
-from . import gnosis, ed25519
+from . import gnosis, ed25519, gnosis_grounded
 from .gnosis import GnosisError, HANDLE, HEX64, HEX128, COMMIT, KP_ID
 
 MEDIA = ("image/png", "image/jpeg", "text/plain", "application/json")
@@ -122,6 +122,7 @@ def _check_manifest(manifest, blobs):
     _require(len(items) <= 20, "too many evidence items")
     total = 0
     names = {}
+    item_data = {}
     for item in items:
         _require(isinstance(item, dict), "manifest item")
         _require(
@@ -151,6 +152,7 @@ def _check_manifest(manifest, blobs):
         _require(blob["bytes"] == item["bytes"] == len(data), "blob size mismatch")
         _require(gnosis.raw_sha256(data) == item["sha256"], "blob sha256 mismatch")
         names[name] = item
+        item_data[name] = data
         total += item["bytes"]
     _require(total <= 8 * 1024 * 1024, "page evidence exceeds 8 MiB")
     annotation_ids = set()
@@ -192,10 +194,32 @@ def _check_manifest(manifest, blobs):
                 and "exact" in selector,
                 "text selector keys",
             )
-            _require(
-                isinstance(selector["exact"], str) and bool(selector["exact"]),
-                "text selector exact",
-            )
+            exact = selector["exact"]
+            _require(isinstance(exact, str) and 1 <= len(exact) <= 4096, "text selector exact")
+            for key in ("prefix", "suffix"):
+                if key in selector:
+                    value = selector[key]
+                    _require(
+                        isinstance(value, str) and 1 <= len(value) <= 512,
+                        "text selector %s" % key,
+                    )
+            try:
+                text_value = item_data[annotation["evidence"]].decode("utf-8")
+            except UnicodeDecodeError:
+                raise GnosisError("text selector evidence is not UTF-8")
+            found = False
+            start = text_value.find(exact)
+            while start != -1:
+                prefix_ok = "prefix" not in selector or text_value[:start].endswith(selector["prefix"])
+                suffix_ok = (
+                    "suffix" not in selector
+                    or text_value[start + len(exact):].startswith(selector["suffix"])
+                )
+                if prefix_ok and suffix_ok:
+                    found = True
+                    break
+                start = text_value.find(exact, start + 1)
+            _require(found, "text selector does not match evidence")
         else:
             raise GnosisError("unknown selector type")
 
@@ -556,7 +580,7 @@ def _validate_proofs(statements, statement_digests, roots, proofs, objects, mani
             == {"type", "format", "subject", "subject_digest", "rule", "relation", "premises"},
             "derived proof keys",
         )
-        _require(proof["relation"] in ("derived_from", "quotes"), "proof relation")
+        _require(proof["relation"] == "derived_from", "proof relation")
         premises = proof.get("premises")
         _require(isinstance(premises, list) and bool(premises), "proof premises")
         nodes = {sid}
@@ -711,53 +735,84 @@ def _compute_states(statements, valid_proofs, proof_nodes, events):
                     stack.append(dependent)
         return seen
 
-    def has_clean_proof(sid, attacked):
-        for proof_id in valid_proofs.get(sid, []):
-            if not (proof_nodes.get(proof_id, frozenset()) & attacked):
-                return True
-        return False
-
     open_targets = set()
     refuted_targets = set()
+    open_doubts = []
+    refuted_attacks = []
     for doubt_id, doubt in doubts.items():
         target = doubt["payload"]["target"]
         outcomes = {item["outcome"] for item in resolutions_by_doubt.get(doubt_id, [])}
         if not outcomes or len(outcomes) > 1:
             open_targets.add(target)
+            open_doubts.append((doubt_id, target))
         elif "refuted" in outcomes:
             refuted_targets.add(target)
+            refuted_attacks.append((doubt_id, target))
 
-    s0 = open_targets | refuted_targets
-    clean0 = {sid for sid in statements if has_clean_proof(sid, s0)}
+    proof_ids = sorted(
+        {pid for pids in valid_proofs.values() for pid in pids}
+    )
+    arguments = set(proof_ids)
+    attacks = set()
+    for doubt_id, target in open_doubts:
+        node = "doubt:" + doubt_id
+        arguments.add(node)
+        for proof_id in proof_ids:
+            if target in proof_nodes.get(proof_id, frozenset()):
+                attacks.add((node, proof_id))
+    for doubt_id, target in refuted_attacks:
+        node = "refute:" + doubt_id
+        arguments.add(node)
+        for proof_id in proof_ids:
+            if target in proof_nodes.get(proof_id, frozenset()):
+                attacks.add((node, proof_id))
 
     contradiction_nodes = set()
     for sid, statement in statements.items():
-        if sid not in clean0:
+        if not valid_proofs.get(sid):
             continue
         for link in statement["links"]:
             if link["relation"] != "contradicts":
                 continue
             other = link["target"]
-            if other not in statements or other == sid or other not in clean0:
+            if other not in statements or other == sid or not valid_proofs.get(other):
                 continue
             if other in supersedes_links[sid] or sid in supersedes_links[other]:
                 continue
             contradiction_nodes.add(sid)
             contradiction_nodes.add(other)
+            group_a = [
+                proof_id
+                for proof_id in proof_ids
+                if sid in proof_nodes.get(proof_id, frozenset())
+            ]
+            group_b = [
+                proof_id
+                for proof_id in proof_ids
+                if other in proof_nodes.get(proof_id, frozenset())
+            ]
+            for proof_a in group_a:
+                for proof_b in group_b:
+                    attacks.add((proof_a, proof_b))
+                    attacks.add((proof_b, proof_a))
 
-    seeds = s0 | contradiction_nodes
+    labels = gnosis_grounded.grounded_labelling(arguments, attacks)
+    seeds = open_targets | refuted_targets | contradiction_nodes
     closure_all = closure(seeds)
-    clean = {sid for sid in statements if has_clean_proof(sid, seeds)}
-    red_nodes = closure_all - clean
-    yellow_candidates = closure_all & clean
+    accepted_by_statement = {}
+    for sid in statements:
+        accepted_by_statement[sid] = [
+            proof_id
+            for proof_id in valid_proofs.get(sid, [])
+            if labels.get(proof_id) == "in"
+        ]
 
     green_sources = [
         sid
         for sid in sorted(statements)
-        if sid not in closure_all
+        if accepted_by_statement[sid]
+        and sid not in closure_all
         and sid not in refuted_targets
-        and valid_proofs.get(sid)
-        and sid in clean
     ]
     superseded = set()
     for sid in green_sources:
@@ -767,35 +822,31 @@ def _compute_states(statements, valid_proofs, proof_nodes, events):
     states = {}
     affected = []
     for sid in sorted(statements):
+        accepted = bool(accepted_by_statement[sid])
         if sid in refuted_targets:
             state = "refuted"
-        elif sid in red_nodes:
+        elif not accepted and (valid_proofs.get(sid) or sid in closure_all):
             state = "contested"
         elif sid in superseded:
             state = "superseded"
-        elif valid_proofs.get(sid):
+        elif accepted:
             state = "justified"
         else:
             state = "proposed"
         states[sid] = state
-        if state == "justified" and sid in yellow_candidates:
+        if state == "justified" and sid in closure_all:
             affected.append(sid)
 
     affected_set = set(affected)
     proof_handles = {}
     for sid in sorted(statements):
-        proof_ids = list(valid_proofs.get(sid, []))
-        if not proof_ids:
+        accepted = accepted_by_statement[sid]
+        if accepted:
+            proof_handles[sid] = "proof:" + sorted(accepted)[0]
             continue
-        if sid in affected_set:
-            clean_ids = [
-                proof_id
-                for proof_id in proof_ids
-                if not (proof_nodes.get(proof_id, frozenset()) & seeds)
-            ]
-            if clean_ids:
-                proof_ids = clean_ids
-        proof_handles[sid] = "proof:" + sorted(proof_ids)[0]
+        valid = valid_proofs.get(sid, [])
+        if valid:
+            proof_handles[sid] = "proof:" + sorted(valid)[0]
 
     impact = {}
     for doubt_id, doubt in sorted(doubts.items()):
@@ -806,7 +857,11 @@ def _compute_states(statements, valid_proofs, proof_nodes, events):
         target = doubt["payload"]["target"]
         region = closure({target})
         impact[target] = {
-            "red": sorted(region & (red_nodes | refuted_targets)),
+            "red": sorted(
+                node
+                for node in region
+                if states.get(node) in ("contested", "refuted")
+            ),
             "yellow": sorted(region & affected_set),
         }
     return states, sorted(affected), proof_handles, impact

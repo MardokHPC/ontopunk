@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import unittest
@@ -311,6 +312,65 @@ class BundleVerificationTests(unittest.TestCase):
         )
         with self.assertRaises(gnosis.GnosisError):
             gnosis_verify.verify_bundle(bundle, policy)
+
+    def test_text_selector_verified_against_evidence_blob(self):
+        raw = b"exit=0\nartifact=gnosis-demo\n"
+        import hashlib
+
+        sha = hashlib.sha256(raw).hexdigest()
+        blobs = {
+            "sha256:" + sha: {
+                "media": "text/plain",
+                "bytes": len(raw),
+                "data": base64.b64encode(raw).decode("ascii"),
+            }
+        }
+        item = {
+            "name": "build-log",
+            "file": "build-log.txt",
+            "media": "text/plain",
+            "bytes": len(raw),
+            "sha256": sha,
+        }
+
+        def manifest(selector):
+            return {
+                "format": 1,
+                "items": [item],
+                "annotations": [
+                    {
+                        "id": "an-1",
+                        "evidence": "build-log",
+                        "motivation": "commenting",
+                        "selector": selector,
+                        "text": "The command exited zero.",
+                    }
+                ],
+            }
+
+        good = manifest({"type": "TextQuoteSelector", "exact": "exit=0"})
+        gnosis_verify._check_manifest(good, blobs)
+        good_prefix = manifest(
+            {
+                "type": "TextQuoteSelector",
+                "exact": "artifact",
+                "prefix": "exit=0\n",
+                "suffix": "=gnosis",
+            }
+        )
+        gnosis_verify._check_manifest(good_prefix, blobs)
+        for selector in (
+            {"type": "TextQuoteSelector", "exact": "exit=1"},
+            {"type": "TextQuoteSelector", "exact": "exit=0", "prefix": "wrong"},
+            {"type": "TextQuoteSelector", "exact": "exit=0", "suffix": "wrong"},
+            {"type": "TextQuoteSelector", "exact": "exit=0\r\n"},
+            {"type": "TextQuoteSelector", "exact": ""},
+            {"type": "TextQuoteSelector", "exact": "x" * 4097},
+            {"type": "TextQuoteSelector", "exact": "exit=0", "prefix": ""},
+        ):
+            with self.subTest(selector=selector):
+                with self.assertRaises(gnosis.GnosisError):
+                    gnosis_verify._check_manifest(manifest(selector), blobs)
 
     def test_statement_record_digest_uses_domain(self):
         bundle = read_vector("a.json")

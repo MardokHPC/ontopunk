@@ -38,6 +38,7 @@ CORE_MODULES = {
     "gnosis",
     "ed25519",
     "gnosis_verify",
+    "gnosis_workspace",
 }
 FORBIDDEN_CORE_ROOTS = {
     "argparse",

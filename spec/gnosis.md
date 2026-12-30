@@ -184,8 +184,11 @@ Rules:
 - `links` is the normalized `## Links` list sorted by `(relation, target, note)`; `note` is
   omitted when absent.
 - `evidence` is the `sha256:<hex>` digest of the evidence manifest payload, or `null`.
-- Body bytes are normalized by replacing CRLF with LF; content addressing uses these normalized
-  bytes.
+- Body bytes are the page body after the closing header delimiter, CRLF-normalized to LF, with
+  the reserved `## Links` section removed (its heading line through the line before the next
+  `## ` heading or EOF); the links are parsed from that section. Content addressing uses these
+  normalized bytes. A knowledge page header requires `title`, `kind`, `id` and `vocab: 1`; a
+  page without `kind` is an anchor page and is ignored by the gnosis loader.
 - `subject_digest = "sha256:" + J("kp:statement", record)`. The digest binds id, kind, title,
   body, links and evidence manifest digest. Changing any of them invalidates old proofs.
 - Duplicate/near-duplicate proposals canonicalize to the same digest and are a no-op.

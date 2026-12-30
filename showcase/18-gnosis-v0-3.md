@@ -43,16 +43,24 @@ that make it usable without a terminal.
 
 ## Release
 
-Released on 2026-12-30: tag `v2.2.0` at `35f6043` with green CI on the tagged
-commit and on main, and the GitHub release "ontopunk v2.2.0" carrying the
-unsigned Windows NSIS installer asset `ontopunk_2.2.0_x64-setup.exe`
-(1,339,865 bytes, sha256
+Released on 2026-12-30: tag `v2.2.0` at `35f6043` and the GitHub release
+"ontopunk v2.2.0" carrying the unsigned Windows NSIS installer asset
+`ontopunk_2.2.0_x64-setup.exe` (1,339,865 bytes, sha256
 `d1574c02480db7dabbd62322d40d8401213b6c979f0fe42717eea3588eaa2227`), built by
-the CI `ui-bundle` job on the tagged commit.
+the CI `ui-bundle` job on the tagged commit. The tagged CI run 52855998230
+had check, ubuntu, windows, ui and ui-bundle green, but the macOS test leg was
+cancelled.
 
 ## Follow-up (2026-12-31, v2.2.1)
 
-Version 2.2.1 fixes the repeated-doubt dead end: after a Doubt on a statement
+Version 2.2.1 was released on 2026-12-31: tag `v2.2.1` at `cf77ebc` with
+green CI on the tagged commit (run 52860277628) and on main (run 52860272067),
+and the GitHub release "ontopunk v2.2.1" carrying the unsigned Windows NSIS
+installer asset `ontopunk_2.2.1_x64-setup.exe` (1,340,234 bytes, sha256
+`b61b9df7fdcca02fbcdf6a19d8a1d07b0074d82968e57d7d8adb80b52bf51fba`), built by
+the CI `ui-bundle` job on the tagged commit.
+
+It fixes the repeated-doubt dead end: after a Doubt on a statement
 was resolved, signing the same Doubt again produced the same deterministic
 event id, so the closed event was deduplicated and the state stayed justified.
 `gnosis_service.doubt` now detects a closed base event and signs the next round

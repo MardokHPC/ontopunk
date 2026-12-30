@@ -22,11 +22,15 @@ repository selector in the desktop app. Version 2.1.1 was released on 2026-12-24
 `ontopunk_2.1.1_x64-setup.exe`, 1,329,182 bytes, as an asset): `onto ui` finds
 the Windows installed app before the repository build, and the version
 manifests and badge move to 2.1.1.** Version 2.2.0 was released on 2026-12-30
-(tag `v2.2.0` at `35f6043` with green CI and the GitHub release "ontopunk
-v2.2.0" carrying the unsigned Windows NSIS installer
-`ontopunk_2.2.0_x64-setup.exe`, 1,339,865 bytes, as an asset): it adds the
-optional gnosis v0.3 knowledge layer, the `onto knowledge` commands and the
-desktop Knowledge view and Knowledge map.
+(tag `v2.2.0` at `35f6043`; its tagged CI run 52855998230 had every job green
+except the macOS test leg, cancelled, and the GitHub release "ontopunk v2.2.0"
+carries the unsigned Windows NSIS installer `ontopunk_2.2.0_x64-setup.exe`,
+1,339,865 bytes, as an asset): it adds the optional gnosis v0.3 knowledge
+layer, the `onto knowledge` commands and the desktop Knowledge view and
+Knowledge map. Version 2.2.1 was released on 2026-12-31 (tag `v2.2.1` at `cf77ebc`, green CI on the tagged commit and on main, and the GitHub release
+"ontopunk v2.2.1" carrying the unsigned Windows NSIS installer
+`ontopunk_2.2.1_x64-setup.exe`, 1,340,234 bytes, as an asset): it fixes
+repeated gnosis Doubt after a resolution.
 
 The gnosis v0.3 Knowledge view (seventh tab, `#/knowledge`) with read-only state/inbox, automatic
 gnosis-key selection and signed human Doubt/Resolve forms, plus the full-width
@@ -191,7 +195,9 @@ they drift.
   remote access. The GitHub release carries the unsigned Windows NSIS
   installer as a release asset (`ontopunk_2.0.1_x64-setup.exe` for 2.0.1;
   `ontopunk_2.1.0_x64-setup.exe` for 2.1.0, 1,329,181 bytes;
-  `ontopunk_2.1.1_x64-setup.exe` for 2.1.1, 1,329,182 bytes, from the CI
+  `ontopunk_2.1.1_x64-setup.exe` for 2.1.1, 1,329,182 bytes;
+  `ontopunk_2.2.0_x64-setup.exe` for 2.2.0, 1,339,865 bytes;
+  `ontopunk_2.2.1_x64-setup.exe` for 2.2.1, 1,340,234 bytes, from the CI
   `ui-bundle` artifact on the tagged commit); the CI `ontopunk-windows-nsis`
   artifact remains. The v2.0.0 installer asset was attached to the old release
   separately.
@@ -214,9 +220,10 @@ they drift.
 - Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
   30 tests OK (9 unit + 21 integration, including the six gnosis bridge
   methods); `cargo check --manifest-path
-  src-tauri/Cargo.toml` OK. No local 2.2.0 bundle was built: the 2.2.0 NSIS
+  src-tauri/Cargo.toml` OK. No local 2.2.x bundle was built: the 2.2.1 NSIS
   installer comes from the CI `ui-bundle` job on the tagged commit
-  (`ontopunk_2.2.0_x64-setup.exe`, 1,339,865 bytes / 1.28 MiB); the earlier
+  (`ontopunk_2.2.1_x64-setup.exe`, 1,340,234 bytes / 1.28 MiB; the 2.2.0
+  installer was `ontopunk_2.2.0_x64-setup.exe`, 1,339,865 bytes); the earlier
   2.1.1 installer was `ontopunk_2.1.1_x64-setup.exe` (1,329,182 bytes /
   1.27 MiB). The
   executable size is still the v2.0.0 build measurement: `npm run tauri build
@@ -235,9 +242,11 @@ they drift.
   `ontopunk-windows-nsis` artifact; the workflow itself has no signing or
   release step (the release asset is attached separately). The workflow runs
   on GitHub; the first full run passed on 2026-12-21.
-- Release asset: the GitHub release for 2.2.0 carries the unsigned NSIS
-  installer `ontopunk_2.2.0_x64-setup.exe` (1,339,865 bytes; released
-  2026-12-30, from the CI `ui-bundle` artifact of the tagged run); the 2.1.1
+- Release asset: the GitHub release for 2.2.1 carries the unsigned NSIS
+  installer `ontopunk_2.2.1_x64-setup.exe` (1,340,234 bytes; released
+  2026-12-31, from the CI `ui-bundle` artifact of the tagged run); the 2.2.0
+  release carries `ontopunk_2.2.0_x64-setup.exe` (1,339,865 bytes; released
+  2026-12-30); the 2.1.1
   release carries `ontopunk_2.1.1_x64-setup.exe` (1,329,182 bytes; released
   2026-12-24); the 2.1.0 release carries `ontopunk_2.1.0_x64-setup.exe`
   (1,329,181 bytes; released 2026-12-23); the 2.0.1 release carries
@@ -717,9 +726,10 @@ Measured on the Windows development machine:
 - Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
   30 tests OK (9 unit + 21 integration, including the six gnosis bridge
   methods); `cargo check --manifest-path
-  src-tauri/Cargo.toml` OK. No local 2.2.0 bundle was built: the 2.2.0 NSIS
+  src-tauri/Cargo.toml` OK. No local 2.2.x bundle was built: the 2.2.1 NSIS
   installer comes from the CI `ui-bundle` job on the tagged commit
-  (`ontopunk_2.2.0_x64-setup.exe`, 1,339,865 bytes / 1.28 MiB); the earlier
+  (`ontopunk_2.2.1_x64-setup.exe`, 1,340,234 bytes / 1.28 MiB; the 2.2.0
+  installer was `ontopunk_2.2.0_x64-setup.exe`, 1,339,865 bytes); the earlier
   2.1.1 installer was `ontopunk_2.1.1_x64-setup.exe` (1,329,182 bytes /
   1.27 MiB). The
   executable size is still the v2.0.0 build measurement: `npm run tauri build
@@ -753,11 +763,17 @@ Measured on the Windows development machine:
   the unsigned NSIS installer `ontopunk_2.1.1_x64-setup.exe` (1,329,182 bytes,
   from the CI `ui-bundle` artifact of the tagged run); `onto ui` finds the
   Windows installed app before the repository build. Version `2.2.0` was
-  released on 2026-12-30: tag `v2.2.0` at `35f6043` with green CI on the
-  tagged commit and on main, and the GitHub release "ontopunk v2.2.0" whose
-  assets carry the unsigned NSIS installer `ontopunk_2.2.0_x64-setup.exe`
-  (1,339,865 bytes, from the CI `ui-bundle` artifact of the tagged run); it
-  adds the gnosis v0.3 knowledge layer, the `onto knowledge` commands and the
-  desktop Knowledge view and Knowledge map. Version `2.2.1` (2026-12-31) fixes
-  repeated gnosis Doubt after a resolution (a new `nonce` round reopens the
-  statement).
+  released on 2026-12-30: tag `v2.2.0` at `35f6043` (its tagged CI run
+  52855998230 had every job green except the macOS test leg, cancelled), and
+  the GitHub release "ontopunk v2.2.0" whose assets carry the unsigned NSIS
+  installer `ontopunk_2.2.0_x64-setup.exe` (1,339,865 bytes, from the CI
+  `ui-bundle` artifact of the tagged run); it adds the gnosis v0.3 knowledge
+  layer, the `onto knowledge` commands and the desktop Knowledge view and
+  Knowledge map. Version `2.2.1` was released on 2026-12-31: tag `v2.2.1` at
+  `cf77ebc` with green CI on the tagged commit (run 52860277628) and on main
+  (run 52860272067), and the GitHub release "ontopunk v2.2.1" whose assets
+  carry the unsigned NSIS installer `ontopunk_2.2.1_x64-setup.exe` (1,340,234
+  bytes, sha256
+  `b61b9df7fdcca02fbcdf6a19d8a1d07b0074d82968e57d7d8adb80b52bf51fba`, from
+  the CI `ui-bundle` artifact of the tagged run); it fixes repeated gnosis
+  Doubt after a resolution (a new `nonce` round reopens the statement).

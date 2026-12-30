@@ -290,10 +290,13 @@ class RootFileTests(unittest.TestCase):
             "ontopunk_2.2.1_x64-setup.exe",
             "1,329,182 bytes",
             "1,339,865 bytes",
+            "1,340,234 bytes",
             "showcase/17-repo-selector.md",
             "showcase/18-gnosis-v0-3.md",
             "Version 2.2.0",
             "Version 2.2.1",
+            "tag `v2.2.1` at `cf77ebc`",
+            "52860277628",
             "spec/gnosis.md",
             "spec/README.md",
             "onto knowledge state",
@@ -346,6 +349,7 @@ class RootFileTests(unittest.TestCase):
             "Version 2.1.0 was released on 2026-12-23",
             "Version 2.1.1 was released on 2026-12-24",
             "Version 2.2.0 was released on 2026-12-30",
+            "Version 2.2.1 was released on 2026-12-31",
             "Version `2.2.1`",
             "tag `v2.1.1` at `368b2c5`",
             "tag `v2.2.0` at `35f6043`",
@@ -355,6 +359,11 @@ class RootFileTests(unittest.TestCase):
             "1,329,182 bytes",
             "ontopunk_2.2.0_x64-setup.exe",
             "1,339,865 bytes",
+            "tag `v2.2.1` at `cf77ebc`",
+            "ontopunk_2.2.1_x64-setup.exe",
+            "1,340,234 bytes",
+            "b61b9df7fdcca02fbcdf6a19d8a1d07b0074d82968e57d7d8adb80b52bf51fba",
+            "52860277628",
         ):
             self.assertIn(needle, ui)
         showcase = self.read("showcase/README.md")
@@ -391,6 +400,10 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.2.0` at `35f6043`",
             "ontopunk_2.2.0_x64-setup.exe",
             "1,339,865 bytes",
+            "follow-up version 2.2.1 released 2026-12-31",
+            "tag `v2.2.1` at `cf77ebc`",
+            "ontopunk_2.2.1_x64-setup.exe",
+            "1,340,234 bytes",
         ):
             self.assertIn(needle, showcase)
         showcase18 = support.ROOT / "showcase" / "18-gnosis-v0-3.md"
@@ -408,6 +421,12 @@ class RootFileTests(unittest.TestCase):
             "ontopunk_2.2.0_x64-setup.exe",
             "1,339,865 bytes",
             "d1574c02480db7dabbd62322d40d8401213b6c979f0fe42717eea3588eaa2227",
+            "Follow-up (2026-12-31, v2.2.1)",
+            "tag `v2.2.1` at `cf77ebc`",
+            "ontopunk_2.2.1_x64-setup.exe",
+            "1,340,234 bytes",
+            "b61b9df7fdcca02fbcdf6a19d8a1d07b0074d82968e57d7d8adb80b52bf51fba",
+            "52860277628",
         ):
             self.assertIn(needle, entry18)
         license_text = self.read("LICENSE")
@@ -422,9 +441,10 @@ class RootFileTests(unittest.TestCase):
             "## [2.2.1] - 2026-12-31",
             "Repeated gnosis Doubt after a resolution",
             "nonce",
+            "Released on 2026-12-31: tag `v2.2.1` at `cf77ebc` with green CI "
+            "on the tagged",
             "## [2.2.0] - 2026-12-30",
-            "Released on 2026-12-30: tag `v2.2.0` at `35f6043` with green CI "
-            "and the GitHub",
+            "Released on 2026-12-30: tag `v2.2.0` at `35f6043` and the GitHub",
             "gnosis v0.3 knowledge ontology",
             "Knowledge map",
             "knowledge_graph",
@@ -443,16 +463,34 @@ class RootFileTests(unittest.TestCase):
             self.assertIn(needle, changelog)
         compact_changelog = " ".join(changelog.split())
         self.assertIn(
-            "Version `2.2.0` was released on 2026-12-30 (tag `v2.2.0` on a "
-            'commit with green CI, and the GitHub release "ontopunk v2.2.0" '
+            "Version `2.2.0` was released on 2026-12-30 (tag `v2.2.0`; the "
+            "tagged CI run had every job green except the macOS test leg, "
+            'which was cancelled, and the GitHub release "ontopunk v2.2.0" '
             "with the unsigned Windows NSIS installer "
             "`ontopunk_2.2.0_x64-setup.exe` as an asset).",
             compact_changelog,
         )
         self.assertIn(
-            "Released on 2026-12-30: tag `v2.2.0` at `35f6043` with green CI "
-            "and the GitHub release carrying the unsigned Windows installer "
-            "asset `ontopunk_2.2.0_x64-setup.exe` (1,339,865 bytes).",
+            "Released on 2026-12-30: tag `v2.2.0` at `35f6043` and the GitHub "
+            "release carrying the unsigned Windows installer asset "
+            "`ontopunk_2.2.0_x64-setup.exe` (1,339,865 bytes, sha256 "
+            "`d1574c02480db7dabbd62322d40d8401213b6c979f0fe42717eea3588eaa2227`).",
+            compact_changelog,
+        )
+        self.assertIn(
+            "Version `2.2.1` was released on 2026-12-31 (tag `v2.2.1` at "
+            "`cf77ebc` with green CI on the tagged commit and on main, and "
+            'the GitHub release "ontopunk v2.2.1" with the unsigned Windows '
+            "NSIS installer `ontopunk_2.2.1_x64-setup.exe` as an asset, "
+            "1,340,234 bytes)",
+            compact_changelog,
+        )
+        self.assertIn(
+            "Released on 2026-12-31: tag `v2.2.1` at `cf77ebc` with green CI "
+            "on the tagged commit and on main, and the GitHub release "
+            "carrying the unsigned Windows installer asset "
+            "`ontopunk_2.2.1_x64-setup.exe` (1,340,234 bytes, sha256 "
+            "`b61b9df7fdcca02fbcdf6a19d8a1d07b0074d82968e57d7d8adb80b52bf51fba`).",
             compact_changelog,
         )
         self.assertIn(

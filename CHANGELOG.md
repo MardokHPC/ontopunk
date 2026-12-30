@@ -17,14 +17,23 @@ v2.0.1" with the unsigned Windows NSIS installer
 "ontopunk v2.1.1" with the unsigned Windows NSIS installer
 `ontopunk_2.1.1_x64-setup.exe` as an asset). It fixes `onto ui` to prefer the
 installed Windows desktop app over the repository build. Version `2.2.0` was
-released on 2026-12-30 (tag `v2.2.0` on a commit with green CI, and the GitHub
-release "ontopunk v2.2.0" with the unsigned Windows NSIS installer
+released on 2026-12-30 (tag `v2.2.0`; the tagged CI run had every job green
+except the macOS test leg, which was cancelled, and the GitHub release
+"ontopunk v2.2.0" with the unsigned Windows NSIS installer
 `ontopunk_2.2.0_x64-setup.exe` as an asset). It adds the optional gnosis v0.3
 knowledge layer, the `onto knowledge` commands and the desktop Knowledge view
-and Knowledge map. Version `2.2.1` (2026-12-31) fixes repeated gnosis doubts
-after a resolution.
+and Knowledge map. Version `2.2.1` was released on 2026-12-31 (tag `v2.2.1`
+at `cf77ebc` with green CI on the tagged commit and on main, and the GitHub
+release "ontopunk v2.2.1" with the unsigned Windows NSIS installer
+`ontopunk_2.2.1_x64-setup.exe` as an asset, 1,340,234 bytes); it fixes
+repeated gnosis doubts after a resolution.
 
 ## [2.2.1] - 2026-12-31
+
+Released on 2026-12-31: tag `v2.2.1` at `cf77ebc` with green CI on the tagged
+commit and on main, and the GitHub release carrying the unsigned Windows
+installer asset `ontopunk_2.2.1_x64-setup.exe` (1,340,234 bytes, sha256
+`b61b9df7fdcca02fbcdf6a19d8a1d07b0074d82968e57d7d8adb80b52bf51fba`).
 
 Patch release: a Doubt signed again on the same statement after a resolution
 reopens it instead of being deduplicated as an already-closed event.
@@ -49,9 +58,13 @@ reopens it instead of being deduplicated as an already-closed event.
 
 ## [2.2.0] - 2026-12-30
 
-Released on 2026-12-30: tag `v2.2.0` at `35f6043` with green CI and the GitHub
-release carrying the unsigned Windows installer asset
-`ontopunk_2.2.0_x64-setup.exe` (1,339,865 bytes).
+Released on 2026-12-30: tag `v2.2.0` at `35f6043` and the GitHub release
+carrying the unsigned Windows installer asset `ontopunk_2.2.0_x64-setup.exe`
+(1,339,865 bytes, sha256
+`d1574c02480db7dabbd62322d40d8401213b6c979f0fe42717eea3588eaa2227`). The
+tagged CI run 52855998230 had check, ubuntu, windows, ui and ui-bundle green
+but the macOS test leg cancelled; the v2.2.1 runs 52860277628 (tag) and
+52860272067 (main) were fully green.
 
 The optional gnosis v0.3 knowledge layer and its desktop Knowledge view and Knowledge map.
 

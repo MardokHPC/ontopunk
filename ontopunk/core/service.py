@@ -1531,6 +1531,8 @@ def _locate_existing_page(root_path, target):
             "cannot read %s: %s" % (rel_path, exc.strerror or "I/O error"),
             model.EXIT_CANNOT_JUDGE,
         )
+    if fmt.is_knowledge_page(data):
+        _invalid("unknown page: %s" % target)
     return rel_path, domain, slug, data
 
 

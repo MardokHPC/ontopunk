@@ -167,7 +167,7 @@ need.
 - **Write primitives (slice 3a, implemented):** `gnosis_write.py` signs envelopes, writes
   content-addressed objects with additive signatures under
   `memory/.gnosis/objects/sha256/<aa>/<hex>.json`, appends deduplicated events to
-  `memory/.gnosis/events.jsonl`; no page writer or CLI yet.
+  `memory/.gnosis/events.jsonl`; page writer and CLI are described below.
 - **Structured rules (slice 3b, implemented):** vocabulary `rules` (`derived-from`, `citation`,
   `defeasible-from`); proof `rule: "rule"` with `rule_id`, role-checked premises, `requires_link`,
   or citation `{root, annotation}`; doubts can carry `proof` for a defeasible undercut; vectors
@@ -176,6 +176,7 @@ need.
 - **CLI integration (v0.3d, implemented):** `onto knowledge state|inbox|doubt|resolve`; envelopes `ontopunk.knowledge_state/1`, `ontopunk.knowledge_inbox/1`, `ontopunk.knowledge_event/1`; local policy built from `gnosis-keys` plus workspace vocabulary packages signed by a local `vocab` key; new events are validated against a trial bundle before append; existing `onto` commands, `ontopunk.inbox/1` N and six chat commands unchanged.
 - **UI knowledge view (v0.3f/g, implemented):** new `Knowledge` route/tab (`#/knowledge`), `KnowledgeView`/`KnowledgeInboxView`/`KnowledgeActionsView`/`KnowledgeScreen` showing knowledge inbox attention sections, computed states, affected yellow flag, proof handles, split impact, and signed human Doubt/Resolve forms; bridge methods `knowledge_state`/`knowledge_inbox` (read-only) and `knowledge_doubt`/`knowledge_resolve` (write, confirmation by explicit form), allowlist 24 methods; envelope guards/types and Vitest/Rust tests. No key management in UI (actor fingerprint typed).
 - **Malformed proofs (strict):** every proof object present in `objects` must validate; an invalid proof rejects the bundle (`invalid proof <id>: ...`) and is never silently ignored. Statements without proof objects remain `proposed`.
+- **Coexistence (v0.3, implemented):** knowledge pages (`kind` header) are excluded from anchor-page scans (`onto check`, anchor inbox N, review/domains, anchor-page target lookup); anchor pages without `kind` keep the existing logic and lint. Knowledge states come only from `onto knowledge state` and the Knowledge view.
 - **`supersedes`/`contradicts` edge:** `supersedes` wins over `contradicts` on the same pair;
   edge cases with chains of green superseders should get a dedicated test when the write engine
   lands.

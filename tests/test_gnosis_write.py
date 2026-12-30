@@ -9,7 +9,15 @@ from pathlib import Path
 
 import support
 
-from ontopunk.core import ed25519, gnosis, gnosis_verify, gnosis_workspace, gnosis_write
+from ontopunk.core import (
+    ed25519,
+    gnosis,
+    gnosis_verify,
+    gnosis_workspace,
+    gnosis_write,
+    model,
+    service,
+)
 
 SEED_A = bytes.fromhex(
     "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"
@@ -264,6 +272,27 @@ class WriteTests(unittest.TestCase):
             gnosis_write.write_knowledge_page(
                 root, statement, manifest=manifest, files={"x.md": b"x"}, replace=True
             )
+
+    def test_knowledge_pages_stay_out_of_anchor_page_views(self):
+        root = self.make_repo()
+        statement = {
+            "id": "kp:claim:demo:cited",
+            "kind": "claim",
+            "title": "Cited",
+            "body": "Cited body.",
+            "links": [],
+            "evidence": None,
+        }
+        gnosis_write.write_knowledge_page(root, statement)
+        checked = service.check(root)
+        self.assertTrue(checked["ok"])
+        self.assertEqual(checked["lint"], [])
+        self.assertEqual(service.inbox(root)["counts"]["total"], 0)
+        self.assertEqual(service.review(root)["counts"]["pages"], 0)
+        with self.assertRaises(model.OntoError) as raised:
+            service.page_detail(root, "demo/cited")
+        self.assertEqual(raised.exception.message, "unknown page: demo/cited")
+        self.assertEqual(raised.exception.exit_code, 2)
 
     def test_unknown_event_type_and_broken_log_rejected(self):
         root = self.make_repo()

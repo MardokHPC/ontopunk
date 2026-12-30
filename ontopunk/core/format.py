@@ -196,6 +196,14 @@ def parse_sections(page):
     return sections
 
 
+def is_knowledge_page(data):
+    """Return True when the header declares a gnosis knowledge page (kind key)."""
+    header = split_header("memory/page.md", data)
+    if not header["ok"]:
+        return False
+    return any(key == "kind" for key, _value, _line in header["entries"])
+
+
 def parse_domain_doc(rel_path, domain, data):
     """Parse ``memory/<domain>/_domain.md`` into a DomainDoc."""
     doc = model.DomainDoc(domain, rel_path)

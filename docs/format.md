@@ -8,6 +8,13 @@ content hashes are checked by freshness ([docs/freshness.md](freshness.md)).
 Exact lint messages and payload shapes are in
 [docs/contracts.md](contracts.md).
 
+A page whose header has no `kind` key is an anchor page and keeps this format.
+A page whose header has `kind` is a gnosis knowledge page (v0.3) with its own
+header keys, links and evidence manifest, described in
+[Knowledge pages (gnosis v0.3)](#knowledge-pages-gnosis-v03). Anchor-page
+commands (`onto check`, `onto inbox`, `onto review`, `onto page`, certify and
+revise) ignore knowledge pages; the anchor-page inbox count N is unchanged.
+
 ## Files and names
 
 ```text
@@ -75,6 +82,45 @@ Rules:
 `memory/<domain>/_domain.md` has the same header syntax with keys `steward`
 (required role or team handle) and `scope` (optional). Any other key, including
 `status`, is `unknown key: <key>`. The body is free prose.
+
+## Knowledge pages (gnosis v0.3)
+
+A page with `kind` in its header is a gnosis knowledge page, written by
+`gnosis_write.write_knowledge_page` and verified by `onto knowledge state`.
+The strict header grammar is shared; the keys are:
+
+| key | presence | value |
+|---|---|---|
+| `title` | required | non-empty single line |
+| `kind` | required | `concept`, `claim`, `argument`, `issue`, `decision` or `structure-note` |
+| `id` | required | `kp:<kind>:<domain>:<local>`; each segment matches `^[a-z][a-z0-9-]*$` and the kind segment equals `kind` |
+| `vocab` | required | `1` |
+
+`kind`, `id` and `vocab` are forbidden on anchor pages (an anchor page with
+`id` or `vocab` is a lint `unknown key`). A knowledge page has a non-empty
+body and may carry the reserved `## Links` section with one link per line:
+
+```markdown
+## Links
+- derived_from kp:claim:demo:base | optional note
+```
+
+The ten relations are `about`, `supports`, `objects_to`, `answers`,
+`contradicts`, `derived_from`, `quotes`, `broader`, `part_of` and `supersedes`;
+allowed source/target kinds and acyclicity rules are validated by the gnosis
+verifier. `supports` is corroboration and `quotes` is a reference, never a
+proof edge; `derived_from`, vocabulary `citation` and `defeasible-from` rules
+form proof arguments (`spec/gnosis.md` section 3 and 6).
+
+A knowledge page may have a sibling tracked directory
+`memory/<domain>/<slug>.evidence/` containing `manifest.json` and its files.
+The canonical manifest has `format: 1`, `items` (`name`, `file`, `media`,
+`bytes`, `sha256`) and `annotations` (id, evidence name, motivation and a
+W3C-style `TextQuoteSelector` or `FragmentSelector`). Sealed objects live under
+`memory/.gnosis/objects/sha256/` and the append-only signed event log is
+`memory/.gnosis/events.jsonl`; the full rules are in
+[spec/gnosis.md](../spec/gnosis.md) and the JSON shapes in
+[docs/contracts.md](contracts.md).
 
 ## Anchors
 

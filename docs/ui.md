@@ -1,4 +1,4 @@
-# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5), 2.0.1, 2.1.0 and 2.1.1 release assets
+# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5), 2.0.1, 2.1.0, 2.1.1 release assets and gnosis v0.3 Knowledge view
 
 **Status: v2.0.0 was released on 2026-12-22 (tag `v2.0.0`, GitHub release,
 green CI on the tagged commit, owner go; version bumped, tests green, unsigned
@@ -23,6 +23,11 @@ repository selector in the desktop app. Version 2.1.1 was released on 2026-12-24
 the Windows installed app before the repository build, and the version
 manifests and badge move to 2.1.1.**
 
+Ahead of a release, the `feat/knowledge-ontology` branch adds the gnosis v0.3
+Knowledge view: a seventh tab (`#/knowledge`) with read-only state/inbox and
+signed human Doubt/Resolve forms. Anchor pages, the anchor-page inbox and the
+six chat commands are unchanged.
+
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and
 not a second implementation of any rule: the Rust bridge spawns the installed
@@ -43,7 +48,7 @@ ui/
 ├── src/
 │   ├── main.tsx  App.tsx  client.tsx  routes.tsx  routes.test.ts
 │   ├── views/       Inbox (initial), InboxEditor, Dashboard, Pages, PageDetail, Review, Brief,
-│   │                Search, Graph, Setup (+ views.test.tsx, inbox.test.tsx)
+│   │                Search, Graph, Knowledge, Setup (+ views.test.tsx, inbox.test.tsx, Knowledge.test.tsx)
 │   ├── components/  AnchorPanel, ConfirmDialog, CopyButton, EmptyState, ErrorPanel, GraphLegend,
 │   │                Header, InboxCard, LintFindings, LoadingState, PageTable, RepoList, StateBadge, StateShape
 │   ├── graph/       buildGraph.ts, layout.ts (+ buildGraph.test.ts, layout.test.ts)
@@ -126,13 +131,16 @@ they drift.
   `knowledge_state`/`knowledge_inbox` methods and the signed human `knowledge_doubt`/
   `knowledge_resolve` methods):
   read `review`, `inbox`, `page`, `candidates`, `graph`, `domains`, `domain`,
-  `brief_preview`, `search`, `check` (no `staged` parameter), `repos`; write
-  `certify_candidate`, `certify_page`, `demote_page`, `revise`, `discard`,
-  `feedback`, `brief_mark_used`, `init`, `learn`. Every field is validated
-  server-side (ids and slugs `^[a-z0-9][a-z0-9-]*$`; owner 1..80 characters
-  safe role token; title <= 200, task <= 2000, query <= 500, revise text <=
-  1000, anchor <= 300; `max_chars` <= 1,000,000; search limit <= 200; `repo`
-  an existing directory for repository methods). `repos` (`onto repos --json`,
+  `brief_preview`, `search`, `check` (no `staged` parameter), `repos`,
+  `knowledge_state`, `knowledge_inbox`; write `certify_candidate`,
+  `certify_page`, `demote_page`, `revise`, `discard`, `feedback`,
+  `brief_mark_used`, `init`, `learn`, `knowledge_doubt`, `knowledge_resolve`.
+  Every field is validated server-side (ids and slugs `^[a-z0-9][a-z0-9-]*$`;
+  owner 1..80 characters safe role token; title <= 200, task <= 2000, query <=
+  500, revise text <= 1000, anchor <= 300; `max_chars` <= 1,000,000; search
+  limit <= 200; gnosis `kp:` ids and `sha256:` handles validated, outcome and
+  basis in their closed sets, reason/note <= 2000 characters; `repo` an
+  existing directory for repository methods). `repos` (`onto repos --json`,
   expected schema `ontopunk.repos/1`) is repo-less: it ignores the `repo`
   argument, validates no repository directory, runs without a `cwd`, and is
   parsed/validated before repository validation so `repo: ""` is accepted. No
@@ -182,18 +190,21 @@ they drift.
 
 ### Verification (measured)
 
-- Core: 513 `unittest` tests OK (Python 3.14.8, 130.1 s; 1 skipped: symlink
-  creation without privilege on Windows; 481 at 2.0.1, 29 added for 2.1.0
-  and 3 for 2.1.1); `tests/test_ui_fixtures.py` proves the committed fixtures
+- Core: 566 `unittest` tests OK (Python 3.14.8, 1 skipped: symlink
+  creation without privilege on Windows; 513 at 2.1.1, 53 added for gnosis
+  v0.3); `tests/test_ui_fixtures.py` proves the committed fixtures
   match regenerated core envelopes. The v2 core adds `ontopunk.inbox/1`,
   `ontopunk.revise/1`, `ontopunk.init/1` and `ontopunk.check/2` (F1/F2); 2.1.0
   adds `ontopunk.repos/1` and `ontopunk.repos_change/1`; 2.1.1 adds the
-  Windows installed-app step to `onto ui` binary resolution.
-- Frontend (2.1.0): `npm test` (Vitest) 188 tests in 13 files OK;
+  Windows installed-app step to `onto ui` binary resolution; gnosis v0.3 adds
+  `ontopunk.knowledge_state/1`, `ontopunk.knowledge_inbox/1` and
+  `ontopunk.knowledge_event/1`.
+- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 193 tests in 14 files OK;
   `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 58.44 kB,
-  JS 601.45 kB (186.16 kB gzip).
-- Rust (2.1.0): `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK
-  (9 unit + 21 integration); `cargo check --manifest-path
+  JS 614.95 kB (189.61 kB gzip).
+- Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
+  30 tests OK (9 unit + 21 integration, including the four gnosis bridge
+  methods); `cargo check --manifest-path
   src-tauri/Cargo.toml` OK. No local 2.1.1 bundle was built: the 2.1.1 NSIS
   installer comes from the CI `ui-bundle` job on the tagged commit
   (`ontopunk_2.1.1_x64-setup.exe`, 1,329,182 bytes / 1.27 MiB). The
@@ -226,7 +237,10 @@ they drift.
   no new screenshots yet**: it is covered by SSR markup tests (`views.test.tsx`:
   states, `aria-disabled`, switch-error alert), pure helper and switch-plan
   tests (`repos.test.ts`) and `npm run typecheck`. The 2.1.1 launcher fix
-  records **no new visual sign-off or screenshots** either.
+  records **no new visual sign-off or screenshots** either. The gnosis v0.3
+  Knowledge view has **no visual sign-off or screenshots yet**: it is covered
+  by SSR markup and guard tests (`Knowledge.test.tsx`), route and schema tests,
+  typecheck and the Rust bridge tests.
 
 ### Screenshots
 
@@ -284,6 +298,7 @@ file watcher).
 | Brief builder | `brief_preview`, `brief_mark_used` (`ontopunk.brief/1`) | Task, domain, max-chars inputs; preview calls `brief_preview` (`onto brief ... --no-usage --json`) and never writes usage; "mark used" calls `brief_mark_used` (`onto brief ... --json`); copy button; omitted list; lint errors shown as an error state |
 | Search | `search` (`ontopunk.search/1`) | Query with domain, status, kind and limit filters; ranked results with score, state, tier and unverified label; click opens the page |
 | Memory map | `graph` (`ontopunk.graph/1`) | The React Flow graph described below |
+| Knowledge (`#/knowledge`) | `knowledge_state` (`ontopunk.knowledge_state/1`), `knowledge_inbox` (`ontopunk.knowledge_inbox/1`), `knowledge_doubt`/`knowledge_resolve` (`ontopunk.knowledge_event/1`) | Gnosis v0.3: attention sections (`contested`, `refuted`, `affected`, `proposed`), computed state tiles and table with affected flag and proof handle, split red/yellow doubt impact, and signed human Doubt/Resolve forms (actor fingerprint typed; no key management) |
 | Setup / Repository & CLI | `onto_ping`, `init` (`ontopunk.init/1`), `repos` (`ontopunk.repos/1`) | **Installed repositories** panel (ready entries open via `onto_ping({repo})`, non-ready entries focusable with `aria-disabled` and a state label, Refresh list), repository path and `onto_bin` fields, CLI probe result (`onto --version`), Initialize repository action (`onto init --json`, reloads the list), install instructions when no CLI candidate answers; the app installs and downloads nothing |
 
 The editor is the minimal edit-and-certify form only: there is no full prose
@@ -381,6 +396,41 @@ nodes (path, symbol, `missing`).
   page-to-page semantic links. The graph draws only domain -> page and page ->
   anchor edges; semantic links are a declared cut.
 
+## Knowledge view (gnosis v0.3)
+
+`ui/src/views/Knowledge.tsx` renders the optional gnosis knowledge layer:
+
+- `KnowledgeInboxView` shows the separate knowledge attention lists from
+  `ontopunk.knowledge_inbox/1`: counts and sections `contested`, `refuted`,
+  `affected`, `proposed` (each statement id rendered as text, `none` when
+  empty).
+- `KnowledgeView` shows state tiles for the five computed states
+  (`proposed`, `justified`, `contested`, `refuted`, `superseded`), then a
+  sorted table of statements with state, the yellow `affected` marker and the
+  proof handle when present, then the split red/yellow impact per statement
+  target from `ontopunk.knowledge_state/1`. An empty payload shows an explicit
+  empty state.
+- `KnowledgeActionsView` has two forms, both human-initiated and signed by the
+  CLI with the local human key: **Doubt** (statement `kp:` id, actor
+  fingerprint, optional reason, optional undercut proof handle) and **Resolve**
+  (doubt event id, actor fingerprint, outcome `withdrawn|cleared|refuted`,
+  basis `withdrawal|decision|evidence`, optional evidence handle, optional
+  note). `buildDoubtParams`/`buildResolveParams` validate ids, `sha256:`
+  handles, enums and text limits with the same limits as the Rust bridge;
+  outcomes render a success notice with event id/target, a violation banner
+  or a blocked panel, and a successful signed event refreshes state and inbox.
+- `KnowledgeScreen` calls `knowledge_state` and `knowledge_inbox` through the
+  bridge (loading, blocked, violation and unexpected-payload states use the
+  existing panels). The actor fingerprint is typed: there is no key generation,
+  key listing or key selection in the UI, and keys stay in the user config
+  directory `gnosis-keys/`.
+- The Knowledge tab is additive: anchor pages, the anchor inbox N, the six
+  chat commands and all unrelated views are unchanged.
+- Tests: `ui/src/views/Knowledge.test.tsx` covers envelope guards and SSR
+  markup for both views and the action forms; `routes.test.ts` locks the seven
+  navigation tabs; `results.test.ts` locks the 24 method schemas. There is no
+  visual sign-off or screenshot for the Knowledge view yet.
+
 ## CLI bridge (`ui/src-tauri/src/onto.rs`)
 
 The Rust layer exposes exactly two Tauri commands:
@@ -406,11 +456,20 @@ Read methods: `review`, `inbox`, `page`, `candidates`, `graph`, `domains`,
 `certify_candidate`, `certify_page`, `demote_page`, `revise` (body via stdin
 with `--body-file -`), `discard`, `feedback`, `brief_mark_used`
 (`onto brief ... --json`), `init` (`onto init --json`), `learn`
-(`onto learn --json`). The frontend never passes raw argv or a shell string.
+(`onto learn --json`). The gnosis methods are `knowledge_state` (`onto
+knowledge state --json`), `knowledge_inbox` (`onto knowledge inbox --json`),
+`knowledge_doubt` (`onto knowledge doubt <kp-id> --actor ... [--reason ...]
+[--proof ...] --json`) and `knowledge_resolve` (`onto knowledge resolve
+<doubt-id> --actor ... --outcome ... --basis ... [--evidence ...]
+[--note ...] --json`); the four fixed argv templates accept no raw flags. The
+frontend never passes raw argv or a shell string.
 
 Expected schemas: `check` expects `ontopunk.check/2`; `inbox` expects
 `ontopunk.inbox/1`; `revise` expects `ontopunk.revise/1`; `init` expects
-`ontopunk.init/1`; `learn` expects `ontopunk.learn/1`.
+`ontopunk.init/1`; `learn` expects `ontopunk.learn/1`; `knowledge_state`
+expects `ontopunk.knowledge_state/1`; `knowledge_inbox` expects
+`ontopunk.knowledge_inbox/1`; `knowledge_doubt`/`knowledge_resolve` expect
+`ontopunk.knowledge_event/1`.
 
 Spawn and parsing:
 
@@ -545,20 +604,25 @@ inbox visual sign-off was given on 2026-12-22. The v1 screenshots remain in
   shows the current git diff or last commit ([docs/freshness.md](freshness.md)).
 - No ESLint in `v1.0.0`; TypeScript strict via `tsc -b` keeps the UI
   dependencies minimal.
+- Gnosis v0.3 Knowledge view: no key management (actor fingerprint typed; keys
+  live in the OS user config `gnosis-keys/`), no knowledge page, evidence or
+  vocabulary authoring, no bundle export, and no proof-tree drill-down; the UI
+  only reads state/inbox and signs Doubt/Resolve events.
 
 ## Verification
 
 Measured on the Windows development machine:
 
-- Core: `unittest` suite 513 tests OK (Python 3.14.8, 130.1 s; 1 skipped:
-  symlink creation without privilege on Windows; 481 at 2.0.1, 29 added for
-  2.1.0 and 3 for 2.1.1); `tests/test_ui_fixtures.py` regenerates the
+- Core: `unittest` suite 566 tests OK (Python 3.14.8, 1 skipped:
+  symlink creation without privilege on Windows; 513 at 2.1.1, 53 added for
+  gnosis v0.3); `tests/test_ui_fixtures.py` regenerates the
   committed fixtures and fails on drift.
-- Frontend (2.1.0): `npm test` (Vitest) 188 tests in 13 files OK;
+- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 193 tests in 14 files OK;
   `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 58.44 kB,
-  JS 601.45 kB / 186.16 kB gzip).
-- Rust (2.1.0): `cargo test --manifest-path src-tauri/Cargo.toml` 30 tests OK
-  (9 unit + 21 integration); `cargo check --manifest-path
+  JS 614.95 kB / 189.61 kB gzip).
+- Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
+  30 tests OK (9 unit + 21 integration, including the four gnosis bridge
+  methods); `cargo check --manifest-path
   src-tauri/Cargo.toml` OK. No local 2.1.1 bundle was built: the 2.1.1 NSIS
   installer comes from the CI `ui-bundle` job on the tagged commit
   (`ontopunk_2.1.1_x64-setup.exe`, 1,329,182 bytes / 1.27 MiB). The

@@ -2,8 +2,8 @@
 
 This file is the source of truth for the current Python service API and JSON
 payloads (read/check, write loop, ranking, brief, search, feedback,
-page/candidates/graph views, learn, the inbox, certify defaults, revise and
-the user-level repository registry).
+page/candidates/graph views, learn, the inbox, certify defaults, revise, the
+gnosis knowledge commands and the user-level repository registry).
 The desktop app consumes the same `--json` envelopes through the CLI; read
 models and write commands share these shapes.
 
@@ -24,7 +24,9 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 `ontopunk.candidates/1`, `ontopunk.graph/1`, `ontopunk.brief/1`,
 `ontopunk.search/1`, `ontopunk.feedback/1`, `ontopunk.usage/1`,
 `ontopunk.learn/1`, `ontopunk.install_chat/1`, `ontopunk.repos/1`,
-`ontopunk.repos_change/1`, `ontopunk.error/1`.
+`ontopunk.repos_change/1`, `ontopunk.knowledge_state/1`,
+`ontopunk.knowledge_inbox/1`, `ontopunk.knowledge_event/1`,
+`ontopunk.error/1`.
 
 ## Exit codes and streams (CLI)
 
@@ -39,8 +41,8 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   summary).
 - `--json` exists on every command except `ui` (`init`, `inbox`, `domain`,
   `review`, `check`, `note`, `certify`, `revise`, `discard`, `brief`, `search`,
-  `learn`, `feedback`, `page`, `candidates`, `graph`, `install-chat`, `repos`);
-  passing it to `ui` is an unknown option, exit 2.
+  `learn`, `feedback`, `page`, `candidates`, `graph`, `install-chat`, `repos`,
+  `knowledge`); passing it to `ui` is an unknown option, exit 2.
 - With `--json`, stdout is exactly one JSON object plus newline. For exit 0,
   for `check` exit 1 (`ontopunk.check/2` with `"ok": false`) and for `brief`
   exit 1 (`ontopunk.brief/1` with `"lint_errors"` > 0) this is the command's
@@ -73,6 +75,7 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   - `onto ui [--repo PATH]`
   - `onto install-chat [--home DIR] [--no-agent-rules] [--no-agent-commands] [--rules-only] [--json]`
   - `onto repos [list | add PATH | remove PATH] [--json]`
+  - `onto knowledge state|inbox [--json]`, `onto knowledge doubt <kp-id> --actor F [--reason T] [--proof H] [--json]`, `onto knowledge resolve <doubt-id> --actor F --outcome withdrawn|cleared|refuted --basis withdrawal|decision|evidence [--evidence H] [--note T] [--json]`
 
   `onto domain` without a subcommand is `list`; `onto repos` without a
   subcommand is `list`. `--json` may appear before or after

@@ -4,9 +4,9 @@ owner: format-team
 status: certified
 anchors: ontopunk/core/format.py, ontopunk/core/anchors.py#hash_bytes, ontopunk/core/checks.py#lint_memory
 sources: docs/contracts.md
-certified_anchors: ontopunk/core/format.py=f1146ca64ff8, ontopunk/core/anchors.py#hash_bytes=c98aab55d7e5, ontopunk/core/checks.py#lint_memory=a1bd6ffc66c5
+certified_anchors: ontopunk/core/format.py=b0aabbeb1ae3, ontopunk/core/anchors.py#hash_bytes=c98aab55d7e5, ontopunk/core/checks.py#lint_memory=a1bd6ffc66c5
 certified_body: 7024685e67d6
-certified_commit: 9767fea
+certified_commit: 9bbf5ee
 ---
 ## Facts
 - Pages live at `memory/<domain>/<slug>.md`; domain and slug names match `^[a-z0-9][a-z0-9-]*$` and the header is delimited by `---` with required `title`, `owner`, `status` and `anchors` keys.

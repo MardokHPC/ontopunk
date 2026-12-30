@@ -1,9 +1,11 @@
 # gnosis — knowledge ontology specification (v0.3)
 
-**Status:** working draft. `gnosis` is the specification name; `ontopunk-core` (version 1) is the
-vocabulary package name. Atto 0 delivered the charter, the specification and three test vectors;
-Atto I slice 1 added the core engine and the fourth vector. No product code beyond the read-only
-core verifier exists yet.
+**Status:** working draft, v0.3 implemented on the `feat/knowledge-ontology` branch ahead of a
+release. `gnosis` is the specification name; `ontopunk-core` (version 1) is the vocabulary package
+name. Atto 0 delivered the charter, the specification and three test vectors; later slices added
+the core verifier (vectors a-f), grounded semantics, structured rules, the workspace loader,
+key/object/event/page writers, the `onto knowledge state|inbox|doubt|resolve` CLI and the desktop
+Knowledge view. No key-management or knowledge-authoring CLI/UI and no bundle export CLI exist yet.
 
 - Normative specification: [gnosis.md](gnosis.md)
 - Decisions closed and open questions: [decisions.md](decisions.md)
@@ -113,11 +115,14 @@ they become green. Rebuildable derived indexes belong in `.onto/`; nothing there
 
 ## Scope
 
-Delivered: this charter, `gnosis.md` (v0.2), `decisions.md`, four test vectors (`a`, `b`, `c`,
-`d`) with a minimal verifier, and the read-only core modules `ontopunk/core/gnosis.py`,
-`ontopunk/core/ed25519.py`, `ontopunk/core/gnosis_verify.py`. Out of scope so far: product CLI
-knowledge mode, UI, graph store, TMS/Datalog, federation/export, Studio, protocol plugins, and any
-change to `memory/`, `showcase/` or `ui/`.
+Delivered: this charter, `gnosis.md` (v0.3), `decisions.md`, six test vectors (`a`-`f`) with a
+minimal verifier, the core modules `ontopunk/core/gnosis*.py` (canonical JSON, Ed25519, verifier,
+grounded semantics, workspace loader, keys, write helpers, service), the CLI commands
+`onto knowledge state|inbox|doubt|resolve`, and the desktop Knowledge view (state/inbox plus
+signed doubt/resolve forms). Out of scope for v0.3: key-management CLI/UI, knowledge page,
+evidence or vocabulary authoring CLI/UI, bundle export CLI, graph store, Datalog engine,
+federation, Studio, protocol plugins and any change to anchor-page logic, the anchor inbox N or
+the six chat commands.
 
 ## Glossary
 

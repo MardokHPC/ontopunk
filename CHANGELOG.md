@@ -18,6 +18,25 @@ v2.0.1" with the unsigned Windows NSIS installer
 `ontopunk_2.1.1_x64-setup.exe` as an asset). It fixes `onto ui` to prefer the
 installed Windows desktop app over the repository build.
 
+## [Unreleased]
+
+Working tree ahead of the next release: the optional gnosis v0.3 knowledge layer and its desktop Knowledge view.
+
+### Added
+
+- gnosis v0.3 knowledge ontology (`spec/gnosis.md`, `spec/README.md`, `spec/decisions.md`): canonical JSON, domain-separated digests, Ed25519 signatures, six kinds and ten relations (`ontopunk-core` vocabulary version 1), reserved `## Links`, knowledge pages `kp:<kind>:<domain>:<local>`, evidence manifests with W3C-style `TextQuoteSelector`/`FragmentSelector` annotations, sealed objects and append-only signed events under `memory/.gnosis/`.
+- Deterministic argumentation kernel in stdlib-only Python: Dung grounded semantics, JTMS-inspired justification graph, ASPIC+-inspired strict/defeasible rules (`derived-from`, `citation`, `defeasible-from`), undercut doubts, `affected` yellow semaforo, split red/yellow impact, strict rejection of invalid proof objects, six offline test vectors `a`-`f` under `spec/vectors/`.
+- Core modules `gnosis.py`, `gnosis_verify.py`, `gnosis_grounded.py`, `gnosis_workspace.py`, `gnosis_keys.py`, `gnosis_write.py` and `gnosis_service.py`; user-scoped Ed25519 key files under `gnosis-keys/` in the app config directory (never tracked); knowledge page/manifest writer; local verifier policy from user keys plus signed workspace vocabulary objects.
+- CLI `onto knowledge state|inbox|doubt|resolve` with envelopes `ontopunk.knowledge_state/1`, `ontopunk.knowledge_inbox/1`, `ontopunk.knowledge_event/1`; `doubt` and `resolve` sign human events and validate them against a trial bundle before append; the gnosis inbox is separate from the anchor-page `ontopunk.inbox/1` N.
+- Desktop app Knowledge tab (`#/knowledge`): knowledge inbox attention sections (`contested`, `refuted`, `affected`, `proposed`), computed state tiles and table with `affected` flag and proof handles, split red/yellow impact, and signed human Doubt/Resolve forms with client-side validation and refresh after success.
+- Rust bridge methods `knowledge_state`, `knowledge_inbox` (read) and `knowledge_doubt`, `knowledge_resolve` (write, validated scalar params); allowlist grows from 20 to 24 methods.
+- Docs: gnosis command/envelope contracts in `docs/contracts.md`, knowledge page/manifest format in `docs/format.md`, Knowledge view and bridge details in `docs/ui.md`, README section and docs map, `spec/README.md` status and scope.
+
+### Fixed
+
+- Knowledge pages (`kind` header) are excluded from anchor-page scans: `onto check`, the anchor inbox N, `review`/domains and anchor-page lookup ignore them instead of reporting anchor header lint errors; anchor pages are unchanged.
+- Invalid proof objects in a bundle are rejected loudly (`invalid proof <id>: ...`) instead of being silently skipped; statements without proof objects stay `proposed`.
+
 ## [2.1.1] - 2026-12-24
 
 Released on 2026-12-24: tag `v2.1.1` at `368b2c5` with green CI and the GitHub

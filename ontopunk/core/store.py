@@ -159,7 +159,7 @@ def _classify_file(scan, rel, name):
         scan.issues.append(model.Issue(rel, 1, "invalid page name: %s" % slug))
         return
     data = scan.snapshot.read(rel)
-    if data is not None:
+    if data is not None and not format.is_knowledge_page(data):
         scan.pages.append(format.parse_page(rel, domain, slug, data))
 
 

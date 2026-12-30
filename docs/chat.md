@@ -15,7 +15,8 @@ tracked in this repository and no second count or memory rule lives in chat.
 | `/onto-check` | `onto check --json` | structural lint plus informational freshness (`ontopunk.check/2`) |
 
 **Human-only decisions.** There is no `/onto-certify`, `/onto-revise` or
-`/onto-discard` command. Certifying and editing memory are human actions in
+`/onto-discard` command, and the gnosis `onto knowledge ...` commands are not
+chat commands; chat stays at six. Certifying and editing memory are human actions in
 `onto certify`, `onto revise` or the desktop app; discarding a proposal is
 `onto discard` and applies only to candidates. Chat commands never write
 project files directly and never promote, certify or delete a page. The

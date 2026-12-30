@@ -141,6 +141,13 @@ class RootFileTests(unittest.TestCase):
             "ontopunk.learn/1",
             "ontopunk.repos/1",
             "ontopunk.repos_change/1",
+            "ontopunk.knowledge_state/1",
+            "ontopunk.knowledge_inbox/1",
+            "ontopunk.knowledge_event/1",
+            "onto knowledge state",
+            "onto knowledge inbox",
+            "onto knowledge doubt",
+            "onto knowledge resolve",
             "ontopunk.error/1",
             "init(root, domain=None)",
             "inbox(root)",
@@ -271,8 +278,12 @@ class RootFileTests(unittest.TestCase):
             "ontopunk_2.1.1_x64-setup.exe",
             "1,329,182 bytes",
             "showcase/17-repo-selector.md",
-            "513 unittest tests OK",
-            "188 Vitest tests in 13 files",
+            "spec/gnosis.md",
+            "spec/README.md",
+            "onto knowledge state",
+            "onto knowledge doubt",
+            "566 unittest tests OK",
+            "193 Vitest tests in 14 files",
             "30 Rust tests (9 unit + 21 integration)",
         ):
             self.assertIn(needle, readme)
@@ -300,10 +311,15 @@ class RootFileTests(unittest.TestCase):
             "RepoList",
             "repos.json",
             "24-method allowlist",
+            "knowledge_state",
+            "knowledge_inbox",
+            "knowledge_doubt",
+            "knowledge_resolve",
+            "Knowledge view (gnosis v0.3)",
             "planRepoOpen",
             "aria-disabled",
-            "513",
-            "188",
+            "566",
+            "193",
             "Launcher (`onto ui`)",
             "%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe",
             "Version 2.1.0 was released on 2026-12-23",
@@ -353,6 +369,8 @@ class RootFileTests(unittest.TestCase):
         for needle in (
             "# Changelog",
             "Keep a Changelog",
+            "## [Unreleased]",
+            "gnosis v0.3 knowledge ontology",
             "## [2.1.1] - 2026-12-24",
             "Released on 2026-12-24: tag `v2.1.1` at `368b2c5` with green CI "
             "and the GitHub",
@@ -389,7 +407,30 @@ class RootFileTests(unittest.TestCase):
         self.assertIn("docs/chat.md", self.read("CONTRIBUTING.md"))
         for rel in ("docs/format.md", "docs/freshness.md", "docs/ranking.md"):
             self.assertTrue(self.read(rel).strip(), rel)
+        self.assert_gnosis_docs_contract()
         self.assert_ui_release_contract()
+
+    def assert_gnosis_docs_contract(self):
+        fmt = self.read("docs/format.md")
+        for needle in (
+            "## Knowledge pages (gnosis v0.3)",
+            "kp:<kind>:<domain>:<local>",
+            "memory/<domain>/<slug>.evidence/",
+            "memory/.gnosis/events.jsonl",
+            "spec/gnosis.md",
+        ):
+            self.assertIn(needle, fmt)
+        spec_readme = self.read("spec/README.md")
+        for needle in (
+            "six test vectors",
+            "onto knowledge state|inbox|doubt|resolve",
+            "desktop Knowledge view",
+            "Out of scope for v0.3",
+        ):
+            self.assertIn(needle, spec_readme)
+        chat = self.read("docs/chat.md")
+        self.assertIn("onto knowledge ...", chat)
+        self.assertIn("chat stays at six", " ".join(chat.split()))
 
     def test_readme_release_truth(self):
         readme = self.read("README.md")

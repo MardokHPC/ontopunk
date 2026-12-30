@@ -26,6 +26,8 @@ SCHEMA_LEARN = "ontopunk.learn/1"
 SCHEMA_INSTALL_CHAT = "ontopunk.install_chat/1"
 SCHEMA_REPOS = "ontopunk.repos/1"
 SCHEMA_REPOS_CHANGE = "ontopunk.repos_change/1"
+SCHEMA_KNOWLEDGE_STATE = "ontopunk.knowledge_state/1"
+SCHEMA_KNOWLEDGE_EVENT = "ontopunk.knowledge_event/1"
 SCHEMA_NOTE = "ontopunk.note/1"
 SCHEMA_CERTIFY = "ontopunk.certify/1"
 SCHEMA_DISCARD = "ontopunk.discard/1"
@@ -263,6 +265,26 @@ def repos_change(action, path, changed):
         "action": action,
         "path": path,
         "changed": bool(changed),
+    }
+
+
+def knowledge_state(states, affected, proofs, impact):
+    return {
+        "schema": SCHEMA_KNOWLEDGE_STATE,
+        "states": dict(states),
+        "affected": list(affected),
+        "proofs": dict(proofs),
+        "impact": dict(impact),
+    }
+
+
+def knowledge_event(event_type, event, created, target):
+    return {
+        "schema": SCHEMA_KNOWLEDGE_EVENT,
+        "type": event_type,
+        "event": event,
+        "created": bool(created),
+        "target": target,
     }
 
 

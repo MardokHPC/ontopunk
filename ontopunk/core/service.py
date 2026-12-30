@@ -1581,3 +1581,46 @@ def _domain_summary(scan, name, counts):
     steward = document.steward if document is not None else None
     scope = document.scope if document is not None else None
     return {"name": name, "steward": steward, "scope": scope, "counts": counts}
+
+
+def knowledge_state(root, env=None):
+    """Return the ontopunk.knowledge_state/1 envelope for the workspace."""
+    from . import gnosis_service
+
+    result = gnosis_service.state(root, env=env)
+    return jsonfmt.knowledge_state(
+        result["states"], result["affected"], result["proofs"], result["impact"]
+    )
+
+
+def knowledge_doubt(root, target, actor, reason=None, proof=None, env=None):
+    """Append a human doubt; return ontopunk.knowledge_event/1."""
+    from . import gnosis_service
+
+    result = gnosis_service.doubt(
+        root, target, actor, reason=reason, proof=proof, env=env
+    )
+    return jsonfmt.knowledge_event(
+        "doubt", result["event"], result["created"], result["target"]
+    )
+
+
+def knowledge_resolve(
+    root, doubt_id, actor, outcome, basis, evidence=None, note=None, env=None
+):
+    """Append a human resolution; return ontopunk.knowledge_event/1."""
+    from . import gnosis_service
+
+    result = gnosis_service.resolve(
+        root,
+        doubt_id,
+        actor,
+        outcome,
+        basis,
+        evidence=evidence,
+        note=note,
+        env=env,
+    )
+    return jsonfmt.knowledge_event(
+        "resolution", result["event"], result["created"], result["target"]
+    )

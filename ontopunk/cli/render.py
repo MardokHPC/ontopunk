@@ -490,3 +490,29 @@ def render_check(payload):
     if payload["ok"] and not payload["lint"] and not payload["info"]:
         lines.append("no lint findings, no info")
     return "\n".join(lines) + "\n"
+
+
+def render_knowledge_state(payload):
+    affected = set(payload["affected"])
+    lines = ["knowledge states: %d" % len(payload["states"])]
+    if not payload["states"]:
+        lines.append("(none)")
+    for sid in sorted(payload["states"]):
+        suffix = " [affected]" if sid in affected else ""
+        lines.append("  %s = %s%s" % (sid, payload["states"][sid], suffix))
+    for target in sorted(payload["impact"]):
+        groups = payload["impact"][target]
+        red = ", ".join(groups["red"]) or "-"
+        yellow = ", ".join(groups["yellow"]) or "-"
+        lines.append("  impact %s: red [%s] yellow [%s]" % (target, red, yellow))
+    return "\n".join(lines) + "\n"
+
+
+def render_knowledge_event(payload):
+    state = "created" if payload["created"] else "already present"
+    return "%s %s %s for %s\n" % (
+        payload["type"],
+        payload["event"],
+        state,
+        payload["target"],
+    )

@@ -82,6 +82,52 @@ def build_parser():
         "--json", action="store_true", default=argparse.SUPPRESS, help="print the JSON envelope"
     )
 
+    p_knowledge = commands.add_parser(
+        "knowledge", help="gnosis knowledge state and human doubt/resolution events"
+    )
+    p_knowledge.add_argument("--json", action="store_true", help="print the JSON envelope")
+    knowledge_commands = p_knowledge.add_subparsers(
+        dest="knowledge_command", metavar="command"
+    )
+    p_knowledge_state = knowledge_commands.add_parser(
+        "state", help="verify gnosis knowledge pages and print computed states"
+    )
+    p_knowledge_state.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS, help="print the JSON envelope"
+    )
+    p_knowledge_doubt = knowledge_commands.add_parser(
+        "doubt", help="sign and append a human doubt on a statement"
+    )
+    p_knowledge_doubt.add_argument("target", metavar="KP_ID", help="statement id kp:...")
+    p_knowledge_doubt.add_argument(
+        "--actor", required=True, metavar="FINGERPRINT", help="human key fingerprint"
+    )
+    p_knowledge_doubt.add_argument("--reason", metavar="TEXT", help="optional reason")
+    p_knowledge_doubt.add_argument(
+        "--proof", metavar="PROOF_ID", help="undercut a defeasible rule proof"
+    )
+    p_knowledge_doubt.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS, help="print the JSON envelope"
+    )
+    p_knowledge_resolve = knowledge_commands.add_parser(
+        "resolve", help="sign and append a resolution node closing a doubt"
+    )
+    p_knowledge_resolve.add_argument("doubt_id", metavar="DOUBT_ID", help="doubt event id")
+    p_knowledge_resolve.add_argument(
+        "--actor", required=True, metavar="FINGERPRINT", help="human key fingerprint"
+    )
+    p_knowledge_resolve.add_argument(
+        "--outcome", required=True, choices=("withdrawn", "cleared", "refuted")
+    )
+    p_knowledge_resolve.add_argument(
+        "--basis", required=True, choices=("withdrawal", "decision", "evidence")
+    )
+    p_knowledge_resolve.add_argument("--evidence", metavar="HANDLE", help="evidence object handle")
+    p_knowledge_resolve.add_argument("--note", metavar="TEXT", help="optional note")
+    p_knowledge_resolve.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS, help="print the JSON envelope"
+    )
+
     p_check = commands.add_parser(
         "check", help="lint memory and report informational freshness"
     )
@@ -349,6 +395,34 @@ def _dispatch(args):
             service.register_repo(root)
         except OntoError as exc:
             sys.stderr.write("onto: warning: %s\n" % exc.message)
+        return 0
+    if command == "knowledge":
+        if args.knowledge_command == "doubt":
+            payload = service.knowledge_doubt(
+                root,
+                args.target,
+                args.actor,
+                reason=args.reason,
+                proof=args.proof,
+            )
+        elif args.knowledge_command == "resolve":
+            payload = service.knowledge_resolve(
+                root,
+                args.doubt_id,
+                args.actor,
+                args.outcome,
+                args.basis,
+                evidence=args.evidence,
+                note=args.note,
+            )
+        else:
+            payload = service.knowledge_state(root)
+        if args.json:
+            sys.stdout.write(render.dump_json(payload))
+        elif command == "knowledge" and args.knowledge_command in ("doubt", "resolve"):
+            sys.stdout.write(render.render_knowledge_event(payload))
+        else:
+            sys.stdout.write(render.render_knowledge_state(payload))
         return 0
     if command == "inbox":
         payload = service.inbox(root)

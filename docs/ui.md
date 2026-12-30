@@ -122,7 +122,8 @@ they drift.
   `onto_call(method, params, repo)` and `onto_ping(options?)`; the webview can
   call nothing else (`capabilities/default.json` lists only `core:default`
   for the main window).
-- `onto_call` maps a fixed 20-method allowlist to fixed argv templates:
+- `onto_call` maps a fixed 21-method allowlist to fixed argv templates (the gnosis read-only
+  `knowledge_state` method calls `onto knowledge state --json`):
   read `review`, `inbox`, `page`, `candidates`, `graph`, `domains`, `domain`,
   `brief_preview`, `search`, `check` (no `staged` parameter), `repos`; write
   `certify_candidate`, `certify_page`, `demote_page`, `revise`, `discard`,

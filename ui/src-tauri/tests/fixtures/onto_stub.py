@@ -107,6 +107,14 @@ REPOS = {
     "warning": None,
 }
 
+KNOWLEDGE_STATE = {
+    "schema": "ontopunk.knowledge_state/1",
+    "states": {"kp:claim:demo:cited": "justified"},
+    "affected": [],
+    "proofs": {"kp:claim:demo:cited": "proof:sha256:" + "00" * 32},
+    "impact": {},
+}
+
 ERROR1 = {
     "schema": "ontopunk.error/1",
     "category": "violation",
@@ -164,6 +172,8 @@ def main():
         return emit(LEARN, 0)
     if mode == "repos_ok":
         return emit(REPOS, 0)
+    if mode == "knowledge_state_ok":
+        return emit(KNOWLEDGE_STATE, 0)
     if mode == "check_exit1":
         return emit(CHECK_FAILED, 1, "onto: check failed: 1 lint error(s)\n")
     if mode == "error_exit1":

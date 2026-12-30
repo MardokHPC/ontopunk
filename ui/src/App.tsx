@@ -20,6 +20,7 @@ import { BriefScreen } from './views/Brief';
 import { DashboardScreen } from './views/Dashboard';
 import { GraphScreen } from './views/Graph';
 import { InboxScreen } from './views/Inbox';
+import { KnowledgeScreen } from './views/Knowledge';
 import { PageDetailScreen } from './views/PageDetail';
 import { PagesScreen } from './views/Pages';
 import { ReviewScreen } from './views/Review';
@@ -326,6 +327,9 @@ export default function App() {
       break;
     case 'graph':
       content = <GraphScreen />;
+      break;
+    case 'knowledge':
+      content = <KnowledgeScreen />;
       break;
     case 'setup':
       content = <SetupScreen />;

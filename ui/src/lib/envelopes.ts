@@ -161,6 +161,21 @@ export interface InboxPayload {
   lint: LintFinding[];
 }
 
+export type KnowledgeState = 'proposed' | 'justified' | 'contested' | 'refuted' | 'superseded';
+
+export interface KnowledgeImpact {
+  red: string[];
+  yellow: string[];
+}
+
+export interface KnowledgeStatePayload {
+  schema: 'ontopunk.knowledge_state/1';
+  states: Record<string, KnowledgeState>;
+  affected: string[];
+  proofs: Record<string, string>;
+  impact: Record<string, KnowledgeImpact>;
+}
+
 export interface RevisePayload {
   schema: 'ontopunk.revise/1';
   action: 'revised';
@@ -496,6 +511,7 @@ export type Envelope =
   | DomainPayload
   | CheckPayload
   | InboxPayload
+  | KnowledgeStatePayload
   | RevisePayload
   | InitPayload
   | ReposPayload
@@ -1142,12 +1158,35 @@ export function isFeedbackPayload(value: unknown): value is FeedbackPayload {
   );
 }
 
+export const KNOWLEDGE_STATES: readonly KnowledgeState[] = [
+  'proposed',
+  'justified',
+  'contested',
+  'refuted',
+  'superseded',
+];
+
+export const isKnowledgeState = oneOf(KNOWLEDGE_STATES);
+
+export function isKnowledgeImpact(value: unknown): value is KnowledgeImpact {
+  return isRecord(value) && isStringArray(value.red) && isStringArray(value.yellow);
+}
+
+export function isKnowledgeStatePayload(value: unknown): value is KnowledgeStatePayload {
+  if (!isRecord(value) || value.schema !== 'ontopunk.knowledge_state/1') return false;
+  if (!isRecord(value.states) || !Object.values(value.states).every(isKnowledgeState)) return false;
+  if (!isRecord(value.proofs) || !Object.values(value.proofs).every(isString)) return false;
+  if (!isStringArray(value.affected)) return false;
+  return isRecord(value.impact) && Object.values(value.impact).every(isKnowledgeImpact);
+}
+
 export const SCHEMA_GUARDS: Record<SchemaName, Guard<Envelope>> = {
   'ontopunk.review/1': isReviewPayload,
   'ontopunk.domains/1': isDomainsPayload,
   'ontopunk.domain/1': isDomainPayload,
   'ontopunk.check/2': isCheckPayload,
   'ontopunk.inbox/1': isInboxPayload,
+  'ontopunk.knowledge_state/1': isKnowledgeStatePayload,
   'ontopunk.revise/1': isRevisePayload,
   'ontopunk.init/1': isInitPayload,
   'ontopunk.repos/1': isReposPayload,

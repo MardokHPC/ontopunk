@@ -180,6 +180,11 @@ fn allowlist_maps_every_method_to_fixed_argv() {
     expect_argv("check", json!({}), &["check", "--json"]);
     expect_argv("repos", json!({}), &["repos", "--json"]);
     expect_argv(
+        "knowledge_state",
+        json!({}),
+        &["knowledge", "state", "--json"],
+    );
+    expect_argv(
         "revise",
         json!({
             "target": "90394b59a266",
@@ -308,6 +313,7 @@ fn allowlist_declares_expected_schemas_and_read_write_split() {
         ("init", "ontopunk.init/1", true),
         ("learn", "ontopunk.learn/1", true),
         ("repos", "ontopunk.repos/1", false),
+        ("knowledge_state", "ontopunk.knowledge_state/1", false),
     ];
     for (name, schema, is_write) in expected {
         let method = Method::parse(name).expect("method parses");
@@ -437,6 +443,7 @@ fn validation_rejects_bad_slugs_ids_and_injected_flags() {
     assert!(argv_err("learn", json!({"history": "10"})).contains("integer"));
     assert!(argv_err("inbox", json!({"extra": 1})).contains("unknown parameter"));
     assert!(argv_err("repos", json!({"extra": 1})).contains("unknown parameter"));
+    assert!(argv_err("knowledge_state", json!({"extra": 1})).contains("unknown parameter"));
 
     assert_eq!(
         stdin_for("revise", json!({"target": "deploy/runbook", "body": "## Facts\n- x\n"}))
@@ -901,6 +908,20 @@ fn stub_new_methods_return_their_envelopes_and_log_argv() {
     assert_eq!(result.schema.as_deref(), Some("ontopunk.learn/1"));
     assert_eq!(result.payload.as_ref().unwrap()["counts"]["total"], 0);
 
+    env.set("ONTO_STUB_MODE", Some("knowledge_state_ok"));
+    let result = onto::call_cli(
+        "knowledge_state",
+        &json!({}),
+        repo.to_string_lossy().as_ref(),
+        None,
+    );
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.knowledge_state/1"));
+    assert_eq!(
+        result.payload.as_ref().unwrap()["states"]["kp:claim:demo:cited"],
+        "justified"
+    );
+
     let logged = read_log(&log);
     assert!(logged
         .iter()
@@ -919,6 +940,12 @@ fn stub_new_methods_return_their_envelopes_and_log_argv() {
     assert!(logged
         .iter()
         .any(|argv| argv == &vec!["learn".to_string(), "--json".to_string()]));
+    assert!(logged.iter().any(|argv| argv
+        == &vec![
+            "knowledge".to_string(),
+            "state".to_string(),
+            "--json".to_string(),
+        ]));
     let _ = fs::remove_dir_all(&repo);
 }
 

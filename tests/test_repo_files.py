@@ -285,6 +285,7 @@ class RootFileTests(unittest.TestCase):
             "ontopunk_2.1.1_x64-setup.exe",
             "ontopunk_2.2.0_x64-setup.exe",
             "1,329,182 bytes",
+            "1,339,865 bytes",
             "showcase/17-repo-selector.md",
             "showcase/18-gnosis-v0-3.md",
             "Version 2.2.0",
@@ -339,12 +340,15 @@ class RootFileTests(unittest.TestCase):
             "%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe",
             "Version 2.1.0 was released on 2026-12-23",
             "Version 2.1.1 was released on 2026-12-24",
-            "Version 2.2.0",
+            "Version 2.2.0 was released on 2026-12-30",
             "tag `v2.1.1` at `368b2c5`",
+            "tag `v2.2.0` at `35f6043`",
             "ontopunk_2.1.0_x64-setup.exe",
             "1,329,181 bytes",
             "ontopunk_2.1.1_x64-setup.exe",
             "1,329,182 bytes",
+            "ontopunk_2.2.0_x64-setup.exe",
+            "1,339,865 bytes",
         ):
             self.assertIn(needle, ui)
         showcase = self.read("showcase/README.md")
@@ -377,6 +381,10 @@ class RootFileTests(unittest.TestCase):
             "1,329,182 bytes",
             "18-gnosis-v0-3.md",
             "version 2.2.0",
+            "released 2026-12-30",
+            "tag `v2.2.0` at `35f6043`",
+            "ontopunk_2.2.0_x64-setup.exe",
+            "1,339,865 bytes",
         ):
             self.assertIn(needle, showcase)
         showcase18 = support.ROOT / "showcase" / "18-gnosis-v0-3.md"
@@ -389,6 +397,11 @@ class RootFileTests(unittest.TestCase):
             "568 Python",
             "204 Vitest",
             "30 Rust",
+            "Released on 2026-12-30",
+            "tag `v2.2.0` at `35f6043`",
+            "ontopunk_2.2.0_x64-setup.exe",
+            "1,339,865 bytes",
+            "d1574c02480db7dabbd62322d40d8401213b6c979f0fe42717eea3588eaa2227",
         ):
             self.assertIn(needle, entry18)
         license_text = self.read("LICENSE")
@@ -401,6 +414,8 @@ class RootFileTests(unittest.TestCase):
             "# Changelog",
             "Keep a Changelog",
             "## [2.2.0] - 2026-12-30",
+            "Released on 2026-12-30: tag `v2.2.0` at `35f6043` with green CI "
+            "and the GitHub",
             "gnosis v0.3 knowledge ontology",
             "Knowledge map",
             "knowledge_graph",
@@ -417,6 +432,19 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, changelog)
         compact_changelog = " ".join(changelog.split())
+        self.assertIn(
+            "Version `2.2.0` was released on 2026-12-30 (tag `v2.2.0` on a "
+            'commit with green CI, and the GitHub release "ontopunk v2.2.0" '
+            "with the unsigned Windows NSIS installer "
+            "`ontopunk_2.2.0_x64-setup.exe` as an asset).",
+            compact_changelog,
+        )
+        self.assertIn(
+            "Released on 2026-12-30: tag `v2.2.0` at `35f6043` with green CI "
+            "and the GitHub release carrying the unsigned Windows installer "
+            "asset `ontopunk_2.2.0_x64-setup.exe` (1,339,865 bytes).",
+            compact_changelog,
+        )
         self.assertIn(
             "Version `2.1.1` was released on 2026-12-24 (tag `v2.1.1` on a "
             'commit with green CI, and the GitHub release "ontopunk v2.1.1" '
@@ -492,7 +520,12 @@ class RootFileTests(unittest.TestCase):
         )
         self.assertNotIn("is prepared on main", readme)
         self.assertNotIn("not tagged or released", readme)
-        self.assertIn("Version 2.2.0 (2026-12-30)", readme)
+        self.assertIn(
+            "Version 2.2.0 was released on 2026-12-30 (tag `v2.2.0`, GitHub "
+            "release with the unsigned Windows installer asset "
+            "`ontopunk_2.2.0_x64-setup.exe`, 1,339,865 bytes)",
+            readme,
+        )
         for rel in (
             "README.md",
             "CHANGELOG.md",

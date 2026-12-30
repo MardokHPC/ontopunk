@@ -16,11 +16,18 @@ v2.0.1" with the unsigned Windows NSIS installer
 2026-12-24 (tag `v2.1.1` on a commit with green CI, and the GitHub release
 "ontopunk v2.1.1" with the unsigned Windows NSIS installer
 `ontopunk_2.1.1_x64-setup.exe` as an asset). It fixes `onto ui` to prefer the
-installed Windows desktop app over the repository build. Version `2.2.0`
-(2026-12-30) adds the optional gnosis v0.3 knowledge layer, the
-`onto knowledge` commands and the desktop Knowledge view and Knowledge map.
+installed Windows desktop app over the repository build. Version `2.2.0` was
+released on 2026-12-30 (tag `v2.2.0` on a commit with green CI, and the GitHub
+release "ontopunk v2.2.0" with the unsigned Windows NSIS installer
+`ontopunk_2.2.0_x64-setup.exe` as an asset). It adds the optional gnosis v0.3
+knowledge layer, the `onto knowledge` commands and the desktop Knowledge view
+and Knowledge map.
 
 ## [2.2.0] - 2026-12-30
+
+Released on 2026-12-30: tag `v2.2.0` at `35f6043` with green CI and the GitHub
+release carrying the unsigned Windows installer asset
+`ontopunk_2.2.0_x64-setup.exe` (1,339,865 bytes).
 
 The optional gnosis v0.3 knowledge layer and its desktop Knowledge view and Knowledge map.
 

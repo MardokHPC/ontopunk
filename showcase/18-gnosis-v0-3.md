@@ -41,6 +41,15 @@ that make it usable without a terminal.
   `knowledge_graph`, `knowledge_keys`, `knowledge_doubt`,
   `knowledge_resolve`), allowlist 20 -> 26; `knowledge_keys` is repo-less.
 
+## Release
+
+Released on 2026-12-30: tag `v2.2.0` at `35f6043` with green CI on the tagged
+commit and on main, and the GitHub release "ontopunk v2.2.0" carrying the
+unsigned Windows NSIS installer asset `ontopunk_2.2.0_x64-setup.exe`
+(1,339,865 bytes, sha256
+`d1574c02480db7dabbd62322d40d8401213b6c979f0fe42717eea3588eaa2227`), built by
+the CI `ui-bundle` job on the tagged commit.
+
 ## Verification
 
 - 568 Python `unittest` tests OK (1 skipped: symlink creation without

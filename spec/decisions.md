@@ -172,6 +172,7 @@ need.
   `defeasible-from`); proof `rule: "rule"` with `rule_id`, role-checked premises, `requires_link`,
   or citation `{root, annotation}`; doubts can carry `proof` for a defeasible undercut; vectors
   e/f cover citation and undercut, standalone and product verifiers updated.
+- **Page/manifest writer (v0.3c, implemented):** `gnosis_write.write_knowledge_page` validates the statement record, writes evidence files atomically then canonical `manifest.json`, renders the knowledge page (`title`,`kind`,`id`,`vocab: 1` header, body, reserved `## Links`), accepts `TextQuoteSelector` annotations validated against evidence blobs, refuses existing targets unless `replace=True`, and leaves anchor pages untouched.
 - **`supersedes`/`contradicts` edge:** `supersedes` wins over `contradicts` on the same pair;
   edge cases with chains of green superseders should get a dedicated test when the write engine
   lands.

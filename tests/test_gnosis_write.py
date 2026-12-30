@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import unittest
 from pathlib import Path
 
@@ -134,6 +136,134 @@ class WriteTests(unittest.TestCase):
         ]
         self.assertEqual(ids, sorted(ids))
         self.assertEqual(len(ids), 2)
+
+    def test_write_knowledge_page_with_evidence_roundtrip(self):
+        root = self.make_repo()
+        raw = b"exit=0\nartifact=gnosis-demo\n"
+        sha = hashlib.sha256(raw).hexdigest()
+        manifest = {
+            "format": 1,
+            "items": [
+                {
+                    "name": "build-log",
+                    "file": "build-log.txt",
+                    "media": "text/plain",
+                    "bytes": len(raw),
+                    "sha256": sha,
+                }
+            ],
+            "annotations": [
+                {
+                    "id": "an-1",
+                    "evidence": "build-log",
+                    "motivation": "commenting",
+                    "selector": {"type": "TextQuoteSelector", "exact": "exit=0"},
+                    "text": "The command exited zero.",
+                }
+            ],
+        }
+        statement = {
+            "id": "kp:claim:demo:cited",
+            "kind": "claim",
+            "title": "The cited log shows a zero exit",
+            "body": "The annotation quotes exit=0.",
+            "links": [],
+            "evidence": None,
+        }
+        result = gnosis_write.write_knowledge_page(
+            root, statement, manifest=manifest, files={"build-log.txt": raw}
+        )
+        self.assertEqual(result["manifest"], gnosis.handle("kp:manifest", manifest))
+        self.assertEqual(result["statement"]["evidence"], result["manifest"])
+        page_path = Path(root) / "memory" / "demo" / "cited.md"
+        self.assertTrue(page_path.is_file())
+        evidence_dir = Path(root) / "memory" / "demo" / "cited.evidence"
+        self.assertTrue((evidence_dir / "manifest.json").is_file())
+        self.assertEqual((evidence_dir / "build-log.txt").read_bytes(), raw)
+        self.assertEqual(
+            (evidence_dir / "manifest.json").read_bytes(),
+            gnosis.canonical_bytes(manifest),
+        )
+        bundle = gnosis_workspace.build_bundle(root)
+        self.assertEqual(
+            sorted(bundle["statements"]), ["kp:claim:demo:cited"]
+        )
+        self.assertEqual(bundle["statements"]["kp:claim:demo:cited"], result["statement"])
+        self.assertIn(result["manifest"], bundle["manifests"])
+        self.assertIn("sha256:" + sha, bundle["blobs"])
+
+    def test_write_page_links_roundtrip_and_anchor_untouched(self):
+        root = self.make_repo()
+        anchor = "---\ntitle: Anchor\nowner: team\nstatus: draft\nanchors:\n---\nbody\n"
+        support.write_file(root, "memory/ops/anchor.md", anchor)
+        base = {
+            "id": "kp:claim:demo:base",
+            "kind": "claim",
+            "title": "Base",
+            "body": "Base claim.",
+            "links": [],
+            "evidence": None,
+        }
+        gnosis_write.write_knowledge_page(root, base)
+        linked = {
+            "id": "kp:claim:demo:linked",
+            "kind": "claim",
+            "title": "Linked",
+            "body": "Linked claim.",
+            "links": [{"relation": "derived_from", "target": "kp:claim:demo:base"}],
+            "evidence": None,
+        }
+        gnosis_write.write_knowledge_page(root, linked)
+        self.assertEqual(
+            (Path(root) / "memory" / "ops" / "anchor.md").read_text(encoding="utf-8"),
+            anchor,
+        )
+        bundle = gnosis_workspace.build_bundle(root)
+        self.assertEqual(bundle["statements"]["kp:claim:demo:base"], base)
+        self.assertEqual(bundle["statements"]["kp:claim:demo:linked"], linked)
+
+    def test_write_page_validation_and_replace(self):
+        root = self.make_repo()
+        statement = {
+            "id": "kp:claim:demo:page",
+            "kind": "claim",
+            "title": "Page",
+            "body": "Body.",
+            "links": [],
+            "evidence": None,
+        }
+        gnosis_write.write_knowledge_page(root, statement)
+        with self.assertRaises(gnosis.GnosisError):
+            gnosis_write.write_knowledge_page(root, statement)
+        changed = dict(statement)
+        changed["title"] = "Page two"
+        result = gnosis_write.write_knowledge_page(root, changed, replace=True)
+        self.assertEqual(result["statement"]["title"], "Page two")
+        bad = dict(statement)
+        bad["id"] = "not-a-kp-id"
+        with self.assertRaises(gnosis.GnosisError):
+            gnosis_write.write_knowledge_page(root, bad, replace=True)
+        bad_body = dict(statement)
+        bad_body["body"] = "Body.\n## Links\n- derived_from kp:claim:demo:x"
+        with self.assertRaises(gnosis.GnosisError):
+            gnosis_write.write_knowledge_page(root, bad_body, replace=True)
+        manifest = {
+            "format": 1,
+            "items": [
+                {
+                    "name": "x",
+                    "file": "x.md",
+                    "media": "text/plain",
+                    "bytes": 1,
+                    "sha256": hashlib.sha256(b"x").hexdigest(),
+                }
+            ],
+            "annotations": [],
+        }
+        with self.assertRaises(gnosis.GnosisError):
+            gnosis_write.write_knowledge_page(
+                root, statement, manifest=manifest, files={"x.md": b"x"}, replace=True
+            )
 
     def test_unknown_event_type_and_broken_log_rejected(self):
         root = self.make_repo()

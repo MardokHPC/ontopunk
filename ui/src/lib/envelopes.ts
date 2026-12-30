@@ -195,6 +195,14 @@ export interface KnowledgeInboxPayload {
   };
 }
 
+export interface KnowledgeEventPayload {
+  schema: 'ontopunk.knowledge_event/1';
+  type: 'doubt' | 'resolution';
+  event: string;
+  created: boolean;
+  target: string;
+}
+
 export interface RevisePayload {
   schema: 'ontopunk.revise/1';
   action: 'revised';
@@ -532,6 +540,7 @@ export type Envelope =
   | InboxPayload
   | KnowledgeStatePayload
   | KnowledgeInboxPayload
+  | KnowledgeEventPayload
   | RevisePayload
   | InitPayload
   | ReposPayload
@@ -1219,6 +1228,17 @@ export function isKnowledgeInboxPayload(value: unknown): value is KnowledgeInbox
   );
 }
 
+export function isKnowledgeEventPayload(value: unknown): value is KnowledgeEventPayload {
+  return (
+    isRecord(value) &&
+    value.schema === 'ontopunk.knowledge_event/1' &&
+    oneOf(['doubt', 'resolution'] as const)(value.type) &&
+    isString(value.event) &&
+    isBoolean(value.created) &&
+    isString(value.target)
+  );
+}
+
 export const SCHEMA_GUARDS: Record<SchemaName, Guard<Envelope>> = {
   'ontopunk.review/1': isReviewPayload,
   'ontopunk.domains/1': isDomainsPayload,
@@ -1227,6 +1247,7 @@ export const SCHEMA_GUARDS: Record<SchemaName, Guard<Envelope>> = {
   'ontopunk.inbox/1': isInboxPayload,
   'ontopunk.knowledge_state/1': isKnowledgeStatePayload,
   'ontopunk.knowledge_inbox/1': isKnowledgeInboxPayload,
+  'ontopunk.knowledge_event/1': isKnowledgeEventPayload,
   'ontopunk.revise/1': isRevisePayload,
   'ontopunk.init/1': isInitPayload,
   'ontopunk.repos/1': isReposPayload,

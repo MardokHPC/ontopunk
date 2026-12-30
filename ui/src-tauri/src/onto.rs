@@ -73,6 +73,8 @@ pub enum Method {
     Repos,
     KnowledgeState,
     KnowledgeInbox,
+    KnowledgeDoubt,
+    KnowledgeResolve,
 }
 
 impl Method {
@@ -100,6 +102,8 @@ impl Method {
             "repos" => Ok(Method::Repos),
             "knowledge_state" => Ok(Method::KnowledgeState),
             "knowledge_inbox" => Ok(Method::KnowledgeInbox),
+            "knowledge_doubt" => Ok(Method::KnowledgeDoubt),
+            "knowledge_resolve" => Ok(Method::KnowledgeResolve),
             other => Err(format!("unknown method: {other}")),
         }
     }
@@ -128,6 +132,8 @@ impl Method {
             Method::Repos => "repos",
             Method::KnowledgeState => "knowledge_state",
             Method::KnowledgeInbox => "knowledge_inbox",
+            Method::KnowledgeDoubt => "knowledge_doubt",
+            Method::KnowledgeResolve => "knowledge_resolve",
         }
     }
 
@@ -152,6 +158,7 @@ impl Method {
             Method::Repos => "ontopunk.repos/1",
             Method::KnowledgeState => "ontopunk.knowledge_state/1",
             Method::KnowledgeInbox => "ontopunk.knowledge_inbox/1",
+            Method::KnowledgeDoubt | Method::KnowledgeResolve => "ontopunk.knowledge_event/1",
         }
     }
 
@@ -167,6 +174,8 @@ impl Method {
                 | Method::BriefMarkUsed
                 | Method::Init
                 | Method::Learn
+                | Method::KnowledgeDoubt
+                | Method::KnowledgeResolve
         )
     }
 
@@ -268,6 +277,43 @@ fn is_identifier_part(part: &str) -> bool {
         _ => return false,
     }
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn is_kp_segment(value: &str) -> bool {
+    let mut chars = value.chars();
+    match chars.next() {
+        Some(first) if first.is_ascii_lowercase() => {}
+        _ => return false,
+    }
+    chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+fn require_kp_id(value: &str, field: &str) -> Result<String, String> {
+    let trimmed = value.trim();
+    let parts: Vec<&str> = trimmed.split(':').collect();
+    if parts.len() != 4
+        || parts[0] != "kp"
+        || !parts[1..].iter().all(|part| is_kp_segment(part))
+    {
+        return Err(format!("invalid {field}: {value}"));
+    }
+    Ok(trimmed.to_string())
+}
+
+fn require_handle(value: &str, field: &str) -> Result<String, String> {
+    let trimmed = value.trim();
+    let rest = match trimmed.strip_prefix("sha256:") {
+        Some(rest) => rest,
+        None => return Err(format!("invalid {field}: {value}")),
+    };
+    if rest.len() != 64
+        || !rest
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    {
+        return Err(format!("invalid {field}: {value}"));
+    }
+    Ok(trimmed.to_string())
 }
 
 fn require_body(value: &str) -> Result<String, String> {
@@ -559,6 +605,63 @@ pub fn build_argv(method: Method, params: &Map<String, Value>) -> Result<Vec<Str
             argv.extend(
                 ["knowledge", "inbox", "--json"].map(String::from),
             );
+        }
+        Method::KnowledgeDoubt => {
+            expect_keys(params, &["target", "actor", "reason", "proof"])?;
+            let target = require_kp_id(&req_string(params, "target")?, "target")?;
+            let actor = require_handle(&req_string(params, "actor")?, "actor")?;
+            let reason = match opt_string(params, "reason")? {
+                Some(text) => Some(require_text(&text, "reason", MAX_TASK_LENGTH)?),
+                None => None,
+            };
+            let proof = match opt_string(params, "proof")? {
+                Some(handle) => Some(require_handle(&handle, "proof")?),
+                None => None,
+            };
+            argv.extend(["knowledge".to_string(), "doubt".to_string(), target]);
+            argv.extend(["--actor".to_string(), actor]);
+            if let Some(text) = reason {
+                argv.extend(["--reason".to_string(), text]);
+            }
+            if let Some(handle) = proof {
+                argv.extend(["--proof".to_string(), handle]);
+            }
+            argv.push("--json".to_string());
+        }
+        Method::KnowledgeResolve => {
+            expect_keys(
+                params,
+                &["doubt_id", "actor", "outcome", "basis", "evidence", "note"],
+            )?;
+            let doubt_id = require_handle(&req_string(params, "doubt_id")?, "doubt_id")?;
+            let actor = require_handle(&req_string(params, "actor")?, "actor")?;
+            let outcome = req_string(params, "outcome")?;
+            if !matches!(outcome.as_str(), "withdrawn" | "cleared" | "refuted") {
+                return Err(format!("invalid resolution outcome: {outcome}"));
+            }
+            let basis = req_string(params, "basis")?;
+            if !matches!(basis.as_str(), "withdrawal" | "decision" | "evidence") {
+                return Err(format!("invalid resolution basis: {basis}"));
+            }
+            let evidence = match opt_string(params, "evidence")? {
+                Some(handle) => Some(require_handle(&handle, "evidence")?),
+                None => None,
+            };
+            let note = match opt_string(params, "note")? {
+                Some(text) => Some(require_text(&text, "note", MAX_TASK_LENGTH)?),
+                None => None,
+            };
+            argv.extend(["knowledge".to_string(), "resolve".to_string(), doubt_id]);
+            argv.extend(["--actor".to_string(), actor]);
+            argv.extend(["--outcome".to_string(), outcome]);
+            argv.extend(["--basis".to_string(), basis]);
+            if let Some(handle) = evidence {
+                argv.extend(["--evidence".to_string(), handle]);
+            }
+            if let Some(text) = note {
+                argv.extend(["--note".to_string(), text]);
+            }
+            argv.push("--json".to_string());
         }
         Method::Revise => {
             expect_keys(

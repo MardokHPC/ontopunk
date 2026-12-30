@@ -299,7 +299,7 @@ class RootFileTests(unittest.TestCase):
             "Repository selector (2.1.0)",
             "RepoList",
             "repos.json",
-            "22-method allowlist",
+            "24-method allowlist",
             "planRepoOpen",
             "aria-disabled",
             "513",

@@ -1,17 +1,103 @@
+import { useState, type FormEvent } from 'react';
 import { useClient, useOutcome } from '../client';
 import { EmptyState } from '../components/EmptyState';
 import {
   BlockedOutcomePanel,
   BlockingErrorPanel,
+  InlineNotice,
   ViolationBanner,
 } from '../components/ErrorPanel';
 import { LoadingState } from '../components/LoadingState';
 import type {
+  KnowledgeEventPayload,
   KnowledgeInboxPayload,
   KnowledgeState,
   KnowledgeStatePayload,
 } from '../lib/envelopes';
-import { isKnowledgeInboxPayload, isKnowledgeStatePayload } from '../lib/envelopes';
+import {
+  isKnowledgeEventPayload,
+  isKnowledgeInboxPayload,
+  isKnowledgeStatePayload,
+} from '../lib/envelopes';
+import type { CallOutcome } from '../lib/results';
+
+const HANDLE_RE = /^sha256:[0-9a-f]{64}$/;
+const KP_ID_RE = /^kp:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
+const MAX_EVENT_TEXT = 2000;
+
+function checkOptionalText(value: string, field: string): string | null {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  if (trimmed.length > MAX_EVENT_TEXT) return `${field} must be at most ${MAX_EVENT_TEXT} characters`;
+  if (trimmed.startsWith('-')) return `${field} must not start with '-'`;
+  if ([...trimmed].some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) {
+    return `${field} must not contain control characters`;
+  }
+  return null;
+}
+
+export function buildDoubtParams(values: {
+  target: string;
+  actor: string;
+  reason: string;
+  proof: string;
+}): { params?: Record<string, unknown>; errors: string[] } {
+  const errors: string[] = [];
+  const target = values.target.trim();
+  const actor = values.actor.trim();
+  const proof = values.proof.trim();
+  if (!KP_ID_RE.test(target)) errors.push('Target must be a kp: statement id.');
+  if (!HANDLE_RE.test(actor)) errors.push('Actor must be a sha256: key fingerprint.');
+  if (proof.length > 0 && !HANDLE_RE.test(proof)) {
+    errors.push('Proof must be a sha256: handle or empty.');
+  }
+  const reasonError = checkOptionalText(values.reason, 'Reason');
+  if (reasonError !== null) errors.push(reasonError + '.');
+  if (errors.length > 0) return { errors };
+  const params: Record<string, unknown> = { target, actor };
+  const reason = values.reason.trim();
+  if (reason.length > 0) params.reason = reason;
+  if (proof.length > 0) params.proof = proof;
+  return { params, errors };
+}
+
+export function buildResolveParams(values: {
+  doubtId: string;
+  actor: string;
+  outcome: string;
+  basis: string;
+  evidence: string;
+  note: string;
+}): { params?: Record<string, unknown>; errors: string[] } {
+  const errors: string[] = [];
+  const doubtId = values.doubtId.trim();
+  const actor = values.actor.trim();
+  const evidence = values.evidence.trim();
+  if (!HANDLE_RE.test(doubtId)) errors.push('Doubt id must be a sha256: handle.');
+  if (!HANDLE_RE.test(actor)) errors.push('Actor must be a sha256: key fingerprint.');
+  if (!['withdrawn', 'cleared', 'refuted'].includes(values.outcome)) {
+    errors.push('Outcome must be withdrawn, cleared or refuted.');
+  }
+  if (!['withdrawal', 'decision', 'evidence'].includes(values.basis)) {
+    errors.push('Basis must be withdrawal, decision or evidence.');
+  }
+  if (evidence.length > 0 && !HANDLE_RE.test(evidence)) {
+    errors.push('Evidence must be a sha256: handle or empty.');
+  }
+  const noteError = checkOptionalText(values.note, 'Note');
+  if (noteError !== null) errors.push(noteError + '.');
+  if (errors.length > 0) return { errors };
+  const params: Record<string, unknown> = {
+    doubt_id: doubtId,
+    actor,
+    outcome: values.outcome,
+    basis: values.basis,
+  };
+  if (evidence.length > 0) params.evidence = evidence;
+  const note = values.note.trim();
+  if (note.length > 0) params.note = note;
+  return { params, errors };
+}
 
 const STATE_ORDER: KnowledgeState[] = [
   'proposed',
@@ -210,6 +296,254 @@ export function KnowledgeInboxView({ payload }: { payload: KnowledgeInboxPayload
   );
 }
 
+function ActionOutcome({ outcome }: { outcome: CallOutcome | null }) {
+  if (outcome === null) return null;
+  if (outcome.kind === 'ok') {
+    if (
+      isKnowledgeEventPayload(outcome.payload)
+    ) {
+      const payload: KnowledgeEventPayload = outcome.payload;
+      return (
+        <InlineNotice tone="success" title="Signed event recorded">
+          <code>{payload.type}</code> {payload.event} {payload.created ? 'created' : 'already present'}{' '}
+          for <code>{payload.target}</code>
+        </InlineNotice>
+      );
+    }
+    return null;
+  }
+  if (outcome.kind === 'violation') {
+    return (
+      <ViolationBanner
+        title="Human action rejected"
+        message={outcome.message}
+        stderr={outcome.stderr}
+      />
+    );
+  }
+  return <BlockedOutcomePanel outcome={outcome} />;
+}
+
+export interface KnowledgeActionProps {
+  onDoubt: (params: Record<string, unknown>) => Promise<CallOutcome>;
+  onResolve: (params: Record<string, unknown>) => Promise<CallOutcome>;
+  onDone?: () => void;
+}
+
+export function KnowledgeActionsView({ onDoubt, onResolve, onDone }: KnowledgeActionProps) {
+  const [doubt, setDoubt] = useState({
+    target: '',
+    actor: '',
+    reason: '',
+    proof: '',
+  });
+  const [resolve, setResolve] = useState({
+    doubtId: '',
+    actor: '',
+    outcome: 'cleared',
+    basis: 'decision',
+    evidence: '',
+    note: '',
+  });
+  const [doubtErrors, setDoubtErrors] = useState<string[]>([]);
+  const [resolveErrors, setResolveErrors] = useState<string[]>([]);
+  const [doubtOutcome, setDoubtOutcome] = useState<CallOutcome | null>(null);
+  const [resolveOutcome, setResolveOutcome] = useState<CallOutcome | null>(null);
+  const [pending, setPending] = useState<'doubt' | 'resolve' | null>(null);
+
+  const submitDoubt = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const built = buildDoubtParams(doubt);
+    setDoubtErrors(built.errors);
+    setDoubtOutcome(null);
+    if (built.params === undefined) return;
+    setPending('doubt');
+    const outcome = await onDoubt(built.params);
+    setPending(null);
+    setDoubtOutcome(outcome);
+    if (outcome.kind === 'ok') onDone?.();
+  };
+
+  const submitResolve = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const built = buildResolveParams(resolve);
+    setResolveErrors(built.errors);
+    setResolveOutcome(null);
+    if (built.params === undefined) return;
+    setPending('resolve');
+    const outcome = await onResolve(built.params);
+    setPending(null);
+    setResolveOutcome(outcome);
+    if (outcome.kind === 'ok') onDone?.();
+  };
+
+  return (
+    <section className="panel" aria-label="Human knowledge actions">
+      <div className="panel__head">
+        <div>
+          <p className="eyebrow">Human decisions</p>
+          <h2>Doubt and resolve</h2>
+        </div>
+      </div>
+      <div className="grid grid--two">
+        <form className="stack" noValidate onSubmit={(event) => void submitDoubt(event)}>
+          <h3>Doubt a statement</h3>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-doubt-target">
+              Statement id
+            </label>
+            <input
+              id="knowledge-doubt-target"
+              className="input"
+              value={doubt.target}
+              placeholder="kp:claim:demo:x"
+              onChange={(event) => setDoubt({ ...doubt, target: event.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-doubt-actor">
+              Actor fingerprint
+            </label>
+            <input
+              id="knowledge-doubt-actor"
+              className="input"
+              value={doubt.actor}
+              placeholder="sha256:..."
+              onChange={(event) => setDoubt({ ...doubt, actor: event.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-doubt-reason">
+              Reason (optional)
+            </label>
+            <input
+              id="knowledge-doubt-reason"
+              className="input"
+              value={doubt.reason}
+              onChange={(event) => setDoubt({ ...doubt, reason: event.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-doubt-proof">
+              Undercut proof handle (optional)
+            </label>
+            <input
+              id="knowledge-doubt-proof"
+              className="input"
+              value={doubt.proof}
+              placeholder="sha256:..."
+              onChange={(event) => setDoubt({ ...doubt, proof: event.target.value })}
+            />
+          </div>
+          {doubtErrors.length > 0 && (
+            <ul className="field__error" role="alert">
+              {doubtErrors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+          <button type="submit" className="btn btn--primary" disabled={pending !== null}>
+            {pending === 'doubt' ? 'Signing doubt...' : 'Sign doubt'}
+          </button>
+          <ActionOutcome outcome={doubtOutcome} />
+        </form>
+
+        <form className="stack" noValidate onSubmit={(event) => void submitResolve(event)}>
+          <h3>Resolve a doubt</h3>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-resolve-doubt">
+              Doubt event id
+            </label>
+            <input
+              id="knowledge-resolve-doubt"
+              className="input"
+              value={resolve.doubtId}
+              placeholder="sha256:..."
+              onChange={(event) => setResolve({ ...resolve, doubtId: event.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-resolve-actor">
+              Actor fingerprint
+            </label>
+            <input
+              id="knowledge-resolve-actor"
+              className="input"
+              value={resolve.actor}
+              placeholder="sha256:..."
+              onChange={(event) => setResolve({ ...resolve, actor: event.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-resolve-outcome">
+              Outcome
+            </label>
+            <select
+              id="knowledge-resolve-outcome"
+              className="input"
+              value={resolve.outcome}
+              onChange={(event) => setResolve({ ...resolve, outcome: event.target.value })}
+            >
+              <option value="cleared">cleared</option>
+              <option value="refuted">refuted</option>
+              <option value="withdrawn">withdrawn</option>
+            </select>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-resolve-basis">
+              Basis
+            </label>
+            <select
+              id="knowledge-resolve-basis"
+              className="input"
+              value={resolve.basis}
+              onChange={(event) => setResolve({ ...resolve, basis: event.target.value })}
+            >
+              <option value="decision">decision</option>
+              <option value="evidence">evidence</option>
+              <option value="withdrawal">withdrawal</option>
+            </select>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-resolve-evidence">
+              Evidence handle (optional)
+            </label>
+            <input
+              id="knowledge-resolve-evidence"
+              className="input"
+              value={resolve.evidence}
+              placeholder="sha256:..."
+              onChange={(event) => setResolve({ ...resolve, evidence: event.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-resolve-note">
+              Note (optional)
+            </label>
+            <input
+              id="knowledge-resolve-note"
+              className="input"
+              value={resolve.note}
+              onChange={(event) => setResolve({ ...resolve, note: event.target.value })}
+            />
+          </div>
+          {resolveErrors.length > 0 && (
+            <ul className="field__error" role="alert">
+              {resolveErrors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+          <button type="submit" className="btn btn--primary" disabled={pending !== null}>
+            {pending === 'resolve' ? 'Signing resolution...' : 'Sign resolution'}
+          </button>
+          <ActionOutcome outcome={resolveOutcome} />
+        </form>
+      </div>
+    </section>
+  );
+}
+
 export function KnowledgeScreen() {
   const client = useClient();
   const state = useOutcome(() => client.call('knowledge_state'), [
@@ -266,6 +600,15 @@ export function KnowledgeScreen() {
   return (
     <div className="stack">
       <KnowledgeInboxView payload={inbox.outcome.payload} />
+      <KnowledgeActionsView
+        onDoubt={(params) => client.call('knowledge_doubt', params)}
+        onResolve={(params) => client.call('knowledge_resolve', params)}
+        onDone={() => {
+          state.reload();
+          inbox.reload();
+          client.refresh();
+        }}
+      />
       <KnowledgeView payload={state.outcome.payload} />
     </div>
   );

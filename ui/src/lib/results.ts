@@ -34,6 +34,8 @@ export const METHOD_SCHEMAS = {
   learn: 'ontopunk.learn/1',
   knowledge_state: 'ontopunk.knowledge_state/1',
   knowledge_inbox: 'ontopunk.knowledge_inbox/1',
+  knowledge_doubt: 'ontopunk.knowledge_event/1',
+  knowledge_resolve: 'ontopunk.knowledge_event/1',
 } as const;
 
 export type OntoMethod = keyof typeof METHOD_SCHEMAS;

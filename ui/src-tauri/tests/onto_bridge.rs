@@ -189,6 +189,58 @@ fn allowlist_maps_every_method_to_fixed_argv() {
         json!({}),
         &["knowledge", "inbox", "--json"],
     );
+    let actor_handle = "sha256:".to_string() + &"11".repeat(32);
+    let proof_handle = "sha256:".to_string() + &"22".repeat(32);
+    let doubt_handle = "sha256:".to_string() + &"33".repeat(32);
+    let evidence_handle = "sha256:".to_string() + &"44".repeat(32);
+    expect_argv(
+        "knowledge_doubt",
+        json!({
+            "target": "kp:claim:demo:cited",
+            "actor": actor_handle.clone(),
+            "reason": "check this",
+            "proof": proof_handle.clone()
+        }),
+        &[
+            "knowledge",
+            "doubt",
+            "kp:claim:demo:cited",
+            "--actor",
+            actor_handle.as_str(),
+            "--reason",
+            "check this",
+            "--proof",
+            proof_handle.as_str(),
+            "--json",
+        ],
+    );
+    expect_argv(
+        "knowledge_resolve",
+        json!({
+            "doubt_id": doubt_handle.clone(),
+            "actor": actor_handle.clone(),
+            "outcome": "cleared",
+            "basis": "decision",
+            "evidence": evidence_handle.clone(),
+            "note": "reviewed"
+        }),
+        &[
+            "knowledge",
+            "resolve",
+            doubt_handle.as_str(),
+            "--actor",
+            actor_handle.as_str(),
+            "--outcome",
+            "cleared",
+            "--basis",
+            "decision",
+            "--evidence",
+            evidence_handle.as_str(),
+            "--note",
+            "reviewed",
+            "--json",
+        ],
+    );
     expect_argv(
         "revise",
         json!({
@@ -320,6 +372,8 @@ fn allowlist_declares_expected_schemas_and_read_write_split() {
         ("repos", "ontopunk.repos/1", false),
         ("knowledge_state", "ontopunk.knowledge_state/1", false),
         ("knowledge_inbox", "ontopunk.knowledge_inbox/1", false),
+        ("knowledge_doubt", "ontopunk.knowledge_event/1", true),
+        ("knowledge_resolve", "ontopunk.knowledge_event/1", true),
     ];
     for (name, schema, is_write) in expected {
         let method = Method::parse(name).expect("method parses");
@@ -451,6 +505,36 @@ fn validation_rejects_bad_slugs_ids_and_injected_flags() {
     assert!(argv_err("repos", json!({"extra": 1})).contains("unknown parameter"));
     assert!(argv_err("knowledge_state", json!({"extra": 1})).contains("unknown parameter"));
     assert!(argv_err("knowledge_inbox", json!({"extra": 1})).contains("unknown parameter"));
+    assert!(argv_err(
+        "knowledge_doubt",
+        json!({"target": "bad-id", "actor": "sha256:".to_string() + &"11".repeat(32)})
+    )
+    .contains("target"));
+    assert!(argv_err(
+        "knowledge_doubt",
+        json!({"target": "kp:claim:demo:cited", "actor": "not-a-handle"})
+    )
+    .contains("actor"));
+    assert!(argv_err(
+        "knowledge_resolve",
+        json!({
+            "doubt_id": "sha256:".to_string() + &"33".repeat(32),
+            "actor": "sha256:".to_string() + &"11".repeat(32),
+            "outcome": "maybe",
+            "basis": "decision"
+        })
+    )
+    .contains("outcome"));
+    assert!(argv_err(
+        "knowledge_resolve",
+        json!({
+            "doubt_id": "sha256:".to_string() + &"33".repeat(32),
+            "actor": "sha256:".to_string() + &"11".repeat(32),
+            "outcome": "cleared",
+            "basis": "magic"
+        })
+    )
+    .contains("basis"));
 
     assert_eq!(
         stdin_for("revise", json!({"target": "deploy/runbook", "body": "## Facts\n- x\n"}))
@@ -940,6 +1024,36 @@ fn stub_new_methods_return_their_envelopes_and_log_argv() {
     assert_eq!(result.schema.as_deref(), Some("ontopunk.knowledge_inbox/1"));
     assert_eq!(result.payload.as_ref().unwrap()["counts"]["total"], 0);
 
+    env.set("ONTO_STUB_MODE", Some("knowledge_doubt_ok"));
+    let actor_handle = format!("sha256:{}", "11".repeat(32));
+    let doubt_handle = format!("sha256:{}", "33".repeat(32));
+    let result = onto::call_cli(
+        "knowledge_doubt",
+        &json!({
+            "target": "kp:claim:demo:cited",
+            "actor": actor_handle.clone()
+        }),
+        repo.to_string_lossy().as_ref(),
+        None,
+    );
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.knowledge_event/1"));
+
+    env.set("ONTO_STUB_MODE", Some("knowledge_resolve_ok"));
+    let result = onto::call_cli(
+        "knowledge_resolve",
+        &json!({
+            "doubt_id": doubt_handle,
+            "actor": actor_handle.clone(),
+            "outcome": "cleared",
+            "basis": "decision"
+        }),
+        repo.to_string_lossy().as_ref(),
+        None,
+    );
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.knowledge_event/1"));
+
     let logged = read_log(&log);
     assert!(logged
         .iter()
@@ -968,6 +1082,28 @@ fn stub_new_methods_return_their_envelopes_and_log_argv() {
         == &vec![
             "knowledge".to_string(),
             "inbox".to_string(),
+            "--json".to_string(),
+        ]));
+    assert!(logged.iter().any(|argv| argv
+        == &vec![
+            "knowledge".to_string(),
+            "doubt".to_string(),
+            "kp:claim:demo:cited".to_string(),
+            "--actor".to_string(),
+            "sha256:".to_string() + &"11".repeat(32),
+            "--json".to_string(),
+        ]));
+    assert!(logged.iter().any(|argv| argv
+        == &vec![
+            "knowledge".to_string(),
+            "resolve".to_string(),
+            "sha256:".to_string() + &"33".repeat(32),
+            "--actor".to_string(),
+            "sha256:".to_string() + &"11".repeat(32),
+            "--outcome".to_string(),
+            "cleared".to_string(),
+            "--basis".to_string(),
+            "decision".to_string(),
             "--json".to_string(),
         ]));
     let _ = fs::remove_dir_all(&repo);

@@ -121,6 +121,14 @@ KNOWLEDGE_INBOX = {
     "sections": {"contested": [], "refuted": [], "affected": [], "proposed": []},
 }
 
+KNOWLEDGE_EVENT = {
+    "schema": "ontopunk.knowledge_event/1",
+    "type": "doubt",
+    "event": "sha256:" + "00" * 32,
+    "created": True,
+    "target": "kp:claim:demo:cited",
+}
+
 ERROR1 = {
     "schema": "ontopunk.error/1",
     "category": "violation",
@@ -182,6 +190,8 @@ def main():
         return emit(KNOWLEDGE_STATE, 0)
     if mode == "knowledge_inbox_ok":
         return emit(KNOWLEDGE_INBOX, 0)
+    if mode == "knowledge_doubt_ok" or mode == "knowledge_resolve_ok":
+        return emit(KNOWLEDGE_EVENT, 0)
     if mode == "check_exit1":
         return emit(CHECK_FAILED, 1, "onto: check failed: 1 lint error(s)\n")
     if mode == "error_exit1":

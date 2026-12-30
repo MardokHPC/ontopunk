@@ -1,7 +1,21 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { KnowledgeView, KnowledgeInboxView } from './Knowledge';
-import { isKnowledgeInboxPayload, isKnowledgeStatePayload, type KnowledgeInboxPayload, type KnowledgeStatePayload, isEnvelope } from '../lib/envelopes';
+import {
+  KnowledgeView,
+  KnowledgeInboxView,
+  KnowledgeActionsView,
+  buildDoubtParams,
+  buildResolveParams,
+} from './Knowledge';
+import {
+  isEnvelope,
+  isKnowledgeEventPayload,
+  isKnowledgeInboxPayload,
+  isKnowledgeStatePayload,
+  type KnowledgeEventPayload,
+  type KnowledgeInboxPayload,
+  type KnowledgeStatePayload,
+} from '../lib/envelopes';
 
 const payload: KnowledgeStatePayload = {
   schema: 'ontopunk.knowledge_state/1',
@@ -74,5 +88,72 @@ describe('KnowledgeView', () => {
     expect(out).toContain('contested 1');
     expect(out).toContain('kp:claim:demo:cited');
     expect(out).toContain('kp:claim:demo:ok');
+  });
+
+  it('validates human doubt/resolve params and renders the action forms', () => {
+    const actor = 'sha256:' + '11'.repeat(32);
+    const proof = 'sha256:' + '22'.repeat(32);
+    const doubt = buildDoubtParams({
+      target: 'kp:claim:demo:cited',
+      actor,
+      reason: 'Check it',
+      proof,
+    });
+    expect(doubt.errors).toEqual([]);
+    expect(doubt.params).toEqual({
+      target: 'kp:claim:demo:cited',
+      actor,
+      reason: 'Check it',
+      proof,
+    });
+    expect(
+      buildDoubtParams({ target: 'bad', actor: 'bad', reason: '-x', proof: 'x' }).errors,
+    ).toHaveLength(4);
+    const resolve = buildResolveParams({
+      doubtId: proof,
+      actor,
+      outcome: 'cleared',
+      basis: 'decision',
+      evidence: '',
+      note: 'done',
+    });
+    expect(resolve.errors).toEqual([]);
+    expect(resolve.params).toEqual({
+      doubt_id: proof,
+      actor,
+      outcome: 'cleared',
+      basis: 'decision',
+      note: 'done',
+    });
+    expect(
+      buildResolveParams({
+        doubtId: 'x',
+        actor: 'y',
+        outcome: 'bad',
+        basis: 'bad',
+        evidence: 'z',
+        note: '',
+      }).errors,
+    ).toHaveLength(5);
+    const event: KnowledgeEventPayload = {
+      schema: 'ontopunk.knowledge_event/1',
+      type: 'doubt',
+      event: 'sha256:' + '00'.repeat(32),
+      created: true,
+      target: 'kp:claim:demo:cited',
+    };
+    expect(isKnowledgeEventPayload(event)).toBe(true);
+    expect(isEnvelope(event)).toBe(true);
+    expect(isKnowledgeEventPayload({ ...event, type: 'other' })).toBe(false);
+    const out = renderToStaticMarkup(
+      <KnowledgeActionsView
+        onDoubt={() => Promise.resolve({ kind: 'blocked', title: 'x', message: 'x', stderr: '', hint: null, exitCode: null })}
+        onResolve={() => Promise.resolve({ kind: 'blocked', title: 'x', message: 'x', stderr: '', hint: null, exitCode: null })}
+      />,
+    );
+    expect(out).toContain('Doubt and resolve');
+    expect(out).toContain('Sign doubt');
+    expect(out).toContain('Sign resolution');
+    expect(out).toContain('knowledge-doubt-target');
   });
 });

@@ -16,11 +16,13 @@ v2.0.1" with the unsigned Windows NSIS installer
 2026-12-24 (tag `v2.1.1` on a commit with green CI, and the GitHub release
 "ontopunk v2.1.1" with the unsigned Windows NSIS installer
 `ontopunk_2.1.1_x64-setup.exe` as an asset). It fixes `onto ui` to prefer the
-installed Windows desktop app over the repository build.
+installed Windows desktop app over the repository build. Version `2.2.0`
+(2026-12-30) adds the optional gnosis v0.3 knowledge layer, the
+`onto knowledge` commands and the desktop Knowledge view and Knowledge map.
 
-## [Unreleased]
+## [2.2.0] - 2026-12-30
 
-Working tree ahead of the next release: the optional gnosis v0.3 knowledge layer and its desktop Knowledge view.
+The optional gnosis v0.3 knowledge layer and its desktop Knowledge view and Knowledge map.
 
 ### Added
 
@@ -33,6 +35,14 @@ Working tree ahead of the next release: the optional gnosis v0.3 knowledge layer
 - Dedicated Knowledge map tab (`#/knowledge-map`): full-width React Flow graph of gnosis statements and links with deterministic dependency layout, state cards (justified, affected, contested, refuted, proposed, superseded), proof handles, relation-toned edges, animated red/yellow doubt propagation, active-cascade panel, statement inspector and quick **Sign a doubt**/**Resolve a doubt** actions on the right; collapsible **Legend** rail on the left; graph refresh after signed events.
 - Rust bridge methods `knowledge_state`, `knowledge_inbox`, `knowledge_graph`, `knowledge_keys` (read; `knowledge_keys` repo-less) and `knowledge_doubt`, `knowledge_resolve` (write, validated scalar params); allowlist grows from 20 to 26 methods.
 - Docs: gnosis command/envelope contracts in `docs/contracts.md`, knowledge page/manifest format in `docs/format.md`, Knowledge view and bridge details in `docs/ui.md`, README section and docs map, `spec/README.md` status and scope.
+
+### Changed
+
+- Version `2.2.0` across `pyproject.toml`, `ontopunk/__init__.py`,
+  `ui/package.json` and its lockfile, `ui/src-tauri/Cargo.toml`, the
+  `ontopunk-desktop` `Cargo.lock` entry, `ui/src-tauri/tauri.conf.json` and the
+  version badge `assets/badges/version-2-2-0.svg` (replacing
+  `version-2-1-1.svg`); docs, README and tests updated.
 
 ### Fixed
 

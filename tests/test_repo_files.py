@@ -18,7 +18,7 @@ class RootFileTests(unittest.TestCase):
             'requires = ["setuptools>=61"]',
             'build-backend = "setuptools.build_meta"',
             'name = "ontopunk"',
-            'version = "2.1.1"',
+            'version = "2.2.0"',
             'requires-python = ">=3.8"',
             "dependencies = []",
             'onto = "ontopunk.cli.main:main"',
@@ -32,13 +32,13 @@ class RootFileTests(unittest.TestCase):
         import ontopunk
         from ontopunk.cli.main import main
 
-        self.assertEqual(ontopunk.__version__, "2.1.1")
+        self.assertEqual(ontopunk.__version__, "2.2.0")
         self.assertTrue(callable(main))
         main_module = self.read("ontopunk/__main__.py")
         self.assertIn("from ontopunk.cli.main import main", main_module)
         self.assertIn("sys.exit(main())", main_module)
         init_text = self.read("ontopunk/__init__.py")
-        self.assertIn('__version__ = "2.1.1"', init_text)
+        self.assertIn('__version__ = "2.2.0"', init_text)
 
     def test_gitignore_entries(self):
         lines = [line.strip() for line in self.read(".gitignore").split("\n")]
@@ -246,7 +246,7 @@ class RootFileTests(unittest.TestCase):
             "dependencies-0.svg",
             "no-network-in-checks.svg",
             "mit.svg",
-            "version-2-1-1.svg",
+            "version-2-2-0.svg",
         )
         for name in badges:
             self.assertIn("assets/badges/" + name, readme)
@@ -257,7 +257,10 @@ class RootFileTests(unittest.TestCase):
         self.assertFalse(
             (support.ROOT / "assets" / "badges" / "version-2-1-0.svg").exists()
         )
-        self.assertIn("version-2-1-1.svg", readme)
+        self.assertFalse(
+            (support.ROOT / "assets" / "badges" / "version-2-1-1.svg").exists()
+        )
+        self.assertIn("version-2-2-0.svg", readme)
         for needle in (
             "## What it is / What it is not",
             "## The loop",
@@ -280,8 +283,11 @@ class RootFileTests(unittest.TestCase):
             "ontopunk_2.0.1_x64-setup.exe",
             "ontopunk_2.1.0_x64-setup.exe",
             "ontopunk_2.1.1_x64-setup.exe",
+            "ontopunk_2.2.0_x64-setup.exe",
             "1,329,182 bytes",
             "showcase/17-repo-selector.md",
+            "showcase/18-gnosis-v0-3.md",
+            "Version 2.2.0",
             "spec/gnosis.md",
             "spec/README.md",
             "onto knowledge state",
@@ -333,6 +339,7 @@ class RootFileTests(unittest.TestCase):
             "%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe",
             "Version 2.1.0 was released on 2026-12-23",
             "Version 2.1.1 was released on 2026-12-24",
+            "Version 2.2.0",
             "tag `v2.1.1` at `368b2c5`",
             "ontopunk_2.1.0_x64-setup.exe",
             "1,329,181 bytes",
@@ -342,6 +349,7 @@ class RootFileTests(unittest.TestCase):
             self.assertIn(needle, ui)
         showcase = self.read("showcase/README.md")
         self.assertIn("17-repo-selector.md", showcase)
+        self.assertIn("18-gnosis-v0-3.md", showcase)
         showcase_entry = support.ROOT / "showcase" / "17-repo-selector.md"
         self.assertTrue(showcase_entry.is_file())
         entry_text = " ".join(showcase_entry.read_text(encoding="utf-8").split())
@@ -367,8 +375,22 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.1.1` at `368b2c5`",
             "ontopunk_2.1.1_x64-setup.exe",
             "1,329,182 bytes",
+            "18-gnosis-v0-3.md",
+            "version 2.2.0",
         ):
             self.assertIn(needle, showcase)
+        showcase18 = support.ROOT / "showcase" / "18-gnosis-v0-3.md"
+        self.assertTrue(showcase18.is_file())
+        entry18 = " ".join(showcase18.read_text(encoding="utf-8").split())
+        for needle in (
+            "gnosis v0.3",
+            "Knowledge map",
+            "onto knowledge state|inbox|graph|keys|doubt|resolve",
+            "568 Python",
+            "204 Vitest",
+            "30 Rust",
+        ):
+            self.assertIn(needle, entry18)
         license_text = self.read("LICENSE")
         self.assertIn("MIT License", license_text)
         holder = "Tai" + "ola " + "Simo" + "ne (MardokHPC)"
@@ -378,11 +400,12 @@ class RootFileTests(unittest.TestCase):
         for needle in (
             "# Changelog",
             "Keep a Changelog",
-            "## [Unreleased]",
+            "## [2.2.0] - 2026-12-30",
             "gnosis v0.3 knowledge ontology",
             "Knowledge map",
             "knowledge_graph",
             "knowledge_keys",
+            "version-2-2-0.svg",
             "## [2.1.1] - 2026-12-24",
             "Released on 2026-12-24: tag `v2.1.1` at `368b2c5` with green CI "
             "and the GitHub",
@@ -469,6 +492,7 @@ class RootFileTests(unittest.TestCase):
         )
         self.assertNotIn("is prepared on main", readme)
         self.assertNotIn("not tagged or released", readme)
+        self.assertIn("Version 2.2.0 (2026-12-30)", readme)
         for rel in (
             "README.md",
             "CHANGELOG.md",
@@ -488,7 +512,7 @@ class RootFileTests(unittest.TestCase):
 
     def assert_ui_release_contract(self):
         package = json.loads(self.read("ui/package.json"))
-        self.assertEqual(package["version"], "2.1.1")
+        self.assertEqual(package["version"], "2.2.0")
         self.assertEqual(package["engines"]["node"], ">=26 <27")
         dependencies = {
             "@tauri-apps/api": "2.13.0",
@@ -511,10 +535,10 @@ class RootFileTests(unittest.TestCase):
         for version in list(dependencies.values()) + list(dev_dependencies.values()):
             self.assertFalse(version.startswith(("^", "~")), version)
         lock = json.loads(self.read("ui/package-lock.json"))
-        self.assertEqual(lock["version"], "2.1.1")
-        self.assertEqual(lock["packages"][""]["version"], "2.1.1")
+        self.assertEqual(lock["version"], "2.2.0")
+        self.assertEqual(lock["packages"][""]["version"], "2.2.0")
         cargo_toml = self.read("ui/src-tauri/Cargo.toml")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.1.1"', cargo_toml)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.2.0"', cargo_toml)
         for needle in (
             'tauri = { version = "=2.13.1"',
             'tauri-build = { version = "=2.8.1"',
@@ -523,13 +547,13 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, cargo_toml)
         cargo_lock = self.read("ui/src-tauri/Cargo.lock")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.1.1"', cargo_lock)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.2.0"', cargo_lock)
         toolchain = self.read("ui/src-tauri/rust-toolchain.toml")
         self.assertIn('channel = "1.99.0"', toolchain)
         capabilities = json.loads(self.read("ui/src-tauri/capabilities/default.json"))
         self.assertEqual(capabilities["permissions"], ["core:default"])
         tauri = json.loads(self.read("ui/src-tauri/tauri.conf.json"))
-        self.assertEqual(tauri["version"], "2.1.1")
+        self.assertEqual(tauri["version"], "2.2.0")
         self.assertEqual(tauri["bundle"]["active"], True)
         self.assertEqual(tauri["bundle"]["targets"], ["nsis"])
         self.assertEqual(

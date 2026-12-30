@@ -1,7 +1,6 @@
 # gnosis — knowledge ontology specification (v0.3)
 
-**Status:** working draft, v0.3 implemented on the `feat/knowledge-ontology` branch ahead of a
-release. `gnosis` is the specification name; `ontopunk-core` (version 1) is the vocabulary package
+**Status:** working draft; v0.3 implemented in ontopunk 2.2.0 (2026-12-30). `gnosis` is the specification name; `ontopunk-core` (version 1) is the vocabulary package
 name. Atto 0 delivered the charter, the specification and three test vectors; later slices added
 the core verifier (vectors a-f), grounded semantics, structured rules, the workspace loader,
 key/object/event/page writers, the `onto knowledge state|inbox|graph|keys|doubt|resolve` CLI and

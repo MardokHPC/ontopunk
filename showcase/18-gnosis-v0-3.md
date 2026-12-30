@@ -1,0 +1,54 @@
+# v2.2.0 — gnosis knowledge layer and Knowledge map
+
+Version 2.2.0 (2026-12-30) adds an optional deterministic knowledge layer,
+**gnosis v0.3**, over the same tracked `memory/` pages and the desktop views
+that make it usable without a terminal.
+
+## What landed
+
+- **Specification and vectors.** `spec/gnosis.md` (v0.3), `spec/decisions.md`,
+  `spec/README.md` and six self-contained Bundle/1 vectors `a`-`f` with a
+  minimal stdlib verifier: canonical JSON, domain-separated digests, Ed25519
+  signatures, six kinds, ten relations, evidence manifests with W3C-style
+  `TextQuoteSelector`/`FragmentSelector` annotations, Dung grounded semantics,
+  JTMS-inspired justification graph, ASPIC+-inspired `derived-from`/`citation`/
+  `defeasible-from` rules, undercut doubts and the red/yellow semaforo.
+- **Core modules.** `gnosis.py`, `gnosis_verify.py`, `gnosis_grounded.py`,
+  `gnosis_workspace.py`, `gnosis_keys.py`, `gnosis_write.py` and
+  `gnosis_service.py`; local public/private key files live under
+  `gnosis-keys/` in the app config directory and are never tracked. Knowledge
+  pages (`kind` header) are excluded from anchor-page scans so `onto check`
+  and the anchor inbox N stay unchanged.
+- **CLI.** `onto knowledge state|inbox|graph|keys|doubt|resolve` with
+  `ontopunk.knowledge_state/1`, `ontopunk.knowledge_inbox/1`,
+  `ontopunk.knowledge_graph/1`, `ontopunk.knowledge_keys/1`,
+  `ontopunk.knowledge_event/1`; Doubt/Resolve sign human events and are
+  validated against a trial bundle before append; `keys` lists public metadata
+  only; the gnosis inbox is separate from the anchor inbox.
+- **Desktop Knowledge view (`#/knowledge`).** Separate gnosis inbox, state
+  tiles, statement table with `affected` and proof handles, split impact,
+  automatic signing-key selection (single human key shows only
+  `Signing as <label>`, fingerprints are never rendered), signed Doubt and
+  Resolve forms, Resolve prefilled from the last signed Doubt.
+- **Desktop Knowledge map (`#/knowledge-map`).** Full-width React Flow graph:
+  deterministic `derived_from` layered layout, state cards with shapes and
+  flags, proof handles, relation-toned edges, animated red/yellow cascade
+  links, active-cascade panel, inspector, collapsible left legend rail,
+  **Sign a doubt**/**Resolve a doubt** quick actions on the right, minimap,
+  zoom/pan and fit view. A doubt propagates to statements derived from the
+  doubted node, not to its premises.
+- **Rust bridge.** Six gnosis methods (`knowledge_state`, `knowledge_inbox`,
+  `knowledge_graph`, `knowledge_keys`, `knowledge_doubt`,
+  `knowledge_resolve`), allowlist 20 -> 26; `knowledge_keys` is repo-less.
+
+## Verification
+
+- 568 Python `unittest` tests OK (1 skipped: symlink creation without
+  privilege on Windows; 55 added over 2.1.1).
+- 204 Vitest tests in 16 files OK; `npm run typecheck` and Vite build OK
+  (CSS 69.66 kB, JS 643.68 kB / 195.77 kB gzip).
+- 30 Rust tests OK (9 unit + 21 integration), `cargo check` OK.
+- `python tests/check_repo.py` ok; six vectors 6/6; `qp prove` 3/3 green.
+- No new visual sign-off or screenshots for the gnosis views yet; covered by
+  SSR markup/guard tests, pure graph tests, route/schema tests and Rust bridge
+  tests.

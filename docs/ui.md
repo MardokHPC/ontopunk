@@ -1,4 +1,4 @@
-# ontopunk desktop app — v2.0.0 ordered memory (phase F3, release prep F5), 2.0.1, 2.1.0, 2.1.1 release assets, gnosis v0.3 Knowledge view and Knowledge map
+# ontopunk desktop app — v2.2.0 gnosis Knowledge view and Knowledge map (after 2.0.0, 2.0.1, 2.1.0, 2.1.1)
 
 **Status: v2.0.0 was released on 2026-12-22 (tag `v2.0.0`, GitHub release,
 green CI on the tagged commit, owner go; version bumped, tests green, unsigned
@@ -23,12 +23,13 @@ repository selector in the desktop app. Version 2.1.1 was released on 2026-12-24
 the Windows installed app before the repository build, and the version
 manifests and badge move to 2.1.1.**
 
-Ahead of a release, the `feat/knowledge-ontology` branch adds the gnosis v0.3
-Knowledge view (seventh tab, `#/knowledge`) with read-only state/inbox, a
-gnosis-key selector and signed human Doubt/Resolve forms, plus the dedicated
-Knowledge map (eighth tab, `#/knowledge-map`) React Flow graph with doubt
-propagation. Anchor pages, the anchor-page inbox and the six chat commands are
-unchanged.
+Version 2.2.0 (2026-12-30) adds the optional gnosis v0.3 Knowledge
+view (seventh tab, `#/knowledge`) with read-only state/inbox, automatic
+gnosis-key selection and signed human Doubt/Resolve forms, plus the full-width
+dedicated Knowledge map (eighth tab, `#/knowledge-map`) React Flow graph with
+reproducible doubt propagation, a collapsible legend rail and Sign/Resolve
+quick actions. Anchor pages, the anchor-page inbox and the six chat commands
+are unchanged.
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and

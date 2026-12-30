@@ -1,6 +1,6 @@
 # gnosis — specification v0.3 (working draft)
 
-**Date:** 2026-12-30 · **Status:** draft for v0.3 argumentation core; core verifier, CLI state/inbox/doubt/resolve and desktop Knowledge view implemented on `feat/knowledge-ontology` ·
+**Date:** 2026-12-30 · **Status:** draft for v0.3 argumentation core; core verifier, CLI state/inbox/graph/keys/doubt/resolve and desktop Knowledge view/Knowledge map implemented in ontopunk 2.2.0 ·
 **Names:** `gnosis`, `ontopunk-core` (vocabulary package version 1). Where this specification and
 the earlier knowledge-ontology design diverge, this document follows the Atto 0 handoff.
 

@@ -6,7 +6,6 @@ import {
   KnowledgeActionsView,
   buildDoubtParams,
   buildResolveParams,
-  shortFingerprint,
 } from './Knowledge';
 import {
   isEnvelope,
@@ -157,10 +156,10 @@ describe('KnowledgeView', () => {
     expect(out).toContain('Sign doubt');
     expect(out).toContain('Sign resolution');
     expect(out).toContain('knowledge-doubt-target');
-    expect(out).toContain('knowledge-actor');
+    expect(out).toContain('No human signing key found');
   });
 
-  it('guards and renders the gnosis key selector', () => {
+  it('guards and renders the gnosis key selection without showing fingerprints', () => {
     const fingerprint = 'sha256:' + '44'.repeat(32);
     const keys = [
       {
@@ -180,39 +179,51 @@ describe('KnowledgeView', () => {
     expect(isKnowledgeKeysPayload(payloadKeys)).toBe(true);
     expect(isEnvelope(payloadKeys)).toBe(true);
     expect(isKnowledgeKeysPayload({ ...payloadKeys, keys: [{ role: 'bad' }] })).toBe(false);
-    const out = renderToStaticMarkup(
+    const noop = () =>
+      Promise.resolve({
+        kind: 'blocked' as const,
+        title: 'x',
+        message: 'x',
+        stderr: '',
+        hint: null,
+        exitCode: null,
+      });
+    const single = renderToStaticMarkup(
       <KnowledgeActionsView
         keys={keys}
         actor={fingerprint}
         onActorChange={() => undefined}
-        onDoubt={() =>
-          Promise.resolve({
-            kind: 'blocked',
-            title: 'x',
-            message: 'x',
-            stderr: '',
-            hint: null,
-            exitCode: null,
-          })
-        }
-        onResolve={() =>
-          Promise.resolve({
-            kind: 'blocked',
-            title: 'x',
-            message: 'x',
-            stderr: '',
-            hint: null,
-            exitCode: null,
-          })
-        }
+        onDoubt={noop}
+        onResolve={noop}
       />,
     );
-    expect(out).toContain('Signing key (gnosis-key)');
-    expect(out).toContain('demo human');
-    expect(out).not.toContain('demo sealer');
-    expect(out).toContain(fingerprint);
-    expect(out).toContain('knowledge-actor');
-    expect(out).not.toContain('knowledge-doubt-actor');
-    expect(shortFingerprint(fingerprint)).toContain('...');
+    expect(single).toContain('Signing as');
+    expect(single).toContain('demo human');
+    expect(single).not.toContain('demo sealer');
+    expect(single).not.toContain(fingerprint);
+    expect(single).not.toContain('knowledge-actor');
+
+    const multiple = renderToStaticMarkup(
+      <KnowledgeActionsView
+        keys={[
+          ...keys,
+          {
+            role: 'human' as const,
+            label: 'second human',
+            fingerprint: 'sha256:' + '88'.repeat(32),
+            public_key: '99'.repeat(32),
+          },
+        ]}
+        actor={fingerprint}
+        onActorChange={() => undefined}
+        onDoubt={noop}
+        onResolve={noop}
+      />,
+    );
+    expect(multiple).toContain('Signing key');
+    expect(multiple).toContain('demo human');
+    expect(multiple).toContain('second human');
+    expect(multiple).not.toContain(fingerprint);
+    expect(multiple).not.toContain('knowledge-doubt-actor');
   });
 });

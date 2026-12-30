@@ -37,7 +37,7 @@ import {
 import {
   buildDoubtParams,
   readStoredActor,
-  shortFingerprint,
+  rememberLastDoubt,
   storeActor,
 } from './Knowledge';
 import { routeHref } from '../routes';
@@ -285,10 +285,9 @@ function MapDoubtOutcome({ outcome }: { outcome: CallOutcome | null }) {
     if (isKnowledgeEventPayload(outcome.payload)) {
       return (
         <InlineNotice tone="success" title="Doubt signed from the map">
-          <code>{outcome.payload.type}</code> {outcome.payload.event}{' '}
-          {outcome.payload.created ? 'created' : 'already present'} for{' '}
-          <code>{outcome.payload.target}</code>. Resolve it in{' '}
-          <a href={routeHref({ name: 'knowledge' })}>Knowledge</a>.
+          <code>{outcome.payload.type}</code> for <code>{outcome.payload.target}</code>{' '}
+          {outcome.payload.created ? 'created' : 'already present'}. The Resolve form in{' '}
+          <a href={routeHref({ name: 'knowledge' })}>Knowledge</a> is prefilled.
         </InlineNotice>
       );
     }
@@ -324,6 +323,10 @@ export function KnowledgeMapDoubtPanel({
   const effectiveActor = humanKeys.some((key) => key.fingerprint === actor)
     ? actor
     : (humanKeys[0]?.fingerprint ?? actor);
+  const selectedKeyIndex = Math.max(
+    0,
+    humanKeys.findIndex((key) => key.fingerprint === effectiveActor),
+  );
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -340,7 +343,8 @@ export function KnowledgeMapDoubtPanel({
     const result = await onDoubt(built.params);
     setPending(false);
     setOutcome(result);
-    if (result.kind === 'ok') {
+    if (result.kind === 'ok' && isKnowledgeEventPayload(result.payload)) {
+      rememberLastDoubt(result.payload.event, result.payload.target);
       setReason('');
       setProof('');
       onDone();
@@ -355,38 +359,40 @@ export function KnowledgeMapDoubtPanel({
           <h2>Sign a doubt</h2>
         </div>
       </div>
-      <div className="field">
-        <label className="field__label" htmlFor="knowledge-map-actor">
-          Signing key (gnosis-key)
-        </label>
-        {humanKeys.length > 0 ? (
-          <select
-            id="knowledge-map-actor"
-            className="select"
-            value={effectiveActor}
-            onChange={(event) => onActorChange(event.target.value)}
-          >
-            {humanKeys.map((key) => (
-              <option key={key.fingerprint} value={key.fingerprint}>
-                {key.label || key.role} — {shortFingerprint(key.fingerprint)}
-              </option>
-            ))}
-          </select>
+      <div className="knowledge-key-bar knowledge-key-bar--compact">
+        {humanKeys.length > 1 ? (
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-map-actor">
+              Signing key
+            </label>
+            <select
+              id="knowledge-map-actor"
+              className="select"
+              value={String(selectedKeyIndex)}
+              onChange={(event) => {
+                const chosen = humanKeys[Number(event.target.value)];
+                if (chosen !== undefined) onActorChange(chosen.fingerprint);
+              }}
+            >
+              {humanKeys.map((key, index) => (
+                <option key={key.fingerprint} value={String(index)}>
+                  {key.label || `Human key ${index + 1}`}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : humanKeys.length === 1 ? (
+          <p className="knowledge-signing-as">
+            Signing as <strong>{humanKeys[0].label || 'human key'}</strong>
+          </p>
         ) : (
-          <input
-            id="knowledge-map-actor"
-            className="input"
-            value={effectiveActor}
-            placeholder="sha256:..."
-            onChange={(event) => onActorChange(event.target.value)}
-          />
-        )}
-        {effectiveActor.length > 0 && (
           <p className="field__hint">
-            <code>{effectiveActor}</code>
+            {keysNote ?? 'No human signing key found in gnosis-keys/.'}
           </p>
         )}
-        {keysNote !== null && <p className="field__hint">{keysNote}</p>}
+        {humanKeys.length > 1 && keysNote !== null && (
+          <p className="field__hint">{keysNote}</p>
+        )}
       </div>
       {selectedId === null ? (
         <p className="field__hint">
@@ -430,7 +436,11 @@ export function KnowledgeMapDoubtPanel({
               ))}
             </ul>
           )}
-          <button type="submit" className="btn btn--primary" disabled={pending}>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={pending || effectiveActor === ''}
+          >
             {pending ? 'Signing doubt...' : 'Sign doubt'}
           </button>
           <MapDoubtOutcome outcome={outcome} />
@@ -513,9 +523,10 @@ export function KnowledgeMapLegend() {
           </div>
         </div>
         <p className="field__hint">
-          Read-only map: premises on the left, derived statements to the right. Animated links are
-          in an active doubt cascade. Click a statement to inspect it; Doubt and Resolve are signed
-          in the Knowledge tab.
+          Read-only map: premises on the left, derived statements to the right. A doubt propagates
+          to statements derived from the doubted node (not to its premises), so doubt a premise to
+          see the red/yellow cascade. Animated links are in an active cascade. Click a statement
+          to inspect it; Doubt and Resolve are signed here or in the Knowledge tab.
         </p>
       </div>
     </section>

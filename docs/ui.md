@@ -204,8 +204,8 @@ they drift.
   `ontopunk.knowledge_graph/1`, `ontopunk.knowledge_keys/1` and
   `ontopunk.knowledge_event/1`.
 - Frontend (gnosis v0.3 branch): `npm test` (Vitest) 203 tests in 16 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 68.24 kB,
-  JS 637.47 kB (194.72 kB gzip).
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 68.48 kB,
+  JS 638.67 kB (195.10 kB gzip).
 - Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
   30 tests OK (9 unit + 21 integration, including the six gnosis bridge
   methods); `cargo check --manifest-path
@@ -418,19 +418,23 @@ nodes (path, symbol, `missing`).
   target from `ontopunk.knowledge_state/1`. An empty payload shows an explicit
   empty state.
 - `KnowledgeActionsView` has two forms, both human-initiated and signed by the
-  CLI with the selected local human key: **Doubt** (statement `kp:` id,
-  optional reason, optional undercut proof handle) and **Resolve** (doubt event
-  id, outcome `withdrawn|cleared|refuted`, basis `withdrawal|decision|evidence`,
-  optional evidence handle, optional note). A shared **Signing key
-  (gnosis-key)** selector lists human keys from `knowledge_keys` (`role:
-  human` label + short fingerprint) and shows the full fingerprint under it;
-  the last choice is persisted in webview-local storage
-  (`ontopunk.gnosis.actor`). With no human key the selector falls back to a
-  manual fingerprint field and shows a note. `buildDoubtParams`/
+  local human key: **Doubt** (statement `kp:` id, optional reason, optional
+  undercut proof handle) and **Resolve** (doubt event id, outcome
+  `withdrawn|cleared|refuted`, basis `withdrawal|decision|evidence`, optional
+  evidence handle, optional note). The signing key is invisible: with one
+  human key in `knowledge_keys` the panel shows only `Signing as <label>`;
+  with several it shows a label-only dropdown; fingerprints are never rendered
+  in the DOM, and there is no manual fingerprint field. Keys live in
+  `gnosis-keys/`; the last choice is stored in webview-local storage
+  (`ontopunk.gnosis.actor`) and actions are disabled when no human key exists.
+  After a signed Doubt the success notice and the last-doubt storage
+  (`ontopunk.gnosis.lastDoubt`) auto-fill **Doubt to resolve** (cleared on
+  successful resolution; the validation message tells a manual user to paste
+  the sha256 event id shown after Sign doubt). `buildDoubtParams`/
   `buildResolveParams` validate ids, `sha256:` handles, enums and text limits
   with the same limits as the Rust bridge; outcomes render a success notice
-  with event id/target, a violation banner or a blocked panel, and a
-  successful signed event refreshes state, inbox and keys.
+  with target, a violation banner or a blocked panel, and a successful signed
+  event refreshes state, inbox and keys.
 - `KnowledgeScreen` calls `knowledge_state`, `knowledge_inbox` and
   `knowledge_keys` through the bridge (loading, blocked, violation and
   unexpected-payload states use the existing panels). There is no key
@@ -477,12 +481,15 @@ from `onto knowledge graph --json` with `nodes`, `edges` and `impact`.
   - **Statement details**: a statement selector plus title, id, kind, state,
     affected chip, proof handle, evidence manifest handle and links in/out
     with clickable neighbour ids; links to `#/knowledge` for signing.
-  - **Sign a doubt**: quick-action panel on the selected node; shares the
-    gnosis-key selector and last-actor storage with the Knowledge tab, has
-    optional reason and undercut proof handle, validates with
-    `buildDoubtParams`, calls `knowledge_doubt`, shows the signed event id and
-    reloads `knowledge_graph` so the cascade lights up without leaving the map.
-  - **Legend**: state swatches and edge styles.
+  - **Sign a doubt**: quick-action panel on the selected node; uses the same
+    hidden label-only key selection and last-actor storage as the Knowledge
+    tab, has optional reason and undercut proof handle, validates with
+    `buildDoubtParams`, calls `knowledge_doubt`, stores the signed doubt for
+    prefilled Resolve, shows the target and reloads `knowledge_graph` so the
+    cascade lights up without leaving the map.
+  - **Legend**: state swatches, edge styles and the propagation direction
+    hint (a doubt propagates to statements derived from the doubted node, not
+    to its premises; doubt a premise to see the cascade).
 - The header shows `N statements · N links · N affected · N active doubts`,
   per-state count chips, Fit view and a Knowledge actions link. After a
   Doubt/Resolve in the Knowledge tab, `client.refresh()` reloads
@@ -686,8 +693,8 @@ Measured on the Windows development machine:
   gnosis v0.3); `tests/test_ui_fixtures.py` regenerates the
   committed fixtures and fails on drift.
 - Frontend (gnosis v0.3 branch): `npm test` (Vitest) 203 tests in 16 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 68.24 kB,
-  JS 637.47 kB / 194.72 kB gzip).
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 68.48 kB,
+  JS 638.67 kB / 195.10 kB gzip).
 - Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
   30 tests OK (9 unit + 21 integration, including the six gnosis bridge
   methods); `cargo check --manifest-path

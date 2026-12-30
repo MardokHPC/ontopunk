@@ -149,8 +149,9 @@ describe('knowledge graph payloads', () => {
       />,
     );
     expect(out).toContain('Sign a doubt');
-    expect(out).toContain('Signing key (gnosis-key)');
+    expect(out).toContain('Signing as');
     expect(out).toContain('demo human');
+    expect(out).not.toContain(fingerprint);
     expect(out).toContain('kp:claim:demo:premise');
     expect(out).toContain('knowledge-map-reason');
     expect(out).toContain('Sign doubt');

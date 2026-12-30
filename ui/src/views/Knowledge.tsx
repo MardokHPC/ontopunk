@@ -27,6 +27,12 @@ const HANDLE_RE = /^sha256:[0-9a-f]{64}$/;
 const KP_ID_RE = /^kp:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
 const MAX_EVENT_TEXT = 2000;
 export const ACTOR_STORAGE_KEY = 'ontopunk.gnosis.actor';
+export const LAST_DOUBT_STORAGE_KEY = 'ontopunk.gnosis.lastDoubt';
+
+export interface LastDoubt {
+  event: string;
+  target: string;
+}
 
 export function readStoredActor(): string {
   try {
@@ -47,9 +53,42 @@ export function storeActor(value: string): void {
   }
 }
 
-export function shortFingerprint(value: string): string {
-  if (value.length <= 22) return value;
-  return `${value.slice(0, 18)}...${value.slice(-6)}`;
+export function rememberLastDoubt(event: string, target: string): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(
+      LAST_DOUBT_STORAGE_KEY,
+      JSON.stringify({ event, target }),
+    );
+  } catch {
+    // Storage is optional; the same-tab state still prefills Resolve.
+  }
+}
+
+export function readLastDoubt(): LastDoubt | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(LAST_DOUBT_STORAGE_KEY);
+    if (raw === null) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const event = (parsed as Record<string, unknown>).event;
+    const target = (parsed as Record<string, unknown>).target;
+    if (typeof event !== 'string' || !HANDLE_RE.test(event)) return null;
+    if (typeof target !== 'string' || target.length === 0) return null;
+    return { event, target };
+  } catch {
+    return null;
+  }
+}
+
+export function clearLastDoubt(): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.removeItem(LAST_DOUBT_STORAGE_KEY);
+  } catch {
+    // Storage is optional.
+  }
 }
 
 function checkOptionalText(value: string, field: string): string | null {
@@ -100,7 +139,9 @@ export function buildResolveParams(values: {
   const doubtId = values.doubtId.trim();
   const actor = values.actor.trim();
   const evidence = values.evidence.trim();
-  if (!HANDLE_RE.test(doubtId)) errors.push('Doubt id must be a sha256: handle.');
+  if (!HANDLE_RE.test(doubtId)) {
+    errors.push('Doubt id must be the sha256: event id shown after Sign doubt.');
+  }
   if (!HANDLE_RE.test(actor)) errors.push('Actor must be a sha256: key fingerprint.');
   if (!['withdrawn', 'cleared', 'refuted'].includes(values.outcome)) {
     errors.push('Outcome must be withdrawn, cleared or refuted.');
@@ -375,13 +416,17 @@ export function KnowledgeActionsView({
     reason: '',
     proof: '',
   });
-  const [resolve, setResolve] = useState({
-    doubtId: '',
-    outcome: 'cleared',
-    basis: 'decision',
-    evidence: '',
-    note: '',
+  const [resolve, setResolve] = useState(() => {
+    const last = readLastDoubt();
+    return {
+      doubtId: last?.event ?? '',
+      outcome: 'cleared',
+      basis: 'decision',
+      evidence: '',
+      note: '',
+    };
   });
+  const [lastDoubt, setLastDoubt] = useState<LastDoubt | null>(() => readLastDoubt());
   const [doubtErrors, setDoubtErrors] = useState<string[]>([]);
   const [resolveErrors, setResolveErrors] = useState<string[]>([]);
   const [doubtOutcome, setDoubtOutcome] = useState<CallOutcome | null>(null);
@@ -391,6 +436,10 @@ export function KnowledgeActionsView({
   const effectiveActor = humanKeys.some((key) => key.fingerprint === actor)
     ? actor
     : (humanKeys[0]?.fingerprint ?? actor);
+  const selectedKeyIndex = Math.max(
+    0,
+    humanKeys.findIndex((key) => key.fingerprint === effectiveActor),
+  );
 
   const submitDoubt = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -402,7 +451,13 @@ export function KnowledgeActionsView({
     const outcome = await onDoubt(built.params);
     setPending(null);
     setDoubtOutcome(outcome);
-    if (outcome.kind === 'ok') onDone?.();
+    if (outcome.kind === 'ok' && isKnowledgeEventPayload(outcome.payload)) {
+      const signed = { event: outcome.payload.event, target: outcome.payload.target };
+      setLastDoubt(signed);
+      rememberLastDoubt(signed.event, signed.target);
+      setResolve((current) => ({ ...current, doubtId: signed.event }));
+      onDone?.();
+    }
   };
 
   const submitResolve = async (event: FormEvent<HTMLFormElement>) => {
@@ -415,7 +470,14 @@ export function KnowledgeActionsView({
     const outcome = await onResolve(built.params);
     setPending(null);
     setResolveOutcome(outcome);
-    if (outcome.kind === 'ok') onDone?.();
+    if (outcome.kind === 'ok') {
+      if (isKnowledgeEventPayload(outcome.payload)) {
+        clearLastDoubt();
+        setLastDoubt(null);
+        setResolve((current) => ({ ...current, doubtId: '' }));
+      }
+      onDone?.();
+    }
   };
 
   return (
@@ -426,44 +488,40 @@ export function KnowledgeActionsView({
           <h2>Doubt and resolve</h2>
         </div>
       </div>
-      <div className="knowledge-key-bar">
-        <div className="field">
-          <label className="field__label" htmlFor="knowledge-actor">
-            Signing key (gnosis-key)
-          </label>
-          {humanKeys.length > 0 ? (
+      <div className="knowledge-key-bar knowledge-key-bar--compact">
+        {humanKeys.length > 1 ? (
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-actor">
+              Signing key
+            </label>
             <select
               id="knowledge-actor"
               className="select"
-              value={effectiveActor}
-              onChange={(event) => onActorChange?.(event.target.value)}
+              value={String(selectedKeyIndex)}
+              onChange={(event) => {
+                const chosen = humanKeys[Number(event.target.value)];
+                if (chosen !== undefined) onActorChange?.(chosen.fingerprint);
+              }}
             >
-              {humanKeys.map((key) => (
-                <option key={key.fingerprint} value={key.fingerprint}>
-                  {key.label || key.role} — {shortFingerprint(key.fingerprint)}
+              {humanKeys.map((key, index) => (
+                <option key={key.fingerprint} value={String(index)}>
+                  {key.label || `Human key ${index + 1}`}
                 </option>
               ))}
             </select>
-          ) : (
-            <input
-              id="knowledge-actor"
-              className="input"
-              value={effectiveActor}
-              placeholder="sha256:..."
-              onChange={(event) => onActorChange?.(event.target.value)}
-            />
-          )}
-          {effectiveActor.length > 0 && (
-            <p className="field__hint">
-              <code>{effectiveActor}</code>
-            </p>
-          )}
-          {keysNote !== null && <p className="field__hint">{keysNote}</p>}
-        </div>
-        <p className="field__hint knowledge-key-bar__note">
-          Human keys are read from <code>gnosis-keys/</code> in the app config directory. The last
-          selected key is remembered in this window; seeds never leave the key file.
-        </p>
+          </div>
+        ) : humanKeys.length === 1 ? (
+          <p className="knowledge-signing-as">
+            Signing as <strong>{humanKeys[0].label || 'human key'}</strong>
+          </p>
+        ) : (
+          <p className="field__hint">
+            {keysNote ?? 'No human signing key found in gnosis-keys/.'}
+          </p>
+        )}
+        {humanKeys.length > 1 && keysNote !== null && (
+          <p className="field__hint">{keysNote}</p>
+        )}
       </div>
       <div className="grid grid--two">
         <form className="stack" noValidate onSubmit={(event) => void submitDoubt(event)}>
@@ -510,7 +568,11 @@ export function KnowledgeActionsView({
               ))}
             </ul>
           )}
-          <button type="submit" className="btn btn--primary" disabled={pending !== null}>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={pending !== null || effectiveActor === ''}
+          >
             {pending === 'doubt' ? 'Signing doubt...' : 'Sign doubt'}
           </button>
           <ActionOutcome outcome={doubtOutcome} />
@@ -520,15 +582,20 @@ export function KnowledgeActionsView({
           <h3>Resolve a doubt</h3>
           <div className="field">
             <label className="field__label" htmlFor="knowledge-resolve-doubt">
-              Doubt event id
+              Doubt to resolve
             </label>
             <input
               id="knowledge-resolve-doubt"
               className="input"
               value={resolve.doubtId}
-              placeholder="sha256:..."
+              placeholder="Filled automatically after Sign doubt"
               onChange={(event) => setResolve({ ...resolve, doubtId: event.target.value })}
             />
+            {lastDoubt !== null && resolve.doubtId === lastDoubt.event && (
+              <p className="field__hint">
+                Last signed doubt for <code>{lastDoubt.target}</code> is prefilled.
+              </p>
+            )}
           </div>
           <div className="field">
             <label className="field__label" htmlFor="knowledge-resolve-outcome">
@@ -590,7 +657,11 @@ export function KnowledgeActionsView({
               ))}
             </ul>
           )}
-          <button type="submit" className="btn btn--primary" disabled={pending !== null}>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={pending !== null || effectiveActor === ''}
+          >
             {pending === 'resolve' ? 'Signing resolution...' : 'Sign resolution'}
           </button>
           <ActionOutcome outcome={resolveOutcome} />

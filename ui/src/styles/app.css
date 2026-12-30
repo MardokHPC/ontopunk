@@ -2210,6 +2210,22 @@ table.reg tbody tr.is-clickable:hover td {
   margin-bottom: var(--space-4);
 }
 
+.knowledge-key-bar--compact {
+  grid-template-columns: 1fr;
+  margin-bottom: var(--space-3);
+}
+
+.knowledge-signing-as {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.knowledge-signing-as strong {
+  color: var(--bone);
+}
+
 .knowledge-key-bar__note {
   margin: 0 0 var(--space-2);
 }

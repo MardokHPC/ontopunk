@@ -733,11 +733,13 @@ def _validate_proofs(statements, statement_digests, roots, proofs, objects, mani
     for proof_id, payload in proofs.items():
         sid = payload.get("subject")
         if not isinstance(sid, str) or sid not in statements:
-            continue
+            raise GnosisError("invalid proof %s: proof subject missing" % proof_id)
         try:
             nodes = check_proof(proof_id, set())
-        except (GnosisError, RecursionError):
-            continue
+        except GnosisError as exc:
+            raise GnosisError("invalid proof %s: %s" % (proof_id, exc))
+        except RecursionError:
+            raise GnosisError("invalid proof %s: proof too deep" % proof_id)
         proof_nodes[proof_id] = nodes
         valid_proofs[sid].append(proof_id)
     for sid in statements:

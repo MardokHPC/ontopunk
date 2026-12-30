@@ -313,6 +313,22 @@ class BundleVerificationTests(unittest.TestCase):
         with self.assertRaises(gnosis.GnosisError):
             gnosis_verify.verify_bundle(bundle, policy)
 
+    def test_invalid_proof_object_rejected(self):
+        bundle = read_vector("a.json")
+        objects = bundle["objects"]
+        for key, env in list(objects.items()):
+            if env["payload"].get("type") == "proof":
+                payload = copy.deepcopy(env["payload"])
+                payload["rule"] = "unknown"
+                del objects[key]
+                objects[gnosis.handle(gnosis.DOMAIN_PROOF, payload)] = {
+                    "payload": payload,
+                    "signatures": [],
+                }
+                break
+        with self.assertRaises(gnosis.GnosisError):
+            gnosis_verify.verify_bundle(bundle, self.policy)
+
     def test_text_selector_verified_against_evidence_blob(self):
         raw = b"exit=0\nartifact=gnosis-demo\n"
         import hashlib

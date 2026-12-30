@@ -642,11 +642,13 @@ def verify_bundle(bundle, policy):
     for pid, payload in proofs.items():
         sid = payload.get("subject")
         if not isinstance(sid, str) or sid not in statements:
-            continue
+            raise Invalid("invalid proof %s: proof subject missing" % pid)
         try:
             nodes = check_proof(pid, set())
-        except (Invalid, RecursionError):
-            continue
+        except Invalid as exc:
+            raise Invalid("invalid proof %s: %s" % (pid, exc))
+        except RecursionError:
+            raise Invalid("invalid proof %s: proof too deep" % pid)
         proof_nodes[pid] = nodes
         valid_proofs[sid].append(pid)
     for sid in statements:

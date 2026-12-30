@@ -583,8 +583,9 @@ Rules:
   `seal` events MAY be included for audit and are not required because bundle membership is the
   seal snapshot.
 - A bundle is valid only if every object digest, manifest digest, statement digest, event
-  signature, blob size/hash and proof is valid, and every statement has a proof or is clearly
-  listed as `proposed` (not admitted). The policy (trusted key fingerprints and roles, trusted
+  signature, blob size/hash and **every proof object present** is valid (an invalid proof
+  rejects the bundle, it is never silently ignored); a statement may appear without a proof as
+  `proposed` only if no proof object claims it. The policy (trusted key fingerprints and roles, trusted
   vocabulary packages) is supplied by the verifier outside the bundle; a bundle must never be
   trusted just because it names a key or vocabulary package. Policy entries carry the raw
   public key bytes and exactly one role per fingerprint, e.g.

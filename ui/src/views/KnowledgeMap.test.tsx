@@ -9,6 +9,7 @@ import {
 } from '../lib/envelopes';
 import {
   ImpactPanel,
+  KnowledgeMapDoubtPanel,
   KnowledgeMapLegend,
   NodeDetails,
 } from './KnowledgeMap';
@@ -123,5 +124,58 @@ describe('knowledge graph payloads', () => {
     expect(legend).toContain('derived_from');
     expect(legend).toContain('contradicts');
     expect(legend).toContain('supersedes');
+  });
+
+  it('renders the map doubt panel with the shared key selector', () => {
+    const fingerprint = keys.keys[0].fingerprint;
+    const out = renderToStaticMarkup(
+      <KnowledgeMapDoubtPanel
+        selectedId="kp:claim:demo:premise"
+        keys={keys.keys}
+        actor={fingerprint}
+        keysNote={null}
+        onActorChange={() => undefined}
+        onDoubt={() =>
+          Promise.resolve({
+            kind: 'blocked',
+            title: 'x',
+            message: 'x',
+            stderr: '',
+            hint: null,
+            exitCode: null,
+          })
+        }
+        onDone={() => undefined}
+      />,
+    );
+    expect(out).toContain('Sign a doubt');
+    expect(out).toContain('Signing key (gnosis-key)');
+    expect(out).toContain('demo human');
+    expect(out).toContain('kp:claim:demo:premise');
+    expect(out).toContain('knowledge-map-reason');
+    expect(out).toContain('Sign doubt');
+
+    const empty = renderToStaticMarkup(
+      <KnowledgeMapDoubtPanel
+        selectedId={null}
+        keys={[]}
+        actor=""
+        keysNote="No gnosis keys found in gnosis-keys/."
+        onActorChange={() => undefined}
+        onDoubt={() =>
+          Promise.resolve({
+            kind: 'blocked',
+            title: 'x',
+            message: 'x',
+            stderr: '',
+            hint: null,
+            exitCode: null,
+          })
+        }
+        onDone={() => undefined}
+      />,
+    );
+    expect(empty).toContain('Click a statement node');
+    expect(empty).toContain('No gnosis keys found');
   });
 });

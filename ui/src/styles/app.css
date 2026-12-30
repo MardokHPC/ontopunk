@@ -2682,6 +2682,15 @@ table.reg tbody tr.is-clickable:hover td {
   color: var(--bone);
 }
 
+.knowledge-doubt-target {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  word-break: break-all;
+}
+
 .knowledge-details__chips {
   display: flex;
   flex-wrap: wrap;

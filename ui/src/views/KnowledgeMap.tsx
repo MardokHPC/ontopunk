@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Background,
   Controls,
@@ -14,21 +14,32 @@ import { EmptyState } from '../components/EmptyState';
 import {
   BlockedOutcomePanel,
   BlockingErrorPanel,
+  InlineNotice,
   ViolationBanner,
 } from '../components/ErrorPanel';
 import { LoadingState } from '../components/LoadingState';
 import { StateShape } from '../components/StateShape';
 import {
+  isKnowledgeEventPayload,
   isKnowledgeGraphPayload,
+  isKnowledgeKeysPayload,
   type KnowledgeGraphPayload,
+  type KnowledgeKey,
   type KnowledgeState,
 } from '../lib/envelopes';
+import type { CallOutcome } from '../lib/results';
 import {
   buildKnowledgeGraph,
   knowledgeStateLabel,
   type KnowledgeFlowEdge,
   type KnowledgeFlowNode,
 } from '../graph/knowledgeGraph';
+import {
+  buildDoubtParams,
+  readStoredActor,
+  shortFingerprint,
+  storeActor,
+} from './Knowledge';
 import { routeHref } from '../routes';
 
 // Summary chips: the five states plus the separate affected qualifier.
@@ -258,6 +269,177 @@ export function NodeDetails({
   );
 }
 
+export interface KnowledgeMapDoubtProps {
+  selectedId: string | null;
+  keys: KnowledgeKey[];
+  actor: string;
+  keysNote: string | null;
+  onActorChange: (actor: string) => void;
+  onDoubt: (params: Record<string, unknown>) => Promise<CallOutcome>;
+  onDone: () => void;
+}
+
+function MapDoubtOutcome({ outcome }: { outcome: CallOutcome | null }) {
+  if (outcome === null) return null;
+  if (outcome.kind === 'ok') {
+    if (isKnowledgeEventPayload(outcome.payload)) {
+      return (
+        <InlineNotice tone="success" title="Doubt signed from the map">
+          <code>{outcome.payload.type}</code> {outcome.payload.event}{' '}
+          {outcome.payload.created ? 'created' : 'already present'} for{' '}
+          <code>{outcome.payload.target}</code>. Resolve it in{' '}
+          <a href={routeHref({ name: 'knowledge' })}>Knowledge</a>.
+        </InlineNotice>
+      );
+    }
+    return null;
+  }
+  if (outcome.kind === 'violation') {
+    return (
+      <ViolationBanner
+        title="Doubt rejected"
+        message={outcome.message}
+        stderr={outcome.stderr}
+      />
+    );
+  }
+  return <BlockedOutcomePanel outcome={outcome} />;
+}
+
+export function KnowledgeMapDoubtPanel({
+  selectedId,
+  keys,
+  actor,
+  keysNote,
+  onActorChange,
+  onDoubt,
+  onDone,
+}: KnowledgeMapDoubtProps) {
+  const [reason, setReason] = useState('');
+  const [proof, setProof] = useState('');
+  const [errors, setErrors] = useState<string[]>([]);
+  const [outcome, setOutcome] = useState<CallOutcome | null>(null);
+  const [pending, setPending] = useState(false);
+  const humanKeys = keys.filter((key) => key.role === 'human');
+  const effectiveActor = humanKeys.some((key) => key.fingerprint === actor)
+    ? actor
+    : (humanKeys[0]?.fingerprint ?? actor);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const built = buildDoubtParams({
+      target: selectedId ?? '',
+      actor: effectiveActor,
+      reason,
+      proof,
+    });
+    setErrors(built.errors);
+    setOutcome(null);
+    if (built.params === undefined) return;
+    setPending(true);
+    const result = await onDoubt(built.params);
+    setPending(false);
+    setOutcome(result);
+    if (result.kind === 'ok') {
+      setReason('');
+      setProof('');
+      onDone();
+    }
+  };
+
+  return (
+    <section className="panel" aria-label="Sign a doubt from the map">
+      <div className="panel__head">
+        <div>
+          <p className="eyebrow">Quick action</p>
+          <h2>Sign a doubt</h2>
+        </div>
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor="knowledge-map-actor">
+          Signing key (gnosis-key)
+        </label>
+        {humanKeys.length > 0 ? (
+          <select
+            id="knowledge-map-actor"
+            className="select"
+            value={effectiveActor}
+            onChange={(event) => onActorChange(event.target.value)}
+          >
+            {humanKeys.map((key) => (
+              <option key={key.fingerprint} value={key.fingerprint}>
+                {key.label || key.role} — {shortFingerprint(key.fingerprint)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            id="knowledge-map-actor"
+            className="input"
+            value={effectiveActor}
+            placeholder="sha256:..."
+            onChange={(event) => onActorChange(event.target.value)}
+          />
+        )}
+        {effectiveActor.length > 0 && (
+          <p className="field__hint">
+            <code>{effectiveActor}</code>
+          </p>
+        )}
+        {keysNote !== null && <p className="field__hint">{keysNote}</p>}
+      </div>
+      {selectedId === null ? (
+        <p className="field__hint">
+          Click a statement node or choose it in Statement details to doubt it from the map.
+        </p>
+      ) : (
+        <form className="stack stack--tight" noValidate onSubmit={(event) => void submit(event)}>
+          <div className="field">
+            <span className="field__label">Statement target</span>
+            <p className="knowledge-doubt-target">
+              <code>{selectedId}</code>
+            </p>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-map-reason">
+              Reason (optional)
+            </label>
+            <input
+              id="knowledge-map-reason"
+              className="input"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-map-proof">
+              Undercut proof handle (optional)
+            </label>
+            <input
+              id="knowledge-map-proof"
+              className="input"
+              value={proof}
+              placeholder="sha256:..."
+              onChange={(event) => setProof(event.target.value)}
+            />
+          </div>
+          {errors.length > 0 && (
+            <ul className="field__error" role="alert">
+              {errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+          <button type="submit" className="btn btn--primary" disabled={pending}>
+            {pending ? 'Signing doubt...' : 'Sign doubt'}
+          </button>
+          <MapDoubtOutcome outcome={outcome} />
+        </form>
+      )}
+    </section>
+  );
+}
+
 export function KnowledgeMapLegend() {
   return (
     <section className="panel" aria-label="Knowledge map legend">
@@ -344,10 +526,22 @@ export function KnowledgeMapBoard({
   payload,
   selectedId,
   onSelect,
+  keys,
+  actor,
+  keysNote,
+  onActorChange,
+  onDoubt,
+  onDone,
 }: {
   payload: KnowledgeGraphPayload;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  keys: KnowledgeKey[];
+  actor: string;
+  keysNote: string | null;
+  onActorChange: (actor: string) => void;
+  onDoubt: (params: Record<string, unknown>) => Promise<CallOutcome>;
+  onDone: () => void;
 }) {
   const [instance, setInstance] = useState<ReactFlowInstance<KnowledgeFlowNode, KnowledgeFlowEdge> | null>(
     null,
@@ -426,6 +620,15 @@ export function KnowledgeMapBoard({
       <aside className="graph-side knowledge-map-side">
         <ImpactPanel payload={payload} selectedId={selectedId} onSelect={onSelect} />
         <NodeDetails payload={payload} selectedId={selectedId} onSelect={onSelect} />
+        <KnowledgeMapDoubtPanel
+          selectedId={selectedId}
+          keys={keys}
+          actor={actor}
+          keysNote={keysNote}
+          onActorChange={onActorChange}
+          onDoubt={onDoubt}
+          onDone={onDone}
+        />
         <KnowledgeMapLegend />
       </aside>
     </div>
@@ -438,7 +641,50 @@ export function KnowledgeMapScreen() {
     client.refreshKey,
     client.repo,
   ]);
+  const keysOutcome = useOutcome(() => client.call('knowledge_keys'), [
+    client.refreshKey,
+    client.repo,
+  ]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [storedActor, setStoredActor] = useState<string>(() => readStoredActor());
+
+  const keysPayload =
+    keysOutcome.outcome !== null &&
+    keysOutcome.outcome.kind === 'ok' &&
+    isKnowledgeKeysPayload(keysOutcome.outcome.payload)
+      ? keysOutcome.outcome.payload
+      : null;
+  const keys = keysPayload?.keys ?? [];
+  const humanKeys = keys.filter((key) => key.role === 'human');
+  const currentActor = humanKeys.some((key) => key.fingerprint === storedActor)
+    ? storedActor
+    : (humanKeys[0]?.fingerprint ?? storedActor);
+
+  useEffect(() => {
+    if (keysPayload === null) return;
+    const humans = keysPayload.keys.filter((key) => key.role === 'human');
+    if (humans.length === 0) return;
+    if (humans.some((key) => key.fingerprint === storedActor)) return;
+    const next = humans[0].fingerprint;
+    setStoredActor(next);
+    storeActor(next);
+  }, [keysPayload, storedActor]);
+
+  let keysNote: string | null = null;
+  if (keysOutcome.outcome === null) {
+    keysNote = 'Loading local gnosis keys...';
+  } else if (keysOutcome.outcome.kind === 'blocked') {
+    keysNote = keysOutcome.outcome.message;
+  } else if (keysOutcome.outcome.kind === 'violation') {
+    keysNote = keysOutcome.outcome.message;
+  } else if (keysPayload === null) {
+    keysNote = 'The knowledge keys call returned an unexpected payload.';
+  } else if (humanKeys.length === 0) {
+    keysNote =
+      keys.length === 0
+        ? 'No gnosis keys found in gnosis-keys/.'
+        : 'No human key in gnosis-keys/ (only non-human roles exist).';
+  }
 
   if (state.outcome === null) {
     return <LoadingState label="Running onto knowledge graph..." />;
@@ -499,7 +745,24 @@ export function KnowledgeMapScreen() {
           </p>
         </div>
       </div>
-      <KnowledgeMapBoard payload={payload} selectedId={selectedId} onSelect={setSelectedId} />
+      <KnowledgeMapBoard
+        payload={payload}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        keys={keys}
+        actor={currentActor}
+        keysNote={keysNote}
+        onActorChange={(next) => {
+          setStoredActor(next);
+          storeActor(next);
+        }}
+        onDoubt={(params) => client.call('knowledge_doubt', params)}
+        onDone={() => {
+          state.reload();
+          keysOutcome.reload();
+          client.refresh();
+        }}
+      />
     </div>
   );
 }

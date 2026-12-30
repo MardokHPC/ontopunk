@@ -203,9 +203,9 @@ they drift.
   `ontopunk.knowledge_state/1`, `ontopunk.knowledge_inbox/1`,
   `ontopunk.knowledge_graph/1`, `ontopunk.knowledge_keys/1` and
   `ontopunk.knowledge_event/1`.
-- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 202 tests in 16 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 68.08 kB,
-  JS 633.25 kB (194.10 kB gzip).
+- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 203 tests in 16 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 68.24 kB,
+  JS 637.47 kB (194.72 kB gzip).
 - Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
   30 tests OK (9 unit + 21 integration, including the six gnosis bridge
   methods); `cargo check --manifest-path
@@ -477,6 +477,11 @@ from `onto knowledge graph --json` with `nodes`, `edges` and `impact`.
   - **Statement details**: a statement selector plus title, id, kind, state,
     affected chip, proof handle, evidence manifest handle and links in/out
     with clickable neighbour ids; links to `#/knowledge` for signing.
+  - **Sign a doubt**: quick-action panel on the selected node; shares the
+    gnosis-key selector and last-actor storage with the Knowledge tab, has
+    optional reason and undercut proof handle, validates with
+    `buildDoubtParams`, calls `knowledge_doubt`, shows the signed event id and
+    reloads `knowledge_graph` so the cascade lights up without leaving the map.
   - **Legend**: state swatches and edge styles.
 - The header shows `N statements · N links · N affected · N active doubts`,
   per-state count chips, Fit view and a Knowledge actions link. After a
@@ -485,8 +490,9 @@ from `onto knowledge graph --json` with `nodes`, `edges` and `impact`.
 - Tests: `ui/src/graph/knowledgeGraph.test.ts` (layout ranks, deterministic
   model, node classes/shapes, edge tones/animations, labels);
   `ui/src/views/KnowledgeMap.test.tsx` (graph/keys guards, impact panel,
-  inspector, legend SSR); `routes.test.ts`; `results.test.ts`. No visual
-  sign-off or screenshot for the Knowledge map yet.
+  inspector, sign-doubt panel, legend SSR); `routes.test.ts`;
+  `results.test.ts`. No visual sign-off or screenshot for the Knowledge map
+  yet.
 
 ## CLI bridge (`ui/src-tauri/src/onto.rs`)
 
@@ -679,9 +685,9 @@ Measured on the Windows development machine:
   symlink creation without privilege on Windows; 513 at 2.1.1, 55 added for
   gnosis v0.3); `tests/test_ui_fixtures.py` regenerates the
   committed fixtures and fails on drift.
-- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 202 tests in 16 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 68.08 kB,
-  JS 633.25 kB / 194.10 kB gzip).
+- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 203 tests in 16 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 68.24 kB,
+  JS 637.47 kB / 194.72 kB gzip).
 - Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
   30 tests OK (9 unit + 21 integration, including the six gnosis bridge
   methods); `cargo check --manifest-path

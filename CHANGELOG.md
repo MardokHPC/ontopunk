@@ -21,7 +21,31 @@ released on 2026-12-30 (tag `v2.2.0` on a commit with green CI, and the GitHub
 release "ontopunk v2.2.0" with the unsigned Windows NSIS installer
 `ontopunk_2.2.0_x64-setup.exe` as an asset). It adds the optional gnosis v0.3
 knowledge layer, the `onto knowledge` commands and the desktop Knowledge view
-and Knowledge map.
+and Knowledge map. Version `2.2.1` (2026-12-31) fixes repeated gnosis doubts
+after a resolution.
+
+## [2.2.1] - 2026-12-31
+
+Patch release: a Doubt signed again on the same statement after a resolution
+reopens it instead of being deduplicated as an already-closed event.
+
+### Fixed
+
+- Repeated gnosis Doubt after a resolution: `gnosis_service.doubt` (and
+  `onto knowledge doubt`) now signs the next round with an optional `nonce`
+  (integer >= 2) when the base doubt event is already closed by a resolution;
+  identical open doubts remain a no-op. The verifier accepts `nonce` only as
+  an integer >= 2. `onto knowledge state`, the Knowledge tab and the Knowledge
+  map now show `contested` again on the second Doubt.
+
+### Changed
+
+- Version `2.2.1` across `pyproject.toml`, `ontopunk/__init__.py`,
+  `ui/package.json` and its lockfile, `ui/src-tauri/Cargo.toml`, the
+  `ontopunk-desktop` `Cargo.lock` entry, `ui/src-tauri/tauri.conf.json` and the
+  version badge `assets/badges/version-2-2-1.svg` (replacing
+  `version-2-2-0.svg`); spec, docs, showcase entry 18 follow-up and tests
+  updated.
 
 ## [2.2.0] - 2026-12-30
 

@@ -50,10 +50,20 @@ unsigned Windows NSIS installer asset `ontopunk_2.2.0_x64-setup.exe`
 `d1574c02480db7dabbd62322d40d8401213b6c979f0fe42717eea3588eaa2227`), built by
 the CI `ui-bundle` job on the tagged commit.
 
+## Follow-up (2026-12-31, v2.2.1)
+
+Version 2.2.1 fixes the repeated-doubt dead end: after a Doubt on a statement
+was resolved, signing the same Doubt again produced the same deterministic
+event id, so the closed event was deduplicated and the state stayed justified.
+`gnosis_service.doubt` now detects a closed base event and signs the next round
+with an optional `nonce` (integer >= 2); identical open doubts remain a no-op
+and the verifier accepts `nonce` only as an integer >= 2. On the second Doubt
+the Knowledge tab and the Knowledge map show `contested`/cascade again.
+
 ## Verification
 
-- 568 Python `unittest` tests OK (1 skipped: symlink creation without
-  privilege on Windows; 55 added over 2.1.1).
+- 569 Python `unittest` tests OK (1 skipped: symlink creation without
+  privilege on Windows; 56 added over 2.1.1).
 - 204 Vitest tests in 16 files OK; `npm run typecheck` and Vite build OK
   (CSS 69.66 kB, JS 643.68 kB / 195.77 kB gzip).
 - 30 Rust tests OK (9 unit + 21 integration), `cargo check` OK.

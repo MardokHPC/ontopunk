@@ -1822,6 +1822,9 @@ Service functions: `knowledge_state(root, env=None)`,
 `knowledge_keys(env=None)`,
 `knowledge_doubt(root, target, actor, reason=None, proof=None, env=None)`,
 `knowledge_resolve(root, doubt_id, actor, outcome, basis, evidence=None, note=None, env=None)`.
-Every new event is validated against a trial bundle before it is appended; invalid
+Repeated doubt after a closed doubt: an identical open doubt is a no-op; when
+the base doubt event is already closed by a resolution, `onto knowledge doubt`
+signs the next round with an optional `nonce` (integer >= 2) so the same target
+can be doubted again. Every new event is validated against a trial bundle before it is appended; invalid
 events raise exit 1 and write nothing; missing keys/memory raise exit 2. Provenance
 states and argumentation semantics are documented in `spec/gnosis.md` (v0.3).

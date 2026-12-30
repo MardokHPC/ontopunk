@@ -198,8 +198,8 @@ they drift.
 
 ### Verification (measured)
 
-- Core: 568 `unittest` tests OK (Python 3.14.8, 1 skipped: symlink
-  creation without privilege on Windows; 513 at 2.1.1, 55 added for gnosis
+- Core: 569 `unittest` tests OK (Python 3.14.8, 1 skipped: symlink
+  creation without privilege on Windows; 513 at 2.1.1, 56 added for gnosis
   v0.3); `tests/test_ui_fixtures.py` proves the committed fixtures
   match regenerated core envelopes. The v2 core adds `ontopunk.inbox/1`,
   `ontopunk.revise/1`, `ontopunk.init/1` and `ontopunk.check/2` (F1/F2); 2.1.0
@@ -707,8 +707,8 @@ inbox visual sign-off was given on 2026-12-22. The v1 screenshots remain in
 
 Measured on the Windows development machine:
 
-- Core: `unittest` suite 568 tests OK (Python 3.14.8, 1 skipped:
-  symlink creation without privilege on Windows; 513 at 2.1.1, 55 added for
+- Core: `unittest` suite 569 tests OK (Python 3.14.8, 1 skipped:
+  symlink creation without privilege on Windows; 513 at 2.1.1, 56 added for
   gnosis v0.3); `tests/test_ui_fixtures.py` regenerates the
   committed fixtures and fails on drift.
 - Frontend (gnosis v0.3 branch): `npm test` (Vitest) 204 tests in 16 files OK;
@@ -758,4 +758,6 @@ Measured on the Windows development machine:
   assets carry the unsigned NSIS installer `ontopunk_2.2.0_x64-setup.exe`
   (1,339,865 bytes, from the CI `ui-bundle` artifact of the tagged run); it
   adds the gnosis v0.3 knowledge layer, the `onto knowledge` commands and the
-  desktop Knowledge view and Knowledge map.
+  desktop Knowledge view and Knowledge map. Version `2.2.1` (2026-12-31) fixes
+  repeated gnosis Doubt after a resolution (a new `nonce` round reopens the
+  statement).

@@ -410,7 +410,12 @@ Exact tracked locations:
 - Local staging: `.onto/` is ignored and non-authoritative. Proposals, local caches and a
   rebuildable derived index (for example SQLite from Python stdlib) MAY live there. A proposal
   without derivation never enters tracked history; deleting `.onto/` loses nothing authoritative.
-- Keys: user config outside the repository. Never in `memory/`, `.onto/`, bundles or git.
+- Keys: user config directory outside the repository, subdirectory `gnosis-keys/`. One canonical
+  JSON file `<fingerprint hex>.json` per key with fields `format: 1`, `alg: "ed25519"`, `role`,
+  `label`, `seed`, `public_key`, `fingerprint`; one key carries one role; POSIX mode 0600 for the
+  file and 0700 for the directory (Windows best effort), written atomically. Seeds never appear
+  in `memory/`, `.onto/`, bundles or git. Rotation creates a new key/fingerprint; revocation
+  removes the fingerprint from the verifier policy while old records keep their old attribution.
 
 Git is transport and audit. There is no database server and no external service.
 

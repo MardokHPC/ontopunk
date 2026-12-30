@@ -126,8 +126,15 @@ product read-only core: `ontopunk/core/gnosis.py`, `ontopunk/core/ed25519.py`,
 
 - **`quotes` binding:** owner chose (a), but the exact excerpt/selector binding is not designed
   yet; must be specified before `quotes` is used as a product proof edge (vectors do not use it).
-- **Key file format/perms/revocation:** directory chosen; exact file format and revocation
-  procedure belong to the write slice.
+- **Key file format (slice 3a, implemented):** user config dir `gnosis-keys/<fingerprint hex>.json`,
+  canonical JSON with `format`, `alg`, `role`, `label`, `seed`, `public_key`, `fingerprint`; one
+  key one role; atomic write, POSIX 0600/0700 (Windows best effort); `ONTOPUNK_CONFIG_DIR`
+  overrides the app config dir; tests use deterministic seeds; rotation = new fingerprint,
+  revocation = policy edit (old records keep attribution).
+- **Write primitives (slice 3a, implemented):** `gnosis_write.py` signs envelopes, writes
+  content-addressed objects with additive signatures under
+  `memory/.gnosis/objects/sha256/<aa>/<hex>.json`, appends deduplicated events to
+  `memory/.gnosis/events.jsonl`; no page writer or CLI yet.
 - **`supersedes`/`contradicts` edge:** `supersedes` wins over `contradicts` on the same pair;
   edge cases with chains of green superseders should get a dedicated test when the write engine
   lands.

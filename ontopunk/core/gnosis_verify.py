@@ -766,7 +766,7 @@ def _validate_events(raw_events, statements, statement_digests, policy, objects,
         _require(any(signature["key"] == actor for signature in env["signatures"]), "event actor does not sign")
         if event_type == "doubt":
             _require(
-                set(payload.keys()) <= {"type", "format", "actor", "target", "target_digest", "reason", "proof"},
+                set(payload.keys()) <= {"type", "format", "actor", "target", "target_digest", "reason", "proof", "nonce"},
                 "doubt keys",
             )
             _require(
@@ -780,6 +780,13 @@ def _validate_events(raw_events, statements, statement_digests, policy, objects,
             )
             if "reason" in payload:
                 _require(isinstance(payload["reason"], str), "doubt reason")
+            if "nonce" in payload:
+                _require(
+                    isinstance(payload["nonce"], int)
+                    and not isinstance(payload["nonce"], bool)
+                    and payload["nonce"] >= 2,
+                    "doubt nonce",
+                )
             if "proof" in payload:
                 proof_ref = payload["proof"]
                 _require(isinstance(proof_ref, str) and HANDLE.match(proof_ref), "undercut proof handle")

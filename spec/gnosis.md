@@ -469,9 +469,12 @@ key MUST equal `actor`.
   `{"type":"seal","format":1,"actor":"sha256:...","object":"sha256:...","object_type":"root"|"proof"|"vocab"|"statement"|"manifest"|"blob"}`.
   Signed by a policy-admitted key. Objects/stamp references not sealed are staging only.
 - **`doubt`** — human attack; requires no proof:
-  `{"type":"doubt","format":1,"actor":"sha256:...","target":"kp:...","target_digest":"sha256:...","reason":"optional text","proof":"optional undercut proof id"}`.
+  `{"type":"doubt","format":1,"actor":"sha256:...","target":"kp:...","target_digest":"sha256:...","reason":"optional text","proof":"optional undercut proof id","nonce":2}`.
   Signed by a key with role `human`; `target` must exist and `target_digest` bind its current
-  statement digest. A normal doubt attacks every proof argument whose tree contains `target`
+  statement digest. Optional `nonce` (integer >= 2) distinguishes a repeated doubt after a prior
+  doubt on the same target was closed by a resolution: identical open doubts remain a no-op, and
+  `onto knowledge doubt` adds the next nonce automatically when the base event is already closed.
+  A normal doubt attacks every proof argument whose tree contains `target`
   (undermining/rebutting the dependent argument). With optional `proof` (a `sha256:` handle in
   objects), the doubt is an **undercut** of that rule application: the target proof MUST be a
   `rule` proof whose rule is `defeasible`, and its `subject`/`subject_digest` must equal

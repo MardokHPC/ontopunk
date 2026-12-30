@@ -123,6 +123,51 @@ class ServiceTests(unittest.TestCase):
         ).read_bytes().splitlines()
         self.assertEqual(len(lines), 2)
 
+    def test_doubt_again_after_resolution_reopens_the_node(self):
+        env = self.make_env()
+        root, _sealer, human = self.make_workspace(env)
+        first = gnosis_service.doubt(
+            root, "kp:claim:demo:cited", human["fingerprint"], env=env
+        )
+        self.assertTrue(first["created"])
+        gnosis_service.resolve(
+            root,
+            first["event"],
+            human["fingerprint"],
+            "cleared",
+            "decision",
+            env=env,
+        )
+        self.assertEqual(
+            gnosis_service.state(root, env=env)["states"]["kp:claim:demo:cited"],
+            "justified",
+        )
+        again = gnosis_service.doubt(
+            root, "kp:claim:demo:cited", human["fingerprint"], env=env
+        )
+        self.assertTrue(again["created"])
+        self.assertNotEqual(again["event"], first["event"])
+        self.assertEqual(
+            gnosis_service.state(root, env=env)["states"]["kp:claim:demo:cited"],
+            "contested",
+        )
+        duplicate = gnosis_service.doubt(
+            root, "kp:claim:demo:cited", human["fingerprint"], env=env
+        )
+        self.assertFalse(duplicate["created"])
+        self.assertEqual(duplicate["event"], again["event"])
+        lines = (
+            Path(root) / "memory" / ".gnosis" / "events.jsonl"
+        ).read_bytes().splitlines()
+        self.assertEqual(len(lines), 3)
+        events = [
+            __import__("json").loads(line)["payload"] for line in lines
+        ]
+        self.assertEqual(
+            [event.get("nonce") for event in events if event["type"] == "doubt"],
+            [None, 2],
+        )
+
     def test_invalid_events_rejected_without_writes(self):
         env = self.make_env()
         root, sealer, human = self.make_workspace(env)

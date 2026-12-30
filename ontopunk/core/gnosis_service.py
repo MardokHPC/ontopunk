@@ -182,13 +182,27 @@ def _append_validated(root_path, bundle, policy, envelope):
     return gnosis_write.append_event(root_path, envelope)
 
 
+def _event_id(payload):
+    return gnosis.handle(gnosis.payload_domain(payload), payload)
+
+
+def _doubt_closed(event_id, events):
+    outcomes = {
+        event["payload"]["outcome"]
+        for event in events
+        if event["payload"].get("type") == "resolution"
+        and event["payload"].get("doubt") == event_id
+    }
+    return len(outcomes) == 1
+
+
 def doubt(root, target, actor, reason=None, proof=None, env=None):
     """Append a signed human doubt (optionally an undercut of a defeasible proof)."""
     root_path, policy, bundle = _prepare(root, env)
     if target not in bundle["statements"]:
         raise _cannot_judge("unknown statement: %s" % target)
     seed = _human_seed(actor, env)
-    payload = {
+    base_payload = {
         "type": "doubt",
         "format": 1,
         "actor": actor,
@@ -200,11 +214,20 @@ def doubt(root, target, actor, reason=None, proof=None, env=None):
     if reason is not None:
         if not isinstance(reason, str):
             raise _violation("doubt reason must be a string")
-        payload["reason"] = reason
+        base_payload["reason"] = reason
     if proof is not None:
         if not isinstance(proof, str) or gnosis.HANDLE.match(proof) is None:
             raise _violation("undercut proof handle is invalid")
-        payload["proof"] = proof
+        base_payload["proof"] = proof
+    existing = {_event_id(event["payload"]) for event in bundle["events"]}
+    payload = dict(base_payload)
+    nonce = 2
+    while _event_id(payload) in existing and _doubt_closed(_event_id(payload), bundle["events"]):
+        if nonce > 1000000:
+            raise _violation("too many doubt rounds")
+        payload = dict(base_payload)
+        payload["nonce"] = nonce
+        nonce += 1
     envelope = gnosis_write.sign_envelope(payload, seed)
     result = _append_validated(root_path, bundle, policy, envelope)
     return dict(result, type="doubt", target=target)

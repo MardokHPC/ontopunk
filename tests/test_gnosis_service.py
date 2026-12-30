@@ -229,6 +229,42 @@ class ServiceTests(unittest.TestCase):
             __import__("json").loads(resolved.out)["type"], "resolution"
         )
 
+    def test_knowledge_inbox_separate_from_anchor_n(self):
+        env = self.make_env()
+        root, _sealer, human = self.make_workspace(env)
+        empty = gnosis_service.inbox(root, env=env)
+        self.assertEqual(empty["counts"]["total"], 0)
+        doubt = gnosis_service.doubt(
+            root, "kp:claim:demo:cited", human["fingerprint"], env=env
+        )
+        result = gnosis_service.inbox(root, env=env)
+        self.assertEqual(
+            result["counts"],
+            {"contested": 1, "refuted": 0, "affected": 0, "proposed": 0, "total": 1},
+        )
+        self.assertEqual(
+            result["sections"]["contested"], ["kp:claim:demo:cited"]
+        )
+        cli_env = {"ONTOPUNK_CONFIG_DIR": env["ONTOPUNK_CONFIG_DIR"]}
+        cli = support.run_cli(
+            ["knowledge", "inbox", "--json"], root, env=cli_env
+        )
+        self.assertEqual(cli.code, 0, cli.err)
+        payload = __import__("json").loads(cli.out)
+        self.assertEqual(payload["schema"], "ontopunk.knowledge_inbox/1")
+        self.assertEqual(payload["counts"]["total"], 1)
+        gnosis_service.resolve(
+            root,
+            doubt["event"],
+            human["fingerprint"],
+            "cleared",
+            "decision",
+            env=env,
+        )
+        self.assertEqual(
+            gnosis_service.inbox(root, env=env)["counts"]["total"], 0
+        )
+
     def test_missing_keys_or_memory(self):
         env = self.make_env()
         root = support.make_temp_repo(self, {"memory/README.md": "# memory\n"})

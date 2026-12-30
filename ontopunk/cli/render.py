@@ -516,3 +516,26 @@ def render_knowledge_event(payload):
         state,
         payload["target"],
     )
+
+
+def render_knowledge_inbox(payload):
+    counts = payload["counts"]
+    lines = [
+        "knowledge inbox: %d (contested %d, refuted %d, affected %d, proposed %d)"
+        % (
+            counts["total"],
+            counts["contested"],
+            counts["refuted"],
+            counts["affected"],
+            counts["proposed"],
+        )
+    ]
+    for key in ("contested", "refuted", "affected", "proposed"):
+        items = payload["sections"][key]
+        if not items:
+            lines.append("%s: none" % key)
+            continue
+        lines.append("%s:" % key)
+        for sid in items:
+            lines.append("  " + sid)
+    return "\n".join(lines) + "\n"

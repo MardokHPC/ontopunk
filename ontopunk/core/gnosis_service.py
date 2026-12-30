@@ -69,6 +69,21 @@ def state(root, env=None):
         raise _violation(exc)
 
 
+def inbox(root, env=None):
+    """Return gnosis attention sections (contested/refuted/affected/proposed) and counts."""
+    result = state(root, env=env)
+    sections = {"contested": [], "refuted": [], "affected": [], "proposed": []}
+    affected = set(result["affected"])
+    for sid, value in sorted(result["states"].items()):
+        if value in ("contested", "refuted", "proposed"):
+            sections[value].append(sid)
+        elif sid in affected:
+            sections["affected"].append(sid)
+    counts = {key: len(items) for key, items in sections.items()}
+    counts["total"] = sum(counts.values())
+    return {"counts": counts, "sections": sections}
+
+
 def _human_seed(actor, env):
     record = gnosis_keys.load_key(actor, env)
     if record["role"] != "human":

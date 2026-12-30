@@ -95,6 +95,12 @@ def build_parser():
     p_knowledge_state.add_argument(
         "--json", action="store_true", default=argparse.SUPPRESS, help="print the JSON envelope"
     )
+    p_knowledge_inbox = knowledge_commands.add_parser(
+        "inbox", help="show gnosis contested/refuted/affected/proposed attention lists"
+    )
+    p_knowledge_inbox.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS, help="print the JSON envelope"
+    )
     p_knowledge_doubt = knowledge_commands.add_parser(
         "doubt", help="sign and append a human doubt on a statement"
     )
@@ -415,12 +421,16 @@ def _dispatch(args):
                 evidence=args.evidence,
                 note=args.note,
             )
+        elif args.knowledge_command == "inbox":
+            payload = service.knowledge_inbox(root)
         else:
             payload = service.knowledge_state(root)
         if args.json:
             sys.stdout.write(render.dump_json(payload))
         elif command == "knowledge" and args.knowledge_command in ("doubt", "resolve"):
             sys.stdout.write(render.render_knowledge_event(payload))
+        elif command == "knowledge" and args.knowledge_command == "inbox":
+            sys.stdout.write(render.render_knowledge_inbox(payload))
         else:
             sys.stdout.write(render.render_knowledge_state(payload))
         return 0

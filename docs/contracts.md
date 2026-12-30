@@ -1757,3 +1757,46 @@ A page whose status is missing or invalid still gets stamp format validation
 `invalid certified_commit`) but not the certified-only findings. Text mode
 renders every finding as `path:line: message`; `lint` lists them sorted by
 `(path, line, message)`.
+
+## gnosis knowledge commands (v0.3)
+
+Read-only state and signed human events over `memory/<domain>/<slug>.md`
+knowledge pages, `.evidence/` manifests and `memory/.gnosis/` objects/events.
+Anchor pages (`kind` absent) and the existing inbox N are unchanged; chat stays
+at its six commands. The local verifier policy is built from `gnosis-keys`
+plus workspace vocabulary packages signed by a local `vocab` key.
+
+| Command | Envelope | Behaviour |
+|---|---|---|
+| `onto knowledge state [--json]` | `ontopunk.knowledge_state/1` | Verify the workspace and return `states`, `affected`, `proofs`, `impact` (read-only). |
+| `onto knowledge inbox [--json]` | `ontopunk.knowledge_inbox/1` | Separate gnosis attention lists: `contested`, `refuted`, `affected`, `proposed`, with counts and `total`; it does not change `ontopunk.inbox/1` or its N. |
+| `onto knowledge doubt <kp-id> --actor <fingerprint> [--reason TEXT] [--proof PROOF_ID] [--json]` | `ontopunk.knowledge_event/1` | Sign a human doubt (human role key) and append it; `--proof` undercuts a defeasible rule proof. |
+| `onto knowledge resolve <doubt-id> --actor <fingerprint> --outcome withdrawn\|cleared\|refuted --basis withdrawal\|decision\|evidence [--evidence HANDLE] [--note TEXT] [--json]` | `ontopunk.knowledge_event/1` | Sign a resolution node and append it; `withdrawal` must match the doubt author; `evidence` basis requires an existing object handle. |
+
+```json
+{"schema": "ontopunk.knowledge_state/1",
+ "states": {"kp:claim:demo:cited": "justified"},
+ "affected": [],
+ "proofs": {"kp:claim:demo:cited": "proof:sha256:..."},
+ "impact": {}}
+```
+
+```json
+{"schema": "ontopunk.knowledge_inbox/1",
+ "counts": {"contested": 0, "refuted": 0, "affected": 0, "proposed": 0, "total": 0},
+ "sections": {"contested": [], "refuted": [], "affected": [], "proposed": []}}
+```
+
+```json
+{"schema": "ontopunk.knowledge_event/1",
+ "type": "doubt", "event": "sha256:...", "created": true,
+ "target": "kp:claim:demo:cited"}
+```
+
+Service functions: `knowledge_state(root, env=None)`,
+`knowledge_inbox(root, env=None)`,
+`knowledge_doubt(root, target, actor, reason=None, proof=None, env=None)`,
+`knowledge_resolve(root, doubt_id, actor, outcome, basis, evidence=None, note=None, env=None)`.
+Every new event is validated against a trial bundle before it is appended; invalid
+events raise exit 1 and write nothing; missing keys/memory raise exit 2. Provenance
+states and argumentation semantics are documented in `spec/gnosis.md` (v0.3).

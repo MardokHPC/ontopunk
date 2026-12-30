@@ -486,6 +486,22 @@ SCHEMAS = {
         "created": BOOL,
         "target": STR,
     },
+    "ontopunk.knowledge_inbox/1": {
+        "schema": ("const", "ontopunk.knowledge_inbox/1"),
+        "counts": {
+            "contested": INT,
+            "refuted": INT,
+            "affected": INT,
+            "proposed": INT,
+            "total": INT,
+        },
+        "sections": {
+            "contested": [STR],
+            "refuted": [STR],
+            "affected": [STR],
+            "proposed": [STR],
+        },
+    },
     "ontopunk.error/1": {
         "schema": ("const", "ontopunk.error/1"),
         "category": ENUM("violation", "cannot-judge"),
@@ -616,6 +632,7 @@ class ContractRegistryTests(unittest.TestCase):
             jsonfmt.SCHEMA_REPOS_CHANGE,
             jsonfmt.SCHEMA_KNOWLEDGE_STATE,
             jsonfmt.SCHEMA_KNOWLEDGE_EVENT,
+            jsonfmt.SCHEMA_KNOWLEDGE_INBOX,
             jsonfmt.SCHEMA_NOTE,
             jsonfmt.SCHEMA_CERTIFY,
             jsonfmt.SCHEMA_DISCARD,
@@ -647,6 +664,7 @@ class ContractRegistryTests(unittest.TestCase):
                 "ontopunk.repos_change/1",
                 "ontopunk.knowledge_state/1",
                 "ontopunk.knowledge_event/1",
+                "ontopunk.knowledge_inbox/1",
                 "ontopunk.note/1",
                 "ontopunk.certify/1",
                 "ontopunk.discard/1",

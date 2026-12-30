@@ -1624,3 +1624,11 @@ def knowledge_resolve(
     return jsonfmt.knowledge_event(
         "resolution", result["event"], result["created"], result["target"]
     )
+
+
+def knowledge_inbox(root, env=None):
+    """Return the ontopunk.knowledge_inbox/1 envelope (separate from anchor inbox N)."""
+    from . import gnosis_service
+
+    result = gnosis_service.inbox(root, env=env)
+    return jsonfmt.knowledge_inbox(result["counts"], result["sections"])

@@ -36,9 +36,13 @@ import {
 } from '../graph/knowledgeGraph';
 import {
   buildDoubtParams,
+  buildResolveParams,
+  clearLastDoubt,
+  readLastDoubt,
   readStoredActor,
   rememberLastDoubt,
   storeActor,
+  type LastDoubt,
 } from './Knowledge';
 import { routeHref } from '../routes';
 
@@ -450,6 +454,219 @@ export function KnowledgeMapDoubtPanel({
   );
 }
 
+export interface KnowledgeMapResolveProps {
+  lastDoubt: LastDoubt | null;
+  keys: KnowledgeKey[];
+  actor: string;
+  keysNote: string | null;
+  onActorChange: (actor: string) => void;
+  onResolve: (params: Record<string, unknown>) => Promise<CallOutcome>;
+  onDone: () => void;
+}
+
+function MapResolveOutcome({ outcome }: { outcome: CallOutcome | null }) {
+  if (outcome === null) return null;
+  if (outcome.kind === 'ok') {
+    if (isKnowledgeEventPayload(outcome.payload)) {
+      return (
+        <InlineNotice tone="success" title="Resolution signed from the map">
+          <code>{outcome.payload.type}</code> for <code>{outcome.payload.target}</code>{' '}
+          {outcome.payload.created ? 'created' : 'already present'}.
+        </InlineNotice>
+      );
+    }
+    return null;
+  }
+  if (outcome.kind === 'violation') {
+    return (
+      <ViolationBanner
+        title="Resolution rejected"
+        message={outcome.message}
+        stderr={outcome.stderr}
+      />
+    );
+  }
+  return <BlockedOutcomePanel outcome={outcome} />;
+}
+
+export function KnowledgeMapResolvePanel({
+  lastDoubt,
+  keys,
+  actor,
+  keysNote,
+  onActorChange,
+  onResolve,
+  onDone,
+}: KnowledgeMapResolveProps) {
+  const [outcomeChoice, setOutcomeChoice] = useState('cleared');
+  const [basis, setBasis] = useState('decision');
+  const [evidence, setEvidence] = useState('');
+  const [note, setNote] = useState('');
+  const [errors, setErrors] = useState<string[]>([]);
+  const [outcome, setOutcome] = useState<CallOutcome | null>(null);
+  const [pending, setPending] = useState(false);
+  const humanKeys = keys.filter((key) => key.role === 'human');
+  const effectiveActor = humanKeys.some((key) => key.fingerprint === actor)
+    ? actor
+    : (humanKeys[0]?.fingerprint ?? actor);
+  const selectedKeyIndex = Math.max(
+    0,
+    humanKeys.findIndex((key) => key.fingerprint === effectiveActor),
+  );
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (lastDoubt === null) return;
+    const built = buildResolveParams({
+      doubtId: lastDoubt.event,
+      actor: effectiveActor,
+      outcome: outcomeChoice,
+      basis,
+      evidence,
+      note,
+    });
+    setErrors(built.errors);
+    setOutcome(null);
+    if (built.params === undefined) return;
+    setPending(true);
+    const result = await onResolve(built.params);
+    setPending(false);
+    setOutcome(result);
+    if (result.kind === 'ok') {
+      clearLastDoubt();
+      setEvidence('');
+      setNote('');
+      onDone();
+    }
+  };
+
+  return (
+    <section className="panel" aria-label="Resolve a doubt from the map">
+      <div className="panel__head">
+        <div>
+          <p className="eyebrow">Quick action</p>
+          <h2>Resolve a doubt</h2>
+        </div>
+      </div>
+      <div className="knowledge-key-bar knowledge-key-bar--compact">
+        {humanKeys.length > 1 ? (
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-map-resolve-actor">
+              Signing key
+            </label>
+            <select
+              id="knowledge-map-resolve-actor"
+              className="select"
+              value={String(selectedKeyIndex)}
+              onChange={(event) => {
+                const chosen = humanKeys[Number(event.target.value)];
+                if (chosen !== undefined) onActorChange(chosen.fingerprint);
+              }}
+            >
+              {humanKeys.map((key, index) => (
+                <option key={key.fingerprint} value={String(index)}>
+                  {key.label || `Human key ${index + 1}`}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : humanKeys.length === 1 ? (
+          <p className="knowledge-signing-as">
+            Signing as <strong>{humanKeys[0].label || 'human key'}</strong>
+          </p>
+        ) : (
+          <p className="field__hint">
+            {keysNote ?? 'No human signing key found in gnosis-keys/.'}
+          </p>
+        )}
+      </div>
+      {lastDoubt === null ? (
+        <p className="field__hint">
+          No signed doubt waiting. Sign a doubt here or in Knowledge and it will be ready to
+          resolve here.
+        </p>
+      ) : (
+        <form className="stack stack--tight" noValidate onSubmit={(event) => void submit(event)}>
+          <div className="field">
+            <span className="field__label">Doubt waiting</span>
+            <p className="knowledge-doubt-target">
+              <code>{lastDoubt.target}</code>
+            </p>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-map-resolve-outcome">
+              Outcome
+            </label>
+            <select
+              id="knowledge-map-resolve-outcome"
+              className="input"
+              value={outcomeChoice}
+              onChange={(event) => setOutcomeChoice(event.target.value)}
+            >
+              <option value="cleared">cleared</option>
+              <option value="refuted">refuted</option>
+              <option value="withdrawn">withdrawn</option>
+            </select>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-map-resolve-basis">
+              Basis
+            </label>
+            <select
+              id="knowledge-map-resolve-basis"
+              className="input"
+              value={basis}
+              onChange={(event) => setBasis(event.target.value)}
+            >
+              <option value="decision">decision</option>
+              <option value="evidence">evidence</option>
+              <option value="withdrawal">withdrawal</option>
+            </select>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-map-resolve-evidence">
+              Evidence handle (optional)
+            </label>
+            <input
+              id="knowledge-map-resolve-evidence"
+              className="input"
+              value={evidence}
+              placeholder="sha256:..."
+              onChange={(event) => setEvidence(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="knowledge-map-resolve-note">
+              Note (optional)
+            </label>
+            <input
+              id="knowledge-map-resolve-note"
+              className="input"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </div>
+          {errors.length > 0 && (
+            <ul className="field__error" role="alert">
+              {errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={pending || effectiveActor === ''}
+          >
+            {pending ? 'Signing resolution...' : 'Sign resolution'}
+          </button>
+        </form>
+      )}
+      <MapResolveOutcome outcome={outcome} />
+    </section>
+  );
+}
+
 export function KnowledgeMapLegend() {
   return (
     <section className="panel" aria-label="Knowledge map legend">
@@ -543,6 +760,9 @@ export function KnowledgeMapBoard({
   onActorChange,
   onDoubt,
   onDone,
+  lastDoubt,
+  onResolve,
+  onResolveDone,
 }: {
   payload: KnowledgeGraphPayload;
   selectedId: string | null;
@@ -553,10 +773,14 @@ export function KnowledgeMapBoard({
   onActorChange: (actor: string) => void;
   onDoubt: (params: Record<string, unknown>) => Promise<CallOutcome>;
   onDone: () => void;
+  lastDoubt: LastDoubt | null;
+  onResolve: (params: Record<string, unknown>) => Promise<CallOutcome>;
+  onResolveDone: () => void;
 }) {
   const [instance, setInstance] = useState<ReactFlowInstance<KnowledgeFlowNode, KnowledgeFlowEdge> | null>(
     null,
   );
+  const [legendOpen, setLegendOpen] = useState(false);
   const model = useMemo(
     () => buildKnowledgeGraph(payload, { selectedId }),
     [payload, selectedId],
@@ -567,7 +791,26 @@ export function KnowledgeMapBoard({
 
   return (
     <div className="graph-layout knowledge-map-layout">
-      <div className="stack stack--tight">
+      <aside
+        className={`knowledge-legend-rail${legendOpen ? ' knowledge-legend-rail--open' : ''}`}
+        aria-label="Knowledge map legend rail"
+      >
+        <button
+          type="button"
+          className="knowledge-legend-toggle"
+          aria-expanded={legendOpen}
+          aria-controls="knowledge-legend-content"
+          onClick={() => setLegendOpen((open) => !open)}
+        >
+          {legendOpen ? 'Hide legend' : 'Legend'}
+        </button>
+        {legendOpen && (
+          <div className="knowledge-legend-content" id="knowledge-legend-content">
+            <KnowledgeMapLegend />
+          </div>
+        )}
+      </aside>
+      <div className="stack stack--tight knowledge-map-main">
         <div className="graph-toolbar knowledge-map-toolbar">
           <span className="graph-counts">
             {payload.nodes.length} statement{payload.nodes.length === 1 ? '' : 's'} ·{' '}
@@ -640,7 +883,15 @@ export function KnowledgeMapBoard({
           onDoubt={onDoubt}
           onDone={onDone}
         />
-        <KnowledgeMapLegend />
+        <KnowledgeMapResolvePanel
+          lastDoubt={lastDoubt}
+          keys={keys}
+          actor={actor}
+          keysNote={keysNote}
+          onActorChange={onActorChange}
+          onResolve={onResolve}
+          onDone={onResolveDone}
+        />
       </aside>
     </div>
   );
@@ -658,6 +909,7 @@ export function KnowledgeMapScreen() {
   ]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [storedActor, setStoredActor] = useState<string>(() => readStoredActor());
+  const [lastDoubt, setLastDoubt] = useState<LastDoubt | null>(() => readLastDoubt());
 
   const keysPayload =
     keysOutcome.outcome !== null &&
@@ -769,6 +1021,15 @@ export function KnowledgeMapScreen() {
         }}
         onDoubt={(params) => client.call('knowledge_doubt', params)}
         onDone={() => {
+          setLastDoubt(readLastDoubt());
+          state.reload();
+          keysOutcome.reload();
+          client.refresh();
+        }}
+        lastDoubt={lastDoubt}
+        onResolve={(params) => client.call('knowledge_resolve', params)}
+        onResolveDone={() => {
+          setLastDoubt(null);
           state.reload();
           keysOutcome.reload();
           client.refresh();

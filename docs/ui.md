@@ -203,9 +203,9 @@ they drift.
   `ontopunk.knowledge_state/1`, `ontopunk.knowledge_inbox/1`,
   `ontopunk.knowledge_graph/1`, `ontopunk.knowledge_keys/1` and
   `ontopunk.knowledge_event/1`.
-- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 203 tests in 16 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 68.48 kB,
-  JS 638.67 kB (195.10 kB gzip).
+- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 204 tests in 16 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK, CSS 69.66 kB,
+  JS 643.68 kB (195.77 kB gzip).
 - Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
   30 tests OK (9 unit + 21 integration, including the six gnosis bridge
   methods); `cargo check --manifest-path
@@ -487,9 +487,20 @@ from `onto knowledge graph --json` with `nodes`, `edges` and `impact`.
     `buildDoubtParams`, calls `knowledge_doubt`, stores the signed doubt for
     prefilled Resolve, shows the target and reloads `knowledge_graph` so the
     cascade lights up without leaving the map.
-  - **Legend**: state swatches, edge styles and the propagation direction
-    hint (a doubt propagates to statements derived from the doubted node, not
-    to its premises; doubt a premise to see the cascade).
+  - **Resolve a doubt**: quick-action panel on the right for the last signed
+    doubt (target shown, no sha ids): outcome, basis, optional evidence handle
+    and note; validates with `buildResolveParams`, calls `knowledge_resolve`,
+    clears the pending doubt and reloads the graph.
+  - **Collapsible legend**: the left rail (`Legend` vertical toggle) opens the
+    detailed state/edge legend over its own 320 px sidebar; collapsed it is a
+    slim 46 px rail so the map stays large.
+  - **Layout**: the map route uses a full-width `app-main--knowledge-map`
+    (no 1280 px cap), grid `legend rail | graph | quick actions side`, canvas
+    height `calc(100vh - 270px)`; graph toolbar and state chips stay above the
+    canvas.
+  - **Legend** content: state swatches, edge styles and the propagation
+    direction hint (a doubt propagates to statements derived from the doubted
+    node, not to its premises; doubt a premise to see the cascade).
 - The header shows `N statements · N links · N affected · N active doubts`,
   per-state count chips, Fit view and a Knowledge actions link. After a
   Doubt/Resolve in the Knowledge tab, `client.refresh()` reloads
@@ -497,9 +508,9 @@ from `onto knowledge graph --json` with `nodes`, `edges` and `impact`.
 - Tests: `ui/src/graph/knowledgeGraph.test.ts` (layout ranks, deterministic
   model, node classes/shapes, edge tones/animations, labels);
   `ui/src/views/KnowledgeMap.test.tsx` (graph/keys guards, impact panel,
-  inspector, sign-doubt panel, legend SSR); `routes.test.ts`;
-  `results.test.ts`. No visual sign-off or screenshot for the Knowledge map
-  yet.
+  inspector, sign-doubt panel, resolve quick action, legend SSR);
+  `routes.test.ts`; `results.test.ts`. No visual sign-off or screenshot for
+  the Knowledge map yet.
 
 ## CLI bridge (`ui/src-tauri/src/onto.rs`)
 
@@ -692,9 +703,9 @@ Measured on the Windows development machine:
   symlink creation without privilege on Windows; 513 at 2.1.1, 55 added for
   gnosis v0.3); `tests/test_ui_fixtures.py` regenerates the
   committed fixtures and fails on drift.
-- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 203 tests in 16 files OK;
-  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 68.48 kB,
-  JS 638.67 kB / 195.10 kB gzip).
+- Frontend (gnosis v0.3 branch): `npm test` (Vitest) 204 tests in 16 files OK;
+  `npm run typecheck` (`tsc -b`) OK; `npm run build` (Vite) OK (CSS 69.66 kB,
+  JS 643.68 kB / 195.77 kB gzip).
 - Rust (gnosis v0.3 branch): `cargo test --manifest-path src-tauri/Cargo.toml`
   30 tests OK (9 unit + 21 integration, including the six gnosis bridge
   methods); `cargo check --manifest-path

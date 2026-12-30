@@ -11,6 +11,7 @@ import {
   ImpactPanel,
   KnowledgeMapDoubtPanel,
   KnowledgeMapLegend,
+  KnowledgeMapResolvePanel,
   NodeDetails,
 } from './KnowledgeMap';
 
@@ -178,5 +179,49 @@ describe('knowledge graph payloads', () => {
     );
     expect(empty).toContain('Click a statement node');
     expect(empty).toContain('No gnosis keys found');
+  });
+
+  it('renders the map resolve quick action without sha fields', () => {
+    const fingerprint = keys.keys[0].fingerprint;
+    const noop = () =>
+      Promise.resolve({
+        kind: 'blocked' as const,
+        title: 'x',
+        message: 'x',
+        stderr: '',
+        hint: null,
+        exitCode: null,
+      });
+    const waiting = renderToStaticMarkup(
+      <KnowledgeMapResolvePanel
+        lastDoubt={{ event: 'sha256:' + '77'.repeat(32), target: 'kp:claim:demo:premise' }}
+        keys={keys.keys}
+        actor={fingerprint}
+        keysNote={null}
+        onActorChange={() => undefined}
+        onResolve={noop}
+        onDone={() => undefined}
+      />,
+    );
+    expect(waiting).toContain('Resolve a doubt');
+    expect(waiting).toContain('Signing as');
+    expect(waiting).toContain('demo human');
+    expect(waiting).toContain('kp:claim:demo:premise');
+    expect(waiting).toContain('Sign resolution');
+    expect(waiting).not.toContain(fingerprint);
+    expect(waiting).not.toContain('77'.repeat(8));
+
+    const idle = renderToStaticMarkup(
+      <KnowledgeMapResolvePanel
+        lastDoubt={null}
+        keys={keys.keys}
+        actor={fingerprint}
+        keysNote={null}
+        onActorChange={() => undefined}
+        onResolve={noop}
+        onDone={() => undefined}
+      />,
+    );
+    expect(idle).toContain('No signed doubt waiting');
   });
 });

@@ -289,7 +289,7 @@ class RootFileTests(unittest.TestCase):
             "onto knowledge graph",
             "Knowledge map",
             "568 unittest tests OK",
-            "203 Vitest tests in 16 files",
+            "204 Vitest tests in 16 files",
             "30 Rust tests (9 unit + 21 integration)",
         ):
             self.assertIn(needle, readme)
@@ -328,7 +328,7 @@ class RootFileTests(unittest.TestCase):
             "planRepoOpen",
             "aria-disabled",
             "568",
-            "203",
+            "204",
             "Launcher (`onto ui`)",
             "%LOCALAPPDATA%\\ontopunk\\ontopunk-desktop.exe",
             "Version 2.1.0 was released on 2026-12-23",

@@ -361,7 +361,13 @@ export default function App() {
           onSwitchRepo={openRepo}
           onReloadRepos={refresh}
         />
-        <main className="app-main" id="main-content" tabIndex={-1}>
+        <main
+          className={
+            route.name === 'knowledge-map' ? 'app-main app-main--knowledge-map' : 'app-main'
+          }
+          id="main-content"
+          tabIndex={-1}
+        >
           {content}
         </main>
       </div>

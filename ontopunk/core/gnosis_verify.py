@@ -18,6 +18,7 @@ FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 RELATION_SET = set(gnosis.RELATIONS)
 KIND_SET = set(gnosis.KINDS)
 AXIOM_PREFIX = "kp:axiom:"
+RULE_ID = re.compile(r"^kp:rule:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$")
 BASELINE_RELATIONS = {
     "about": {"from": ["claim", "argument", "issue", "decision", "structure-note"], "to": ["concept"], "acyclic": False, "symmetric": False},
     "supports": {"from": ["claim", "argument"], "to": ["claim", "decision"], "acyclic": False, "symmetric": False},
@@ -328,6 +329,42 @@ def _descriptor_matches_item(descriptor, item):
     )
 
 
+def _vocab_rules(vocab_payload):
+    if vocab_payload is None:
+        return {}
+    rules = vocab_payload.get("rules", [])
+    _require(isinstance(rules, list), "vocab rules")
+    result = {}
+    for rule in rules:
+        _require(isinstance(rule, dict), "vocab rule")
+        _require(
+            set(rule.keys())
+            == {"id", "kind", "premises", "requires_link", "citation", "description"},
+            "vocab rule keys",
+        )
+        rule_id = rule["id"]
+        _require(isinstance(rule_id, str) and RULE_ID.match(rule_id), "vocab rule id")
+        _require(rule_id not in result, "duplicate vocab rule id")
+        _require(rule["kind"] in ("strict", "defeasible"), "vocab rule kind")
+        premises = rule["premises"]
+        _require(
+            isinstance(premises, list)
+            and len(premises) == len(set(premises))
+            and all(isinstance(role, str) and KIND.match(role) for role in premises),
+            "vocab rule premises",
+        )
+        _require(
+            rule["requires_link"] is None or rule["requires_link"] in RELATION_SET,
+            "vocab rule requires_link",
+        )
+        _require(isinstance(rule["citation"], bool), "vocab rule citation")
+        _require(isinstance(rule["description"], str) and rule["description"], "vocab rule description")
+        if rule["citation"]:
+            _require(not premises, "citation rule premises must be empty")
+        result[rule_id] = rule
+    return result
+
+
 def _validate_vocab_ref(bundle, objects):
     vocab_ref = bundle["vocab"]
     if vocab_ref is None:
@@ -368,6 +405,7 @@ def _resolve_vocab(vocab_ref, objects, policy):
     )
     _require(isinstance(payload.get("axioms"), list), "vocab axioms")
     _require(isinstance(payload.get("migrations"), list), "vocab migrations")
+    _vocab_rules(payload)
     _require(
         any(
             entry.get("digest") == vocab_ref["digest"]
@@ -509,7 +547,7 @@ def _validate_statements(raw_statements, manifests, vocab_payload):
     return statements
 
 
-def _validate_proofs(statements, statement_digests, roots, proofs, objects, manifests, policy):
+def _validate_proofs(statements, statement_digests, roots, proofs, objects, manifests, policy, rules_map):
     nodes_cache = {}
 
     def check_proof(proof_id, stack):
@@ -574,6 +612,85 @@ def _validate_proofs(statements, statement_digests, roots, proofs, objects, mani
                 )
             nodes_cache[proof_id] = frozenset([sid])
             return nodes_cache[proof_id]
+        if rule == "rule":
+            base_keys = {"type", "format", "subject", "subject_digest", "rule", "rule_id", "premises"}
+            _require(set(proof.keys()) >= base_keys, "rule proof keys")
+            rule_id = proof.get("rule_id")
+            _require(isinstance(rule_id, str) and rule_id in rules_map, "proof rule not declared")
+            definition = rules_map[rule_id]
+            premises = proof.get("premises")
+            _require(isinstance(premises, list), "rule proof premises")
+            nodes = {sid}
+            if definition["citation"]:
+                _require(
+                    set(proof.keys()) == base_keys | {"citation"} and premises == [],
+                    "citation proof keys",
+                )
+                citation = proof["citation"]
+                _require(
+                    isinstance(citation, dict)
+                    and set(citation.keys()) == {"root", "annotation"},
+                    "citation keys",
+                )
+                annotation_id = citation["annotation"]
+                _require(isinstance(annotation_id, str) and annotation_id, "citation annotation")
+                _require(citation["root"] in roots, "citation root object missing")
+                root = roots[citation["root"]]
+                _require(root["root"] in ("artifact", "computation"), "citation root kind")
+                descriptor = root if root["root"] == "artifact" else root["output"]
+                statement = statements[sid]
+                _require(statement["evidence"] is not None, "citation proof subject has no manifest")
+                manifest = manifests[statement["evidence"]]
+                matches = [
+                    item for item in manifest["items"] if item["name"] == descriptor["name"]
+                ]
+                _require(
+                    len(matches) == 1 and _descriptor_matches_item(descriptor, matches[0]),
+                    "citation evidence binding",
+                )
+                annotations = [
+                    annotation
+                    for annotation in manifest["annotations"]
+                    if annotation.get("id") == annotation_id
+                ]
+                _require(
+                    len(annotations) == 1
+                    and annotations[0].get("evidence") == descriptor["name"],
+                    "citation annotation binding",
+                )
+            else:
+                _require(set(proof.keys()) == base_keys, "rule proof keys")
+                expected_roles = definition["premises"]
+                _require(len(premises) == len(expected_roles), "rule premise count")
+                for index, premise in enumerate(premises):
+                    _require(
+                        isinstance(premise, dict)
+                        and set(premise.keys()) == {"role", "subject", "subject_digest", "proof"},
+                        "rule premise keys",
+                    )
+                    _require(premise["role"] == expected_roles[index], "rule premise role")
+                    premise_sid = premise["subject"]
+                    _require(premise_sid in statements, "premise subject missing")
+                    _require(premise["subject_digest"] == statement_digests[premise_sid], "premise digest")
+                    _require(premise["proof"] in proofs, "premise proof missing")
+                    premise_proof = proofs[premise["proof"]]
+                    _require(
+                        premise_proof.get("subject") == premise_sid
+                        and premise_proof.get("subject_digest") == statement_digests[premise_sid],
+                        "premise proof subject",
+                    )
+                    if definition["requires_link"] is not None:
+                        _require(
+                            any(
+                                link["relation"] == definition["requires_link"]
+                                and link["target"] == premise_sid
+                                for link in statements[sid]["links"]
+                            ),
+                            "rule proof lacks link",
+                        )
+                    nodes.update(check_proof(premise["proof"], next_stack))
+            nodes_cache[proof_id] = frozenset(nodes)
+            return nodes_cache[proof_id]
         _require(rule == "derived", "unknown proof rule")
         _require(
             set(proof.keys())
@@ -628,7 +745,7 @@ def _validate_proofs(statements, statement_digests, roots, proofs, objects, mani
     return valid_proofs, proof_nodes
 
 
-def _validate_events(raw_events, statements, statement_digests, policy, objects):
+def _validate_events(raw_events, statements, statement_digests, policy, objects, rules_map):
     _require(isinstance(raw_events, list), "events must be a list")
     events = []
     event_ids = []
@@ -647,7 +764,7 @@ def _validate_events(raw_events, statements, statement_digests, policy, objects)
         _require(any(signature["key"] == actor for signature in env["signatures"]), "event actor does not sign")
         if event_type == "doubt":
             _require(
-                set(payload.keys()) <= {"type", "format", "actor", "target", "target_digest", "reason"},
+                set(payload.keys()) <= {"type", "format", "actor", "target", "target_digest", "reason", "proof"},
                 "doubt keys",
             )
             _require(
@@ -661,6 +778,26 @@ def _validate_events(raw_events, statements, statement_digests, policy, objects)
             )
             if "reason" in payload:
                 _require(isinstance(payload["reason"], str), "doubt reason")
+            if "proof" in payload:
+                proof_ref = payload["proof"]
+                _require(isinstance(proof_ref, str) and HANDLE.match(proof_ref), "undercut proof handle")
+                _require(proof_ref in objects, "undercut proof missing")
+                target_env, _ = objects[proof_ref]
+                target_payload = target_env.get("payload") if isinstance(target_env, dict) else None
+                _require(
+                    isinstance(target_payload, dict)
+                    and target_payload.get("type") == "proof"
+                    and target_payload.get("rule") == "rule",
+                    "undercut target must be a rule proof",
+                )
+                rule_id = target_payload.get("rule_id")
+                _require(rule_id in rules_map, "undercut rule not declared")
+                _require(rules_map[rule_id]["kind"] == "defeasible", "undercut requires defeasible rule")
+                _require(
+                    target_payload.get("subject") == payload["target"]
+                    and target_payload.get("subject_digest") == payload["target_digest"],
+                    "undercut proof target mismatch",
+                )
         elif event_type == "resolution":
             _require(
                 set(payload.keys())
@@ -741,31 +878,40 @@ def _compute_states(statements, valid_proofs, proof_nodes, events):
     refuted_attacks = []
     for doubt_id, doubt in doubts.items():
         target = doubt["payload"]["target"]
+        target_proof = doubt["payload"].get("proof")
         outcomes = {item["outcome"] for item in resolutions_by_doubt.get(doubt_id, [])}
         if not outcomes or len(outcomes) > 1:
             open_targets.add(target)
-            open_doubts.append((doubt_id, target))
+            open_doubts.append((doubt_id, target, target_proof))
         elif "refuted" in outcomes:
             refuted_targets.add(target)
-            refuted_attacks.append((doubt_id, target))
+            refuted_attacks.append((doubt_id, target, target_proof))
 
     proof_ids = sorted(
         {pid for pids in valid_proofs.values() for pid in pids}
     )
     arguments = set(proof_ids)
     attacks = set()
-    for doubt_id, target in open_doubts:
+    for doubt_id, target, target_proof in open_doubts:
         node = "doubt:" + doubt_id
         arguments.add(node)
-        for proof_id in proof_ids:
-            if target in proof_nodes.get(proof_id, frozenset()):
-                attacks.add((node, proof_id))
-    for doubt_id, target in refuted_attacks:
+        if target_proof is not None:
+            if target_proof in proof_ids:
+                attacks.add((node, target_proof))
+        else:
+            for proof_id in proof_ids:
+                if target in proof_nodes.get(proof_id, frozenset()):
+                    attacks.add((node, proof_id))
+    for doubt_id, target, target_proof in refuted_attacks:
         node = "refute:" + doubt_id
         arguments.add(node)
-        for proof_id in proof_ids:
-            if target in proof_nodes.get(proof_id, frozenset()):
-                attacks.add((node, proof_id))
+        if target_proof is not None:
+            if target_proof in proof_ids:
+                attacks.add((node, target_proof))
+        else:
+            for proof_id in proof_ids:
+                if target in proof_nodes.get(proof_id, frozenset()):
+                    attacks.add((node, proof_id))
 
     contradiction_nodes = set()
     for sid, statement in statements.items():
@@ -888,11 +1034,12 @@ def verify_bundle(bundle, policy):
         sid: gnosis.handle(gnosis.DOMAIN_STATEMENT, statement)
         for sid, statement in statements.items()
     }
+    rules_map = _vocab_rules(vocab_payload)
     valid_proofs, proof_nodes = _validate_proofs(
-        statements, statement_digests, roots, proofs, objects, manifests, policy
+        statements, statement_digests, roots, proofs, objects, manifests, policy, rules_map
     )
     events = _validate_events(
-        bundle["events"], statements, statement_digests, policy, objects
+        bundle["events"], statements, statement_digests, policy, objects, rules_map
     )
     states, affected, proof_handles, impact = _compute_states(
         statements, valid_proofs, proof_nodes, events

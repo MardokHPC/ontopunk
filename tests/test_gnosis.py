@@ -101,7 +101,7 @@ class BundleVerificationTests(unittest.TestCase):
         self.expected = read_vector("expected.json")["vectors"]
 
     def test_vectors_match_expected(self):
-        for name in ("a", "b", "c", "d"):
+        for name in ("a", "b", "c", "d", "e", "f"):
             with self.subTest(vector=name):
                 bundle = read_vector(name + ".json")
                 result = gnosis_verify.verify_bundle(bundle, self.policy)

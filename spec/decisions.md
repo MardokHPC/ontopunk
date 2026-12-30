@@ -168,6 +168,10 @@ need.
   content-addressed objects with additive signatures under
   `memory/.gnosis/objects/sha256/<aa>/<hex>.json`, appends deduplicated events to
   `memory/.gnosis/events.jsonl`; no page writer or CLI yet.
+- **Structured rules (slice 3b, implemented):** vocabulary `rules` (`derived-from`, `citation`,
+  `defeasible-from`); proof `rule: "rule"` with `rule_id`, role-checked premises, `requires_link`,
+  or citation `{root, annotation}`; doubts can carry `proof` for a defeasible undercut; vectors
+  e/f cover citation and undercut, standalone and product verifiers updated.
 - **`supersedes`/`contradicts` edge:** `supersedes` wins over `contradicts` on the same pair;
   edge cases with chains of green superseders should get a dedicated test when the write engine
   lands.

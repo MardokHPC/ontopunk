@@ -71,7 +71,7 @@ class WorkspaceTests(unittest.TestCase):
         self.expected = read_vector("expected.json")["vectors"]
 
     def test_vectors_materialized_match_bundle_verifier(self):
-        for name in ("a", "b", "c", "d"):
+        for name in ("a", "b", "c", "d", "e", "f"):
             with self.subTest(vector=name):
                 bundle = read_vector(name + ".json")
                 root = materialize(self, bundle)

@@ -1,6 +1,6 @@
 # gnosis test vectors
 
-Four self-contained Bundle/1 vectors with canonical bytes, hashes, signatures and expected
+Six self-contained Bundle/1 vectors with canonical bytes, hashes, signatures and expected
 results. They are verifiable by hand with the formulas in [../gnosis.md](../gnosis.md) and by
 the minimal stdlib verifier [verify.py](verify.py). No product code is needed.
 
@@ -12,6 +12,8 @@ Files:
 | [b.json](b.json) | Vector b: claim derived through a finite `derived_from` chain ending in a sealed artifact root. |
 | [c.json](c.json) | Vector c: signed human doubt on a premise; contested (red) subtree and split impact. |
 | [d.json](d.json) | Vector d: doubt on a premise plus an independent proof path; yellow (`affected`) nodes and green separation. |
+| [e.json](e.json) | Vector e: citation rule proof bound to an evidence annotation selector. |
+| [f.json](f.json) | Vector f: undercut of a defeasible rule proof leaves an independent strict proof accepted (yellow). |
 | [policy.json](policy.json) | Test trust policy: five public keys, one role each, and the trusted vocabulary package. |
 | [expected.json](expected.json) | Expected states, `affected` list, proof handles and split impact. |
 | [verify.py](verify.py) | `gnosis-verifier-v0` reference verifier (Python 3.8+ stdlib only). |
@@ -25,7 +27,7 @@ only to produce fixed public keys and signatures; only public keys and signature
 python spec/vectors/verify.py
 ```
 
-Expected output ends with `vectors: 4/4 ok`. It also prints each vector's computed states,
+Expected output ends with `vectors: 6/6 ok`. It also prints each vector's computed states,
 affected (yellow) nodes, proof handles and impact lists.
 
 ## Canonical bytes
@@ -60,7 +62,10 @@ Manifest digest: `handle("kp:manifest", manifest)`.
 Blob digest: plain `sha256(raw bytes)` (64 lowercase hex), stored as `"sha256:<hex>"` map key.
 
 v0.3 note: `quotes` is a reference relation, not a proof edge (derived proofs use
-`derived_from`); `TextQuoteSelector` annotations are validated against the decoded UTF-8 evidence
+`derived_from` or vocabulary rules); vocabulary packages declare `rules` (`derived-from`,
+`citation`, `defeasible-from`); rule proofs use `rule: "rule"` with role-checked premises,
+citation proofs bind `{root, annotation}`, and a doubt with `proof` undercuts a defeasible rule
+application; `TextQuoteSelector` annotations are validated against the decoded UTF-8 evidence
 blob (`exact`, optional `prefix`/`suffix`, code-point exact, no normalization) and states use
 Dung grounded argumentation labelling.
 
@@ -78,7 +83,7 @@ Each key holds exactly one role:
 | `human` | `sha256:ec7f0acaa10cb266e79c4fd42a92d02a0ee8e557ae40f8d86c250436dc6b53de` | `8a02440dd21b1cd09431f3cbe0a7fa902e238c3e0f8ce4b0e45306e1e49cc6a9` |
 
 Trusted vocabulary package: `ontopunk-core` version 1, digest
-`sha256:8f965a130a80f096e455bc66b7837f2c01f67ceb47b312903e72b250a43753ed`.
+`sha256:ede828db8f1c79644a1b8c672df6b2447170b5c0f9296b2564ad43df6e1e326d`.
 Its payload has `"spec": "gnosis"` and `"name": "ontopunk-core"`.
 
 ## Vector a — justified by a reproducible computation root
@@ -168,16 +173,50 @@ Proof handles:
 
 Doubt event digest: `sha256:030a08981b1a97df8383c29a899eb7f00da14baa9d673f586e7bfc468f662c24`.
 
+
+## Vector e — citation rule with evidence annotation
+
+Statement `kp:claim:vector-e:cited-log` cites the sealed build log `build-log.txt` through
+manifest annotation `an-1` (`TextQuoteSelector` exact `exit=0`, verified against the decoded
+blob). Its proof is a rule instance (`rule: "rule"`,
+`rule_id: "kp:rule:ontopunk-core:citation"`, premises `[]`) with
+`"citation": {"root": "sha256:248c417...", "annotation": "an-1"}`. The vocabulary package
+declares rules (see below); citation proofs require the annotation item to match the sealed
+artifact/computation root item.
+
+Expected: state `justified`, not affected; proof handle
+`proof:sha256:ba67d35b3af2a5f13eb398b2249034eefa6895c35397abce1a8374ad967fb245`.
+
+## Vector f — undercut of a defeasible rule proof
+
+Statements `kp:claim:vector-f:premise` (sealed artifact root) and
+`kp:claim:vector-f:weak-claim` (`derived_from` premise) with two proofs: a defeasible rule
+instance `kp:rule:ontopunk-core:defeasible-from` (undercut id
+`sha256:709f27b8e45acf6842dcee87808ba0cf93e3868dfd64f53d81f77d52311d8d28`, lexicographically
+smaller) and a strict rule instance `kp:rule:ontopunk-core:derived-from` (accepted id
+`sha256:d5353fe53aae0d7f6057478d5b1b0fb911c4fddd11c45276a4e2f9a7137211ec`). The signed human
+doubt targets `weak-claim` and carries `proof` = the defeasible proof id (undercut): undercut
+attacks only that rule application; the strict proof stays accepted, so `weak-claim` is
+`justified` but `affected` (yellow) because it is in the open-doubt target closure. `premise`
+stays green. Impact: red empty, yellow `kp:claim:vector-f:weak-claim`.
+
+Vocabulary rules declared in every v0.3 package: `derived-from` (strict, premise role
+`premise`, `requires_link: derived_from`), `citation` (strict, `citation: true`, no premises),
+`defeasible-from` (defeasible, premise role `premise`, `requires_link: derived_from`, can be
+undercut by a doubt carrying `proof`).
+
 ## Vector hashes (file bytes, canonical)
 
 | File | sha256 of file bytes |
 |---|---|
-| `a.json` | `3157a8e8c750359b2af03a81bb9847da8cb8d2715d5b97adc59104f64704fd9d` |
-| `b.json` | `3c3335d2e3b83117647f833aa04cbdaaecbeaa4b146e43db710e122242511b10` |
-| `c.json` | `8fba85cd330f546f907e9366535a5520ea45c06394d251cdf4c17b51c8ca7f52` |
-| `d.json` | `47d77d8eb1f701591b4bbd4dfd4bb16e10975562b1e81643069b2bc70dfffe89` |
-| `policy.json` | `99151b47843be55288e2dd8696425cc00716beb0e12e763ab93a71557961a1b8` |
-| `expected.json` | `b837c748fa93f323ad2897d9c735068d6af55e3a859b91857e29b7efceddbe9e` |
+| `a.json` | `d2dcd06c656186e8bd2f1abb7c29d1166c038b7f21b63d4dae72f83d671af9f9` |
+| `b.json` | `b964aebfca7f6bbe7cb62dbbad311238950c0fbdf1f21742983d899ce55f2465` |
+| `c.json` | `e39c3a04774bd2c42514c321270370a61c8b8d93ddb6415922070113d49eaa32` |
+| `d.json` | `b9cc4559cc6e72e7cb2afa7a2a8608bdca31789701cb9e007adb46bd7d0a34e6` |
+| `e.json` | `8cac6e0f78d3a241dc4efc644ca3c7aa9cff319de65b78238a32e41786692906` |
+| `f.json` | `3ccdc4b60e04e58ec88f8db44f0fa8a5227630a7cff0428a2d85dba05a56410d` |
+| `policy.json` | `f507906fe7bc7b0633ebe203f381849f51056496fb842d055224dd3c1c151ffd` |
+| `expected.json` | `259d6c25198a3fae12e2e753c6878d13cdeed55e695e36cb662321e1315f90e1` |
 
 Statement digests:
 
@@ -196,6 +235,9 @@ Statement digests:
 | d | `kp:claim:vector-d:only-chain` | `sha256:62d700d0e6d16a81769cde30d4e7718097ea984b2518d57cb37df7cb0f767986` |
 | d | `kp:claim:vector-d:dual` | `sha256:7155c7a9a2b188fade4ba5fe7644f271d2724fc21c10494f41bf26908606f597` |
 | d | `kp:claim:vector-d:downstream` | `sha256:6291c01b6f8b9208f612949d01ffc9be3157e3469150906f505776e3542bb419` |
+| e | `kp:claim:vector-e:cited-log` | `sha256:9768446bd251c9002381922e4bfb64c3bc025a7103f80cc33a2052fa52878b93` |
+| f | `kp:claim:vector-f:premise` | `sha256:2e5607fc16780a95a67dec6e18e46153bccf8aaeee2d458b7e85dbf0823146b2` |
+| f | `kp:claim:vector-f:weak-claim` | `sha256:c43c9594d23db944ef7b62ff162d6df012a64f659d3725c1cc6d30eb8d291a14` |
 
 Manifests, roots and vocabulary:
 
@@ -213,7 +255,11 @@ Manifests, roots and vocabulary:
 | d premise artifact root | `sha256:cef99636438693643a968bd836f957e55baace9f7489481707b225483d8c2125` |
 | d anchored manifest | `sha256:ad15e9ea24d22a5658d851fe60f046ed85807c248faab6cad99b0104b55248c5` |
 | d anchored artifact root | `sha256:110445480d6784f556877376f38c747c220f013722704964d57f45a9ac01093a` |
-| vocabulary `ontopunk-core` | `sha256:8f965a130a80f096e455bc66b7837f2c01f67ceb47b312903e72b250a43753ed` |
+| e manifest | `sha256:066c28d83bfdbd50bbf01e7106deb8dab43cfedf11a49280f4e3e8321ec2466d` |
+| e artifact root | `sha256:248c4171bc6f3710108c733354e5a474146d4b0deb6920abeea6f651c9d50c3a` |
+| f manifest | `sha256:1182f3efded27d214ee50b859fa6f99ad62205f7d9a4ae42980ad48a0bc9eb10` |
+| f artifact root | `sha256:91b1e26131eebacbf0dde94e271da8dd3069d575c334303ab85ac07bb16ed87c` |
+| vocabulary `ontopunk-core` | `sha256:ede828db8f1c79644a1b8c672df6b2447170b5c0f9296b2564ad43df6e1e326d` |
 
 ## Step-by-step hand verification
 

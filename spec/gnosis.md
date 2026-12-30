@@ -268,6 +268,17 @@ A vocabulary package is a signed payload with domain `kp:vocab`:
     "about": {"from": ["claim", "argument", "issue", "decision", "structure-note"], "to": ["concept"], "acyclic": false},
     "derived_from": {"from": ["*"], "to": ["*"], "acyclic": true}
   },
+  "rules": [
+    {"id": "kp:rule:ontopunk-core:derived-from", "kind": "strict",
+     "premises": ["premise"], "requires_link": "derived_from",
+     "citation": false, "description": "Strict derivation from a derived_from premise."},
+    {"id": "kp:rule:ontopunk-core:citation", "kind": "strict",
+     "premises": [], "requires_link": null, "citation": true,
+     "description": "Citation of a sealed evidence annotation."},
+    {"id": "kp:rule:ontopunk-core:defeasible-from", "kind": "defeasible",
+     "premises": ["premise"], "requires_link": "derived_from",
+     "citation": false, "description": "Defeasible derivation that can be undercut."}
+  ],
   "axioms": [
     {"id": "kp:axiom:ontopunk-core:non-explosive",
      "text": "Contradictory premises contest both sides and justify nothing arbitrary.",
@@ -288,6 +299,11 @@ Rules:
 - `axioms` are signed with the package. An axiom used as a proof root MUST carry non-null
   `subject` and `subject_digest`; the proof subject must match both. A package without an axiom
   does not justify anything by axiom root.
+- `rules` declares argument rules (ASPIC+-inspired subset): each entry has exactly `id`
+  (`kp:rule:<package>:<local>`), `kind` (`strict` | `defeasible`), `premises` (ordered unique
+  role names), `requires_link` (a relation name or `null`), `citation` (boolean) and
+  `description` (non-empty string). A citation rule MUST have empty `premises`. IDs are unique.
+  Only rules declared in the admitted package may be used by proof objects.
 - The package digest is `handle("kp:vocab", payload)`. Package signature uses payload domain
   `kp:vocab`; policy MUST authorize the signing key with role `vocab`. Unknown kinds/relations
   are validation violations unless declared by an admitted package.
@@ -398,8 +414,19 @@ Rules:
   proof, and the subject statement has a `derived_from` link from `subject` to
   `premise.subject`. All premises must be valid (conjunction). Cycles and self-derivation are
   invalid.
-- Valid proof objects are **arguments** in the grounded argumentation graph (section 7.3). A
-  statement is **justified** when at least one of its proof arguments is accepted (`in`), and
+- `rule: "rule"`: an argument rule instance declared in the vocabulary package `rules`.
+  Payload keys are exactly `{"type","format","subject","subject_digest","rule","rule_id",
+  "premises"}` plus `"citation"` only when the rule has `citation: true`; the vocabulary rule is
+  looked up by `rule_id`. For non-citation rules `premises` is a list of
+  `{role, subject, subject_digest, proof}` with roles matching the declaration order; every
+  premise subject/digest/proof is valid, and when `requires_link` is non-null the subject
+  statement has that relation link to each premise subject. For citation rules `premises` is
+  `[]` and `citation` is `{"root": "sha256:<root id>", "annotation": "<annotation id>"}`: the
+  root is an admitted `artifact` or `computation` whose descriptor matches a manifest item of
+  the subject, and the annotation id exists on that same item (its selector was validated
+  against the evidence blob, section 4). Cycle checks and proof-tree node sets include rule
+  premises.
+- A statement is **justified** when at least one of its proof arguments is accepted (`in`), and
   contested when none is accepted; multiple proofs MAY exist. The deterministic proof handle
   picks the lexicographically smallest accepted proof id when one exists, else the smallest
   valid proof id (diagnostic suspended handle).
@@ -442,9 +469,14 @@ key MUST equal `actor`.
   `{"type":"seal","format":1,"actor":"sha256:...","object":"sha256:...","object_type":"root"|"proof"|"vocab"|"statement"|"manifest"|"blob"}`.
   Signed by a policy-admitted key. Objects/stamp references not sealed are staging only.
 - **`doubt`** — human attack; requires no proof:
-  `{"type":"doubt","format":1,"actor":"sha256:...","target":"kp:...","target_digest":"sha256:...","reason":"optional text"}`.
+  `{"type":"doubt","format":1,"actor":"sha256:...","target":"kp:...","target_digest":"sha256:...","reason":"optional text","proof":"optional undercut proof id"}`.
   Signed by a key with role `human`; `target` must exist and `target_digest` bind its current
-  statement digest. Any signed human doubt MUST be accepted; a machine or script CANNOT remove it.
+  statement digest. A normal doubt attacks every proof argument whose tree contains `target`
+  (undermining/rebutting the dependent argument). With optional `proof` (a `sha256:` handle in
+  objects), the doubt is an **undercut** of that rule application: the target proof MUST be a
+  `rule` proof whose rule is `defeasible`, and its `subject`/`subject_digest` must equal
+  `target`/`target_digest`; it attacks only that proof argument. Any signed human doubt MUST be
+  accepted; a machine or script CANNOT remove it.
 - **`resolution`** — closes a doubt:
   `{"type":"resolution","format":1,"actor":"sha256:...","doubt":"sha256:<doubt event digest>","target":"kp:...","outcome":"withdrawn"|"cleared"|"refuted","basis":"withdrawal"|"decision"|"evidence","evidence":"required for evidence basis: sha256 handle in objects","note":"optional text"}`.
   Signed by a policy human key. `withdrawn`/`basis: "withdrawal"` MUST be signed by the same
@@ -460,8 +492,9 @@ The conflict semantics is Dung's grounded semantics (Dung 1995), not an ad-hoc c
 
 - **Arguments:** every structurally valid proof object `p` is an argument node; its conclusion is
   `subject(p)` and `nodes(p)` is the set of statement ids in its proof tree (subject plus
-  premise subjects recursively). Each open doubt or active refutation event is an attack node
-  that attacks every proof argument `p` whose `nodes(p)` contains the doubt/refutation target;
+  premise subjects recursively). Each open doubt or active refutation event is an attack node:
+  a normal doubt attacks every proof argument `p` whose `nodes(p)` contains its target; an
+  undercut doubt (`proof` field, section 7.2) attacks only the named defeasible rule proof;
   an attack node has no attackers. A `contradicts` link between `a` and `b` (both with valid
   proofs; neither superseding the other) adds mutual attacks between every proof argument whose
   tree contains `a` and every proof argument whose tree contains `b`. The `supersedes` relation
@@ -588,10 +621,11 @@ At least one class is required:
 
 - **`gnosis-verifier-v0`** — offline stdlib verifier. MUST implement: canonical JSON and
   domain-separated digests; RFC 8032 Ed25519 verification; statement/manifest/vocabulary/root/
-  proof/bundle validation; text selector matching against evidence blobs; grounded argumentation
-  labelling (Dung 1995) from proofs, doubts, refutations and contradictions with `affected` and
-  the split red/yellow impact; acceptance of the vectors in `spec/vectors/` and rejection of
-  tampered hashes/signatures/proofs. It does NOT need to implement ontopunk CLI, memory pages,
+  proof/bundle validation; vocabulary rule declarations and argument rule proofs (citation
+  and defeasible undercut); text selector matching against evidence blobs; grounded
+  argumentation labelling (Dung 1995) from proofs, doubts, refutations and contradictions with
+  `affected` and the split red/yellow impact; acceptance of the six vectors in `spec/vectors/`
+  and rejection of tampered hashes/signatures/proofs. It does NOT need to implement ontopunk CLI, memory pages,
   graph, UI or any engine command.
 - Future classes (`engine-v0`, `bundle-producer`) are out of scope for the verifier slice.
 

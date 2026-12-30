@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Canon/1 Verifier v0 for the Atto 0 test vectors (stdlib only, Python 3.8+)."""
+"""gnosis Verifier v0 for the test vectors (stdlib only, Python 3.8+)."""
 from __future__ import annotations
 
 import base64
@@ -10,9 +10,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-VECTORS = ("a", "b", "c")
+VECTORS = ("a", "b", "c", "d")
 MEDIA = {"image/png", "image/jpeg", "text/plain", "application/json"}
 MOTIVATIONS = {"commenting", "highlighting", "questioning", "refuting", "corroborating"}
+ALLOWED_ROLES = ("recorder", "sealer", "witness", "vocab", "human")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX128 = re.compile(r"^[0-9a-f]{128}$")
 HANDLE = re.compile(r"^sha256:[0-9a-f]{64}$")
@@ -195,7 +196,7 @@ def require(condition, message):
 # ---- policy and signatures ----
 def load_policy(raw):
     require(isinstance(raw, dict), "policy must be an object")
-    require(raw.get("format") == 1 and raw.get("spec") == "Canon/1", "policy header")
+    require(raw.get("format") == 1 and raw.get("spec") == "gnosis", "policy header")
     keys = {}
     for entry in raw.get("keys", []):
         key = entry.get("key")
@@ -204,9 +205,11 @@ def load_policy(raw):
         require(isinstance(pubhex, str) and HEX64.match(pubhex), "bad policy public key")
         pub = bytes.fromhex(pubhex)
         require("sha256:" + H("kp:key", pub) == key, "policy fingerprint mismatch")
-        roles = set(entry.get("roles", []))
-        require(bool(roles), "policy key without roles")
-        keys[key] = {"public_key": pub, "roles": roles}
+        roles = entry.get("roles", [])
+        require(isinstance(roles, list) and len(roles) == 1, "policy key must have exactly one role")
+        role = roles[0]
+        require(isinstance(role, str) and role in ALLOWED_ROLES, "policy key role")
+        keys[key] = {"public_key": pub, "roles": {role}}
     vocab = []
     for entry in raw.get("vocab", []):
         require(entry.get("digest") and HANDLE.match(entry["digest"]), "bad policy vocab")
@@ -346,7 +349,7 @@ def descriptor_matches_item(descriptor, item):
 def verify_bundle(bundle, policy):
     require(isinstance(bundle, dict), "bundle must be an object")
     require(set(bundle.keys()) == {"format", "spec", "vocab", "statements", "manifests", "objects", "events", "blobs"}, "bundle keys")
-    require(bundle["format"] == 1 and bundle["spec"] == "Canon/1", "bundle header")
+    require(bundle["format"] == 1 and bundle["spec"] == "gnosis", "bundle header")
 
     # Blobs
     blobs = {}
@@ -390,7 +393,7 @@ def verify_bundle(bundle, policy):
     vocab_env, vocab_domain = objects[vocab_ref["digest"]]
     require(vocab_domain == "kp:vocab", "vocab object type")
     vocab_payload = verify_envelope(vocab_env, "kp:vocab", policy, role="vocab")
-    require(vocab_payload.get("format") == 1 and vocab_payload.get("spec") == "Canon/1", "vocab header")
+    require(vocab_payload.get("format") == 1 and vocab_payload.get("spec") == "gnosis", "vocab header")
     require(vocab_payload.get("name") == vocab_ref["name"], "vocab name")
     require(vocab_payload.get("version") == vocab_ref["version"], "vocab version")
     require(isinstance(vocab_payload.get("validation_version"), int), "vocab validation_version")
@@ -467,11 +470,15 @@ def verify_bundle(bundle, policy):
 
     statement_digests = {sid: handle("kp:statement", stmt) for sid, stmt in statements.items()}
 
-    # Proof validation (recursive, cycle-safe).
+    # Proof validation (recursive, cycle-safe, memoized).
+    nodes_cache = {}
+
     def check_proof(pid, stack):
+        if pid in nodes_cache:
+            return nodes_cache[pid]
         require(pid in proofs, "proof missing")
         require(pid not in stack, "proof cycle")
-        stack = stack | {pid}
+        next_stack = stack | {pid}
         pr = proofs[pid]
         require(isinstance(pr.get("subject"), str) and pr["subject"] in statements, "proof subject")
         sid = pr["subject"]
@@ -503,12 +510,14 @@ def verify_bundle(bundle, policy):
                     for a in pkg.get("axioms", [])
                 ), "axiom binding")
                 require(root["subject"] == sid and root["subject_digest"] == statement_digests[sid], "axiom subject binding")
-            return True
+            nodes_cache[pid] = frozenset([sid])
+            return nodes_cache[pid]
         require(rule == "derived", "unknown proof rule")
         require(set(pr.keys()) == {"type", "format", "subject", "subject_digest", "rule", "relation", "premises"}, "derived proof keys")
         require(pr["relation"] in ("derived_from", "quotes"), "proof relation")
         premises = pr.get("premises")
         require(isinstance(premises, list) and premises, "proof premises")
+        nodes = {sid}
         for premise in premises:
             require(isinstance(premise, dict) and set(premise.keys()) == {"subject", "subject_digest", "proof"}, "premise keys")
             psid = premise["subject"]
@@ -521,21 +530,24 @@ def verify_bundle(bundle, policy):
                 link["relation"] == pr["relation"] and link["target"] == psid
                 for link in statements[sid]["links"]
             ), "derived proof lacks relation link")
-            check_proof(premise["proof"], stack)
-        return True
+            nodes.update(check_proof(premise["proof"], next_stack))
+        nodes_cache[pid] = frozenset(nodes)
+        return nodes_cache[pid]
 
-    valid_proofs = {}
+    valid_proofs = {sid: [] for sid in statements}
+    proof_nodes = {}
+    for pid, payload in proofs.items():
+        sid = payload.get("subject")
+        if not isinstance(sid, str) or sid not in statements:
+            continue
+        try:
+            nodes = check_proof(pid, set())
+        except (Invalid, RecursionError):
+            continue
+        proof_nodes[pid] = nodes
+        valid_proofs[sid].append(pid)
     for sid in statements:
-        good = []
-        for pid, payload in proofs.items():
-            if payload.get("subject") != sid:
-                continue
-            try:
-                if check_proof(pid, set()):
-                    good.append(pid)
-            except Invalid:
-                continue
-        valid_proofs[sid] = sorted(good)
+        valid_proofs[sid] = sorted(valid_proofs[sid])
 
     # Events: doubts and resolutions (seal events accepted for audit only).
     raw_events = bundle["events"]
@@ -572,6 +584,11 @@ def verify_bundle(bundle, policy):
                 require(payload["basis"] == "withdrawal", "withdrawn basis")
             else:
                 require(payload["basis"] in ("decision", "evidence"), "resolution basis")
+            if payload["basis"] == "evidence":
+                require("evidence" in payload, "evidence basis requires evidence handle")
+            if "evidence" in payload:
+                require(isinstance(payload["evidence"], str) and HANDLE.match(payload["evidence"]), "resolution evidence handle")
+                require(payload["evidence"] in objects, "resolution evidence object missing")
         elif etype == "seal":
             require(set(payload.keys()) >= {"type", "format", "actor", "object", "object_type"}, "seal keys")
         else:
@@ -593,10 +610,12 @@ def verify_bundle(bundle, policy):
             require(p["actor"] == doubt["actor"], "withdrawal by non-author")
         resolutions_by_doubt.setdefault(p["doubt"], []).append(p)
 
-    # Dependencies and contradiction seeds.
+    supersedes_links = {sid: set() for sid in statements}
     dependents = {sid: set() for sid in statements}
     for sid, stmt in statements.items():
         for link in stmt["links"]:
+            if link["relation"] == "supersedes" and link["target"] in statements:
+                supersedes_links[sid].add(link["target"])
             if link["relation"] in ("derived_from", "quotes") and link["target"] in statements:
                 dependents[link["target"]].add(sid)
 
@@ -611,6 +630,12 @@ def verify_bundle(bundle, policy):
                     stack.append(dep)
         return seen
 
+    def has_clean_proof(sid, attacked):
+        for pid in valid_proofs.get(sid, []):
+            if not (proof_nodes.get(pid, frozenset()) & attacked):
+                return True
+        return False
+
     open_targets = set()
     refuted_targets = set()
     for did, doubt in doubts.items():
@@ -621,47 +646,74 @@ def verify_bundle(bundle, policy):
         elif "refuted" in outcomes:
             refuted_targets.add(target)
 
+    s0 = open_targets | refuted_targets
+    clean0 = {sid for sid in statements if has_clean_proof(sid, s0)}
+
     contradiction_nodes = set()
     for sid, stmt in statements.items():
-        if not valid_proofs[sid]:
+        if sid not in clean0:
             continue
         for link in stmt["links"]:
             if link["relation"] != "contradicts":
                 continue
             other = link["target"]
-            if other in statements and other != sid and valid_proofs.get(other):
-                contradiction_nodes.add(sid)
-                contradiction_nodes.add(other)
+            if other not in statements or other == sid or other not in clean0:
+                continue
+            if other in supersedes_links[sid] or sid in supersedes_links[other]:
+                continue
+            contradiction_nodes.add(sid)
+            contradiction_nodes.add(other)
 
-    propagation_seeds = open_targets | contradiction_nodes | refuted_targets
-    closure_all = closure(propagation_seeds)
-    contested_nodes = closure_all - refuted_targets
+    seeds = s0 | contradiction_nodes
+    closure_all = closure(seeds)
+    clean = {sid for sid in statements if has_clean_proof(sid, seeds)}
+    red_nodes = closure_all - clean
+    yellow_candidates = closure_all & clean
 
+    green_sources = [
+        sid
+        for sid in sorted(statements)
+        if sid not in closure_all
+        and sid not in refuted_targets
+        and valid_proofs.get(sid)
+        and sid in clean
+    ]
     superseded = set()
-    for sid, stmt in statements.items():
-        if sid in refuted_targets or sid in contested_nodes or not valid_proofs[sid]:
-            continue
-        for link in stmt["links"]:
-            if link["relation"] == "supersedes" and link["target"] in statements:
-                superseded.add(link["target"])
+    for sid in green_sources:
+        for target in supersedes_links[sid]:
+            superseded.add(target)
 
     states = {}
-    for sid in statements:
+    affected = []
+    for sid in sorted(statements):
         if sid in refuted_targets:
             state = "refuted"
-        elif sid in contested_nodes:
+        elif sid in red_nodes:
             state = "contested"
         elif sid in superseded:
             state = "superseded"
-        elif valid_proofs[sid]:
+        elif valid_proofs.get(sid):
             state = "justified"
         else:
             state = "proposed"
         states[sid] = state
+        if state == "justified" and sid in yellow_candidates:
+            affected.append(sid)
 
-    proof_handles = {
-        sid: "proof:" + valid_proofs[sid][0] for sid in statements if valid_proofs[sid]
-    }
+    affected_set = set(affected)
+    proof_handles = {}
+    for sid in sorted(statements):
+        pids = list(valid_proofs.get(sid, []))
+        if not pids:
+            continue
+        if sid in affected_set:
+            clean_ids = [
+                pid for pid in pids if not (proof_nodes.get(pid, frozenset()) & seeds)
+            ]
+            if clean_ids:
+                pids = clean_ids
+        proof_handles[sid] = "proof:" + sorted(pids)[0]
+
     impact = {}
     for did, doubt in sorted(doubts.items()):
         if did in resolutions_by_doubt:
@@ -669,9 +721,18 @@ def verify_bundle(bundle, policy):
             if outcomes and len(outcomes) == 1:
                 continue
         target = doubt["payload"]["target"]
-        impact[target] = sorted(closure({target}))
+        region = closure({target})
+        impact[target] = {
+            "red": sorted(region & (red_nodes | refuted_targets)),
+            "yellow": sorted(region & affected_set),
+        }
 
-    return {"states": states, "proofs": proof_handles, "impact": impact}
+    return {
+        "states": states,
+        "affected": sorted(affected),
+        "proofs": proof_handles,
+        "impact": impact,
+    }
 
 
 def load_canonical(path):
@@ -696,17 +757,30 @@ def main():
             want = expected[name]
             if result["states"] != want["states"]:
                 raise Invalid("states mismatch: %r" % (result["states"],))
+            if result["affected"] != want["affected"]:
+                raise Invalid("affected mismatch: %r" % (result["affected"],))
             if result["proofs"] != want["proofs"]:
                 raise Invalid("proofs mismatch: %r" % (result["proofs"],))
             if result["impact"] != want["impact"]:
                 raise Invalid("impact mismatch: %r" % (result["impact"],))
             print(
-                "vector %s: ok states=%s"
-                % (name, ",".join("%s=%s" % (k, v) for k, v in sorted(result["states"].items())))
+                "vector %s: ok states=%s affected=%s"
+                % (
+                    name,
+                    ",".join("%s=%s" % (k, v) for k, v in sorted(result["states"].items())),
+                    ",".join(result["affected"]) or "-",
+                )
             )
-            if result["impact"]:
-                for target, ids in sorted(result["impact"].items()):
-                    print("vector %s: impact %s -> %s" % (name, target, ", ".join(ids)))
+            for target, groups in sorted(result["impact"].items()):
+                print(
+                    "vector %s: impact %s red=[%s] yellow=[%s]"
+                    % (
+                        name,
+                        target,
+                        ", ".join(groups["red"]),
+                        ", ".join(groups["yellow"]),
+                    )
+                )
             for sid, handle_value in sorted(result["proofs"].items()):
                 print("vector %s: proof %s = %s" % (name, sid, handle_value))
         except (OSError, ValueError, Invalid) as exc:
@@ -715,7 +789,7 @@ def main():
     if failures:
         print("vectors: %d failure(s)" % failures, file=sys.stderr)
         return 1
-    print("vectors: 3/3 ok")
+    print("vectors: %d/%d ok" % (len(VECTORS), len(VECTORS)))
     return 0
 
 

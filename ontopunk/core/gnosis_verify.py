@@ -1,4 +1,4 @@
-"""Canon/1 Bundle/1 verification, proofs, doubts and computed states."""
+"""gnosis Bundle/1 verification, proofs, doubts and computed states."""
 
 from __future__ import annotations
 
@@ -6,16 +6,17 @@ import base64
 import json
 import re
 
-from . import canon, ed25519
-from .canon import CanonError, HANDLE, HEX64, HEX128, COMMIT, KP_ID
+from . import gnosis, ed25519
+from .gnosis import GnosisError, HANDLE, HEX64, HEX128, COMMIT, KP_ID
 
 MEDIA = ("image/png", "image/jpeg", "text/plain", "application/json")
 MOTIVATIONS = ("commenting", "highlighting", "questioning", "refuting", "corroborating")
 MOTIVATION_SET = set(MOTIVATIONS)
+ALLOWED_ROLES = ("recorder", "sealer", "witness", "vocab", "human")
 KIND = re.compile(r"^[a-z][a-z0-9-]*$")
 FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-RELATION_SET = set(canon.RELATIONS)
-KIND_SET = set(canon.KINDS)
+RELATION_SET = set(gnosis.RELATIONS)
+KIND_SET = set(gnosis.KINDS)
 AXIOM_PREFIX = "kp:axiom:"
 BASELINE_RELATIONS = {
     "about": {"from": ["claim", "argument", "issue", "decision", "structure-note"], "to": ["concept"], "acyclic": False, "symmetric": False},
@@ -33,27 +34,27 @@ BASELINE_RELATIONS = {
 
 def _require(condition, message):
     if not condition:
-        raise CanonError(message)
+        raise GnosisError(message)
 
 
 def parse_canonical(data):
-    """Parse bytes that must be canonical Canon/1 JSON."""
+    """Parse bytes that must be canonical gnosis JSON."""
     if not isinstance(data, (bytes, bytearray)):
-        raise CanonError("canonical input must be bytes")
+        raise GnosisError("canonical input must be bytes")
     raw = bytes(data)
     try:
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
-        raise CanonError("invalid JSON: %s" % exc)
-    if canon.canonical_bytes(value) != raw:
-        raise CanonError("input is not canonical JSON")
+        raise GnosisError("invalid JSON: %s" % exc)
+    if gnosis.canonical_bytes(value) != raw:
+        raise GnosisError("input is not canonical JSON")
     return value
 
 
 def load_policy(raw):
-    """Validate and normalize a Canon/1 verifier policy object."""
+    """Validate and normalize a gnosis verifier policy object."""
     _require(isinstance(raw, dict), "policy must be an object")
-    _require(raw.get("format") == 1 and raw.get("spec") == "Canon/1", "policy header")
+    _require(raw.get("format") == 1 and raw.get("spec") == "gnosis", "policy header")
     keys = {}
     for entry in raw.get("keys", []):
         _require(isinstance(entry, dict), "policy key entry")
@@ -62,12 +63,13 @@ def load_policy(raw):
         _require(isinstance(key, str) and HANDLE.match(key), "bad policy key handle")
         _require(isinstance(pubhex, str) and HEX64.match(pubhex), "bad policy public key")
         pub = bytes.fromhex(pubhex)
-        _require(canon.key_fingerprint(pub) == key, "policy fingerprint mismatch")
+        _require(gnosis.key_fingerprint(pub) == key, "policy fingerprint mismatch")
         _require(key not in keys, "duplicate policy key")
         roles = entry.get("roles")
-        _require(isinstance(roles, list) and roles, "policy key roles")
-        _require(all(isinstance(role, str) and role for role in roles), "policy key roles")
-        keys[key] = {"public_key": pub, "roles": set(roles)}
+        _require(isinstance(roles, list) and len(roles) == 1, "policy key must have exactly one role")
+        role = roles[0]
+        _require(isinstance(role, str) and role in ALLOWED_ROLES, "policy key role")
+        keys[key] = {"public_key": pub, "roles": {role}}
     _require(bool(keys), "policy has no keys")
     vocab = []
     for entry in raw.get("vocab", []):
@@ -88,9 +90,9 @@ def _verify_envelope(env, domain, policy, role=None):
     payload, signatures = env["payload"], env["signatures"]
     _require(isinstance(payload, dict), "payload must be an object")
     _require(isinstance(signatures, list), "signatures must be a list")
-    _require(canon.payload_domain(payload) == domain, "payload domain mismatch")
+    _require(gnosis.payload_domain(payload) == domain, "payload domain mismatch")
     authorized = False
-    message = canon.signature_message(domain, payload)
+    message = gnosis.signature_message(domain, payload)
     for signature in signatures:
         _require(isinstance(signature, dict), "signature must be an object")
         _require(set(signature.keys()) == {"alg", "key", "sig"}, "signature keys")
@@ -147,7 +149,7 @@ def _check_manifest(manifest, blobs):
         data = base64.b64decode(blob["data"], validate=True)
         _require(blob["media"] == media, "blob media mismatch")
         _require(blob["bytes"] == item["bytes"] == len(data), "blob size mismatch")
-        _require(canon.raw_sha256(data) == item["sha256"], "blob sha256 mismatch")
+        _require(gnosis.raw_sha256(data) == item["sha256"], "blob sha256 mismatch")
         names[name] = item
         total += item["bytes"]
     _require(total <= 8 * 1024 * 1024, "page evidence exceeds 8 MiB")
@@ -195,7 +197,7 @@ def _check_manifest(manifest, blobs):
                 "text selector exact",
             )
         else:
-            raise CanonError("unknown selector type")
+            raise GnosisError("unknown selector type")
 
 
 def _validate_root_payload(payload):
@@ -292,7 +294,7 @@ def _validate_root_payload(payload):
         _require(isinstance(payload["subject"], str) and KP_ID.match(payload["subject"]), "axiom subject")
         _require(isinstance(payload["subject_digest"], str) and HANDLE.match(payload["subject_digest"]), "axiom subject digest")
     else:
-        raise CanonError("unknown root kind")
+        raise GnosisError("unknown root kind")
 
 
 def _descriptor_matches_item(descriptor, item):
@@ -325,7 +327,7 @@ def _resolve_vocab(vocab_ref, objects, policy):
     vocab_env, vocab_domain = objects[vocab_ref["digest"]]
     _require(vocab_domain == "kp:vocab", "vocab object type")
     payload = _verify_envelope(vocab_env, "kp:vocab", policy, role="vocab")
-    _require(payload.get("format") == 1 and payload.get("spec") == "Canon/1", "vocab header")
+    _require(payload.get("format") == 1 and payload.get("spec") == "gnosis", "vocab header")
     _require(payload.get("name") == vocab_ref["name"], "vocab name")
     _require(payload.get("version") == vocab_ref["version"], "vocab version")
     _require(
@@ -366,14 +368,14 @@ def _validate_blobs(raw_blobs):
         try:
             data = base64.b64decode(blob["data"], validate=True)
         except ValueError:
-            raise CanonError("invalid blob base64")
+            raise GnosisError("invalid blob base64")
         _require(
             isinstance(blob["bytes"], int)
             and not isinstance(blob["bytes"], bool)
             and blob["bytes"] == len(data),
             "blob bytes",
         )
-        _require("sha256:" + canon.raw_sha256(data) == key, "blob digest")
+        _require("sha256:" + gnosis.raw_sha256(data) == key, "blob digest")
         blobs[key] = blob
     return blobs
 
@@ -383,7 +385,7 @@ def _validate_manifests(raw_manifests, blobs):
     manifests = {}
     for key, manifest in raw_manifests.items():
         _require(isinstance(key, str) and HANDLE.match(key), "manifest handle")
-        _require(canon.handle(canon.DOMAIN_MANIFEST, manifest) == key, "manifest digest")
+        _require(gnosis.handle(gnosis.DOMAIN_MANIFEST, manifest) == key, "manifest digest")
         _check_manifest(manifest, blobs)
         manifests[key] = manifest
     return manifests
@@ -397,8 +399,8 @@ def _validate_objects(raw_objects, policy):
         _require(isinstance(env, dict) and set(env.keys()) == {"payload", "signatures"}, "object envelope")
         payload = env["payload"]
         _require(isinstance(payload, dict), "object payload")
-        domain = canon.payload_domain(payload)
-        _require(canon.handle(domain, payload) == key, "object digest mismatch")
+        domain = gnosis.payload_domain(payload)
+        _require(gnosis.handle(domain, payload) == key, "object digest mismatch")
         objects[key] = (env, domain)
 
     roots = {}
@@ -424,13 +426,13 @@ def _validate_objects(raw_objects, policy):
             _require(payload.get("format") == 1, "proof format")
             proofs[key] = payload
         else:
-            raise CanonError("unexpected object payload type")
+            raise GnosisError("unexpected object payload type")
     return objects, roots, proofs
 
 
 def _validate_statements(raw_statements, manifests, vocab_payload):
     _require(isinstance(raw_statements, dict), "statements must be a map")
-    kinds = vocab_payload["kinds"] if vocab_payload else list(canon.KINDS)
+    kinds = vocab_payload["kinds"] if vocab_payload else list(gnosis.KINDS)
     statements = {}
     for sid, statement in raw_statements.items():
         _require(isinstance(sid, str) and KP_ID.match(sid), "statement id")
@@ -484,10 +486,14 @@ def _validate_statements(raw_statements, manifests, vocab_payload):
 
 
 def _validate_proofs(statements, statement_digests, roots, proofs, objects, manifests, policy):
+    nodes_cache = {}
+
     def check_proof(proof_id, stack):
+        if proof_id in nodes_cache:
+            return nodes_cache[proof_id]
         _require(proof_id in proofs, "proof missing")
         _require(proof_id not in stack, "proof cycle")
-        stack = stack | {proof_id}
+        next_stack = stack | {proof_id}
         proof = proofs[proof_id]
         _require(isinstance(proof.get("subject"), str) and proof["subject"] in statements, "proof subject")
         sid = proof["subject"]
@@ -499,7 +505,7 @@ def _validate_proofs(statements, statement_digests, roots, proofs, objects, mani
                 == {"type", "format", "subject", "subject_digest", "rule", "root", "root_kind"},
                 "root proof keys",
             )
-            _require(proof["root_kind"] in canon.ROOT_KINDS, "proof root kind")
+            _require(proof["root_kind"] in gnosis.ROOT_KINDS, "proof root kind")
             _require(proof["root"] in roots, "proof root object missing")
             root = roots[proof["root"]]
             _require(root["root"] == proof["root_kind"], "proof root kind mismatch")
@@ -542,7 +548,8 @@ def _validate_proofs(statements, statement_digests, roots, proofs, objects, mani
                     and root["subject_digest"] == statement_digests[sid],
                     "axiom subject binding",
                 )
-            return True
+            nodes_cache[proof_id] = frozenset([sid])
+            return nodes_cache[proof_id]
         _require(rule == "derived", "unknown proof rule")
         _require(
             set(proof.keys())
@@ -552,6 +559,7 @@ def _validate_proofs(statements, statement_digests, roots, proofs, objects, mani
         _require(proof["relation"] in ("derived_from", "quotes"), "proof relation")
         premises = proof.get("premises")
         _require(isinstance(premises, list) and bool(premises), "proof premises")
+        nodes = {sid}
         for premise in premises:
             _require(
                 isinstance(premise, dict)
@@ -575,25 +583,28 @@ def _validate_proofs(statements, statement_digests, roots, proofs, objects, mani
                 ),
                 "derived proof lacks relation link",
             )
-            check_proof(premise["proof"], stack)
-        return True
+            nodes.update(check_proof(premise["proof"], next_stack))
+        nodes_cache[proof_id] = frozenset(nodes)
+        return nodes_cache[proof_id]
 
-    valid_proofs = {}
+    valid_proofs = {sid: [] for sid in statements}
+    proof_nodes = {}
+    for proof_id, payload in proofs.items():
+        sid = payload.get("subject")
+        if not isinstance(sid, str) or sid not in statements:
+            continue
+        try:
+            nodes = check_proof(proof_id, set())
+        except (GnosisError, RecursionError):
+            continue
+        proof_nodes[proof_id] = nodes
+        valid_proofs[sid].append(proof_id)
     for sid in statements:
-        good = []
-        for proof_id, payload in proofs.items():
-            if payload.get("subject") != sid:
-                continue
-            try:
-                if check_proof(proof_id, set()):
-                    good.append(proof_id)
-            except CanonError:
-                continue
-        valid_proofs[sid] = sorted(good)
-    return valid_proofs
+        valid_proofs[sid] = sorted(valid_proofs[sid])
+    return valid_proofs, proof_nodes
 
 
-def _validate_events(raw_events, statements, statement_digests, policy):
+def _validate_events(raw_events, statements, statement_digests, policy, objects):
     _require(isinstance(raw_events, list), "events must be a list")
     events = []
     event_ids = []
@@ -602,8 +613,8 @@ def _validate_events(raw_events, statements, statement_digests, policy):
         payload = env["payload"]
         _require(isinstance(payload, dict), "event payload")
         event_type = payload.get("type")
-        domain = canon.payload_domain(payload)
-        event_id = canon.handle(domain, payload)
+        domain = gnosis.payload_domain(payload)
+        event_id = gnosis.handle(domain, payload)
         _require(payload.get("format") == 1, "event format")
         actor = payload.get("actor")
         _require(isinstance(actor, str) and HANDLE.match(actor), "event actor")
@@ -644,20 +655,29 @@ def _validate_events(raw_events, statements, statement_digests, policy):
                 _require(payload["basis"] == "withdrawal", "withdrawn basis")
             else:
                 _require(payload["basis"] in ("decision", "evidence"), "resolution basis")
+            if payload["basis"] == "evidence":
+                _require("evidence" in payload, "evidence basis requires evidence handle")
+            if "evidence" in payload:
+                _require(
+                    isinstance(payload["evidence"], str)
+                    and HANDLE.match(payload["evidence"]),
+                    "resolution evidence handle",
+                )
+                _require(payload["evidence"] in objects, "resolution evidence object missing")
         elif event_type == "seal":
             _require(
                 set(payload.keys()) >= {"type", "format", "actor", "object", "object_type"},
                 "seal keys",
             )
         else:
-            raise CanonError("unknown event type")
+            raise GnosisError("unknown event type")
         events.append({"id": event_id, "payload": payload, "env": env})
         event_ids.append(event_id)
     _require(event_ids == sorted(event_ids) and len(event_ids) == len(set(event_ids)), "events not sorted/unique")
     return events
 
 
-def _compute_states(statements, valid_proofs, events):
+def _compute_states(statements, valid_proofs, proof_nodes, events):
     doubts = {event["id"]: event for event in events if event["payload"]["type"] == "doubt"}
     resolutions_by_doubt = {}
     for event in events:
@@ -671,9 +691,12 @@ def _compute_states(statements, valid_proofs, events):
             _require(payload["actor"] == doubt["actor"], "withdrawal by non-author")
         resolutions_by_doubt.setdefault(payload["doubt"], []).append(payload)
 
+    supersedes_links = {sid: set() for sid in statements}
     dependents = {sid: set() for sid in statements}
     for sid, statement in statements.items():
         for link in statement["links"]:
+            if link["relation"] == "supersedes" and link["target"] in statements:
+                supersedes_links[sid].add(link["target"])
             if link["relation"] in ("derived_from", "quotes") and link["target"] in statements:
                 dependents[link["target"]].add(sid)
 
@@ -688,6 +711,12 @@ def _compute_states(statements, valid_proofs, events):
                     stack.append(dependent)
         return seen
 
+    def has_clean_proof(sid, attacked):
+        for proof_id in valid_proofs.get(sid, []):
+            if not (proof_nodes.get(proof_id, frozenset()) & attacked):
+                return True
+        return False
+
     open_targets = set()
     refuted_targets = set()
     for doubt_id, doubt in doubts.items():
@@ -698,48 +727,76 @@ def _compute_states(statements, valid_proofs, events):
         elif "refuted" in outcomes:
             refuted_targets.add(target)
 
+    s0 = open_targets | refuted_targets
+    clean0 = {sid for sid in statements if has_clean_proof(sid, s0)}
+
     contradiction_nodes = set()
     for sid, statement in statements.items():
-        if not valid_proofs[sid]:
+        if sid not in clean0:
             continue
         for link in statement["links"]:
             if link["relation"] != "contradicts":
                 continue
             other = link["target"]
-            if other in statements and other != sid and valid_proofs.get(other):
-                contradiction_nodes.add(sid)
-                contradiction_nodes.add(other)
+            if other not in statements or other == sid or other not in clean0:
+                continue
+            if other in supersedes_links[sid] or sid in supersedes_links[other]:
+                continue
+            contradiction_nodes.add(sid)
+            contradiction_nodes.add(other)
 
-    propagation_seeds = open_targets | contradiction_nodes | refuted_targets
-    contested_nodes = closure(propagation_seeds) - refuted_targets
+    seeds = s0 | contradiction_nodes
+    closure_all = closure(seeds)
+    clean = {sid for sid in statements if has_clean_proof(sid, seeds)}
+    red_nodes = closure_all - clean
+    yellow_candidates = closure_all & clean
 
+    green_sources = [
+        sid
+        for sid in sorted(statements)
+        if sid not in closure_all
+        and sid not in refuted_targets
+        and valid_proofs.get(sid)
+        and sid in clean
+    ]
     superseded = set()
-    for sid, statement in statements.items():
-        if sid in refuted_targets or sid in contested_nodes or not valid_proofs[sid]:
-            continue
-        for link in statement["links"]:
-            if link["relation"] == "supersedes" and link["target"] in statements:
-                superseded.add(link["target"])
+    for sid in green_sources:
+        for target in supersedes_links[sid]:
+            superseded.add(target)
 
     states = {}
-    for sid in statements:
+    affected = []
+    for sid in sorted(statements):
         if sid in refuted_targets:
             state = "refuted"
-        elif sid in contested_nodes:
+        elif sid in red_nodes:
             state = "contested"
         elif sid in superseded:
             state = "superseded"
-        elif valid_proofs[sid]:
+        elif valid_proofs.get(sid):
             state = "justified"
         else:
             state = "proposed"
         states[sid] = state
+        if state == "justified" and sid in yellow_candidates:
+            affected.append(sid)
 
-    proof_handles = {
-        sid: "proof:" + valid_proofs[sid][0]
-        for sid in statements
-        if valid_proofs[sid]
-    }
+    affected_set = set(affected)
+    proof_handles = {}
+    for sid in sorted(statements):
+        proof_ids = list(valid_proofs.get(sid, []))
+        if not proof_ids:
+            continue
+        if sid in affected_set:
+            clean_ids = [
+                proof_id
+                for proof_id in proof_ids
+                if not (proof_nodes.get(proof_id, frozenset()) & seeds)
+            ]
+            if clean_ids:
+                proof_ids = clean_ids
+        proof_handles[sid] = "proof:" + sorted(proof_ids)[0]
+
     impact = {}
     for doubt_id, doubt in sorted(doubts.items()):
         if doubt_id in resolutions_by_doubt:
@@ -747,8 +804,12 @@ def _compute_states(statements, valid_proofs, events):
             if outcomes and len(outcomes) == 1:
                 continue
         target = doubt["payload"]["target"]
-        impact[target] = sorted(closure({target}))
-    return states, proof_handles, impact
+        region = closure({target})
+        impact[target] = {
+            "red": sorted(region & (red_nodes | refuted_targets)),
+            "yellow": sorted(region & affected_set),
+        }
+    return states, sorted(affected), proof_handles, impact
 
 
 def verify_bundle(bundle, policy):
@@ -759,7 +820,7 @@ def verify_bundle(bundle, policy):
         == {"format", "spec", "vocab", "statements", "manifests", "objects", "events", "blobs"},
         "bundle keys",
     )
-    _require(bundle["format"] == 1 and bundle["spec"] == "Canon/1", "bundle header")
+    _require(bundle["format"] == 1 and bundle["spec"] == "gnosis", "bundle header")
     blobs = _validate_blobs(bundle["blobs"])
     manifests = _validate_manifests(bundle["manifests"], blobs)
     objects, roots, proofs = _validate_objects(bundle["objects"], policy)
@@ -769,12 +830,21 @@ def verify_bundle(bundle, policy):
         vocab_payload = _resolve_vocab(vocab_ref, objects, policy)
     statements = _validate_statements(bundle["statements"], manifests, vocab_payload)
     statement_digests = {
-        sid: canon.handle(canon.DOMAIN_STATEMENT, statement)
+        sid: gnosis.handle(gnosis.DOMAIN_STATEMENT, statement)
         for sid, statement in statements.items()
     }
-    valid_proofs = _validate_proofs(
+    valid_proofs, proof_nodes = _validate_proofs(
         statements, statement_digests, roots, proofs, objects, manifests, policy
     )
-    events = _validate_events(bundle["events"], statements, statement_digests, policy)
-    states, proof_handles, impact = _compute_states(statements, valid_proofs, events)
-    return {"states": states, "proofs": proof_handles, "impact": impact}
+    events = _validate_events(
+        bundle["events"], statements, statement_digests, policy, objects
+    )
+    states, affected, proof_handles, impact = _compute_states(
+        statements, valid_proofs, proof_nodes, events
+    )
+    return {
+        "states": states,
+        "affected": affected,
+        "proofs": proof_handles,
+        "impact": impact,
+    }

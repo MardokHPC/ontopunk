@@ -1,8 +1,8 @@
-# Canon/1 — specification v0.1 (working draft)
+# gnosis — specification v0.2 (working draft)
 
-**Date:** 2026-12-26 · **Status:** draft for Atto 0, no product code · **Working titles:**
-`Canon/1`, `ontopunk-core@1`. Where this specification and the earlier knowledge-ontology design
-diverge, this document follows the Atto 0 handoff.
+**Date:** 2026-12-30 · **Status:** draft for Atto I slice 1, read-only verifier only ·
+**Names:** `gnosis`, `ontopunk-core` (vocabulary package version 1). Where this specification and
+the earlier knowledge-ontology design diverge, this document follows the Atto 0 handoff.
 
 Normative keywords: **MUST**, **MUST NOT**, **SHOULD**, **MAY**.
 
@@ -10,14 +10,17 @@ Normative keywords: **MUST**, **MUST NOT**, **SHOULD**, **MAY**.
 
 Certification is not a human act. It is a **derivation**.
 
-- A statement is **justified** iff a finite proof tree exists whose leaves are admitted roots of
-  trust, whose edges follow permitted derivation relations, and which has no open doubt and no
-  open contradiction. The engine computes the state; no file may declare a justified state by
-  hand.
+- A statement is **justified** iff a finite clean proof tree exists whose leaves are admitted
+  roots of trust, whose edges follow permitted derivation relations, and which has no open doubt
+  on the node and no active contradiction on it. The engine computes the state; no file may
+  declare a justified state by hand.
 - An agent may propose statements. The engine justifies them. A human may **doubt** any node,
   without proof, and a signed resolution node is the only way to close that doubt.
 - Logic is non-explosive: contradictory premises make both sides contested; they never justify an
   arbitrary statement.
+- The propagation semaforo (section 7.3) separates red (no clean proof in the cascade) from
+  yellow (`justified` and `affected`: connected to the cascade but with an independent clean
+  proof) and green (outside the cascade).
 - There is no deletion. Supersession is explicit (`supersedes`), history stays citable (A5).
 
 Two computed status families are orthogonal:
@@ -25,6 +28,7 @@ Two computed status families are orthogonal:
 | Family | Values | Meaning |
 |---|---|---|
 | Certification state | `proposed`, `justified`, `contested`, `refuted`, `superseded` | Logical standing of a statement (section 8). |
+| Qualifier | `affected` (boolean) | Yellow semaforo: justified in the cascade with a clean proof. |
 | Freshness | `draft`, `fresh`, `needs-review`, `stale` | Whether stored bytes still match stored stamps (section 9). |
 
 ## 2. Canonical bytes, digests, domains and signatures
@@ -63,7 +67,7 @@ handle(domain, value) = "sha256:" || J(domain, value)
 ```
 
 A `sha256:<64 lowercase hex>` value is a digest handle. A 12-hex prefix may be displayed in logs
-or legacy stamps, but it is never authoritative for Canon/1 objects.
+or legacy stamps, but it is never authoritative for gnosis objects.
 
 Domains in v0.1:
 
@@ -103,15 +107,16 @@ ASCII("kp:sig") || 0x00 || ASCII(D) || 0x00 || cj(P)
   signature does not change the payload digest. Proof payloads MUST have an empty signature list.
 - Key identity is pseudonymous: the fingerprint identifies a key, not a person or legal entity.
   A signed attestation proves key possession and attributed authorship, not legal identity.
-  The verifier policy maps each admitted fingerprint to its raw 32-byte public key and its
-  roles; the fingerprint MUST equal `"sha256:" + H("kp:key", pubkey)` for that policy entry.
+  The verifier policy maps each admitted fingerprint to its raw 32-byte public key and exactly
+  one role (`recorder`, `sealer`, `witness`, `vocab`, `human`); separate keys for separate
+  roles. The fingerprint MUST equal `"sha256:" + H("kp:key", pubkey)` for that policy entry.
   A bundle never supplies trusted keys by itself.
 
 ## 3. Statements, kinds, relations and identity
 
 ### 3.1 Kinds
 
-The closed seed vocabulary `ontopunk-core@1` has six kinds:
+The closed seed vocabulary `ontopunk-core` has six kinds:
 
 `concept`, `claim`, `argument`, `issue`, `decision`, `structure-note`.
 
@@ -229,7 +234,7 @@ Rules:
   whether an image or log actually supports a statement; the engine only verifies seals and
   derivation. A file uploaded by an agent is never a root merely because it has a hash.
 
-## 5. Vocabulary package `ontopunk-core@1`
+## 5. Vocabulary package `ontopunk-core`
 
 A vocabulary package is a signed payload with domain `kp:vocab`:
 
@@ -237,7 +242,7 @@ A vocabulary package is a signed payload with domain `kp:vocab`:
 {
   "type": "vocab",
   "format": 1,
-  "spec": "Canon/1",
+  "spec": "gnosis",
   "name": "ontopunk-core",
   "version": 1,
   "validation_version": 1,
@@ -374,9 +379,14 @@ Rules:
 - `rule: "derived"`: `relation` is `derived_from` or `quotes`; `premises` is a non-empty list;
   every premise subject exists, matches its digests, has a valid proof, and the subject statement
   has a link with that relation from `subject` to `premise.subject`. All premises must be valid
-  (conjunction). Cycles and self-derivation are invalid.
-- A node is **justified** only if a valid proof tree exists and no state override of section 8
-  applies. Multiple proofs MAY exist; one valid proof suffices unless contested/refuted.
+  (conjunction). Cycles and self-derivation are invalid. A single proof payload uses one relation
+  for all its premises; mixed derivations use separate proof payloads. A `quotes` proof edge MUST
+  bind the quoted excerpt (exact excerpt/selector) in Atto I; current test vectors do not use
+  `quotes`.
+- A node is **justified** only if a **clean** proof tree exists (its statement nodes avoid every
+  attacked node from section 7.3) and no state override of section 8 applies. Multiple proofs MAY
+  exist; one clean proof suffices. The deterministic proof handle picks the lexicographically
+  smallest clean proof id for `affected` nodes and the smallest valid proof id otherwise.
 - A proof tree on request is bounded: default answer carries only the handle; `depth D` expands
   `premises` up to `D` levels (`0 <= D <= 32`, default `D = 0`).
 
@@ -388,9 +398,9 @@ Exact tracked locations:
 
 - Statements: `memory/<domain>/<slug>.md` (pages).
 - Evidence manifests and blobs: `memory/<domain>/<slug>.evidence/manifest.json` and sibling files.
-- Tracked event log: `memory/.canon/events.jsonl` — append-only, one canonical envelope JSON
+- Tracked event log: `memory/.gnosis/events.jsonl` — append-only, one canonical envelope JSON
   object per line, LF terminated.
-- Tracked sealed objects: `memory/.canon/objects/sha256/<first two hex>/<64 hex>.json` — each
+- Tracked sealed objects: `memory/.gnosis/objects/sha256/<first two hex>/<64 hex>.json` — each
   file contains the canonical signed envelope (or unsigned proof envelope) whose payload digest
   is the file name hex. Payloads are immutable; signatures are additive and audited by git.
   Root objects, proof objects and vocabulary packages live here.
@@ -415,46 +425,60 @@ key MUST equal `actor`.
   Signed by a key with role `human`; `target` must exist and `target_digest` bind its current
   statement digest. Any signed human doubt MUST be accepted; a machine or script CANNOT remove it.
 - **`resolution`** — closes a doubt:
-  `{"type":"resolution","format":1,"actor":"sha256:...","doubt":"sha256:<doubt event digest>","target":"kp:...","outcome":"withdrawn"|"cleared"|"refuted","basis":"withdrawal"|"decision"|"evidence","evidence":"optional sha256 handle","note":"optional text"}`.
+  `{"type":"resolution","format":1,"actor":"sha256:...","doubt":"sha256:<doubt event digest>","target":"kp:...","outcome":"withdrawn"|"cleared"|"refuted","basis":"withdrawal"|"decision"|"evidence","evidence":"required for evidence basis: sha256 handle in objects","note":"optional text"}`.
   Signed by a policy human key. `withdrawn`/`basis: "withdrawal"` MUST be signed by the same
   key as the doubt author. `cleared` or `refuted` require `basis` `decision` or `evidence`;
-  `refuted` makes the target refuted while active. Multiple valid resolutions with conflicting
-  outcomes leave the doubt open (contested), deterministically.
+  `refuted` makes the target refuted while active. `basis: "evidence"` requires the `evidence`
+  field, a valid `sha256:` handle that names an existing admitted object; otherwise it is a
+  validation error. Multiple valid resolutions with conflicting outcomes leave the doubt open
+  (contested), deterministically.
 
-### 7.3 Doubt propagation and impact
+### 7.3 Doubt propagation, semaforo and impact
 
-- An **open doubt** is a valid doubt with no valid resolution closing it.
-- A doubt on node `N` contests `N` and every statement transitively derived from `N` through
-  `derived_from` or `quotes` links (direction: dependent → premise). Propagation is conservative:
-  even an alternative path does not erase an open doubt on an ancestor in the closure.
-- A contradiction is active when both endpoints of a `contradicts` link have structurally valid
-  proofs to admitted roots. Both endpoints become contested, and their dependents follow the
-  same closure; no statement is derived from the contradiction by explosion.
-- Dependents of a `refuted` node are contested (no foundation). `refuted` itself stays refuted.
-- **Impact list** for a doubt = sorted (`id` ascending) list of statement ids in the contested
-  closure generated by that doubt (target plus dependents). A closed doubt has empty impact.
-  Events are set-evaluated: order in `events.jsonl` is append order for audit, not a timing or
-  priority rule.
+Paper semantics; all sets are computed in one pass from the event log, statements and proof trees:
+
+- `VP(v)` = structurally valid proof ids for statement `v`; `nodes(p)` = set of statement ids in
+  the proof tree of proof `p` (subject plus all premise subjects recursively).
+- `D` = targets of open doubts; `F` = targets of active `refuted` resolutions;
+  `S0 = D ∪ F`.
+- `Clean0(v)` = exists `p ∈ VP(v)` with `nodes(p) ∩ S0 = ∅`.
+- `X` = endpoints of active contradictions: a `contradicts` link between `a` and `b` where both
+  are `Clean0`. A `contradicts` link between a node and a node it explicitly `supersedes` is not
+  active (`supersedes` wins over `contradicts` on the same pair).
+- `S = S0 ∪ X` are the directly attacked nodes; `C = closure(S)` along all declared
+  `derived_from`/`quotes` links (direction: dependent → premise). Every seed in `S` is in `C`.
+- `Clean(v)` = exists `p ∈ VP(v)` with `nodes(p) ∩ S = ∅`.
+- **Red** = `C \ Clean`: the node is in the cascade and has no clean proof (this includes every
+  direct target in `S`, because its own subject is in its proof tree). **Yellow** = `C ∩ Clean`:
+  connected to the cascade but with an independent clean proof. **Green** = outside `C` with a
+  valid proof. A direct doubt stays red even when the node has an independent proof (A3).
+- The **impact** of a doubt on target `t` separates red and yellow:
+  `{"red": sorted(closure({t}) ∩ red), "yellow": sorted(closure({t}) ∩ yellow)}`. A closed doubt
+  has empty impact. Events are set-evaluated: order in `events.jsonl` is append order for audit,
+  not a timing or priority rule.
 
 ## 8. Computed certification states
 
-States are computed by a pure function of admitted statements, objects, events and policy, in
-this precedence order:
+States and the `affected` qualifier are computed by a pure function of admitted statements,
+objects, events and policy, in this precedence order:
 
 1. **`refuted`** — a valid resolution with `outcome: "refuted"` closes a doubt on this node.
-2. **`contested`** — node is a target of an open doubt, an active contradiction endpoint, in the
-   contested closure of section 7.3, or a dependent of a refuted node.
-3. **`superseded`** — an admitted statement `S` with an active `supersedes` link to this node
-   (S is not refuted and not contested). `superseded_by` is derived in reading; nothing is
-   deleted and history remains citable.
-4. **`justified`** — a valid proof tree exists, no open attack/contradiction applies, and every
-   proof premise is justified (not refuted/contested). Superseded nodes can still serve as
-   premises for historical proof chains; state of the dependent is computed separately.
+2. **`contested`** — node is in red (`C \ Clean`, section 7.3): directly attacked or in the
+   cascade without a clean proof. This includes dependents of a refuted node without a clean
+   proof.
+3. **`superseded`** — an admitted green statement `S` (justified, not affected) has an active
+   `supersedes` link to this node. A yellow node does not activate `supersedes`; a superseded
+   target does not participate as an endpoint of an active contradiction. `superseded_by` is
+   derived in reading; nothing is deleted and history remains citable.
+4. **`justified`** — a clean proof tree exists and no higher rule applies. Yellow nodes
+   (`justified` and in the cascade with a clean proof) carry `affected: true`; green nodes carry
+   `affected: false`. Superseded nodes can still serve as premises for historical proof chains;
+   state of the dependent is computed separately.
 5. **`proposed`** — staging only: no admitted proof/tracked seal yet. A tracked statement
    without a valid proof is not admitted and is a validation error, not `justified`.
 
-Contradiction between two justified statements is never auto-resolved and never a license to
-derive anything arbitrary.
+Contradiction between two clean statements is never auto-resolved and never a license to derive
+anything arbitrary.
 
 ## 9. Freshness (hash only)
 
@@ -469,7 +493,7 @@ Freshness is computed from stored bytes and stamps; it is orthogonal to certific
   - `anchor-changed <anchor>` if anchored bytes differ from `certified_anchors`.
 - `stale`: an evidence item or anchor is missing (`evidence-missing <name>`,
   `anchor-missing <anchor>`); `stale` wins over `needs-review`.
-- Never stale by time. There is no `review_after` field in Canon/1 v0.1.
+- Never stale by time. There is no `review_after` field in gnosis v0.2.
 - `certified_evidence` stores the full `sha256:<hex>` manifest digest; existing anchor-page
   stamps keep their current 12-hex format. Knowledge freshness/derivation writes stamps only
   through the engine; a page file never declares a computed state.
@@ -481,9 +505,9 @@ A Bundle/1 is a canonical JSON object sufficient to verify statements offline wi
 ```json
 {
   "format": 1,
-  "spec": "Canon/1",
+  "spec": "gnosis",
   "vocab": {"name": "ontopunk-core", "version": 1, "digest": "sha256:<package digest>"},
-  "statements": {"kp:claim:demo:x": {"id": "kp:claim:demo:x", "kind": "claim", "title": "...", "body": "...", "links": [], "evidence": "sha256:<manifest or null>"}},
+  "statements": {"kp:claim:demo:x": {"id": "kp:claim:demo:x", "kind": "claim", "title": "...", "body": "...", "links": [], "evidence": null}},
   "manifests": {"sha256:<manifest digest>": {"format": 1, "items": [], "annotations": []}},
   "objects": {"sha256:<payload digest>": {"payload": {"type": "proof", "format": 1, "...": "..."}, "signatures": []}},
   "events": [{"payload": {"type": "doubt", "format": 1, "...": "..."}, "signatures": []}],
@@ -507,23 +531,28 @@ Rules:
   listed as `proposed` (not admitted). The policy (trusted key fingerprints and roles, trusted
   vocabulary packages) is supplied by the verifier outside the bundle; a bundle must never be
   trusted just because it names a key or vocabulary package. Policy entries carry the raw
-  public key bytes and roles per fingerprint, e.g.
-  `{"key":"sha256:<fp>","public_key":"<64 hex>","roles":["human"]}`; the fingerprint is
-  recomputed from the public key and must match.
+  public key bytes and exactly one role per fingerprint, e.g.
+  `{"key":"sha256:<fp>","public_key":"<64 hex>","roles":["human"]}`; allowed roles are
+  `recorder`, `sealer`, `witness`, `vocab`, `human`; one key holds one role (separate keys for
+  separate roles); the fingerprint is recomputed from the public key and must match.
 
 ## 11. Minimal response and deterministic brief
 
 Agents query the library; they do not read the whole store.
 
 - Minimal response object (`answer/1`):
-  `{"format":1,"spec":"Canon/1","id":"<kp id>","state":"justified","proof":"proof:sha256:<hex>"}`.
-  `proof` is `null` when no proof applies (contested/refuted/proposed). Optional `"impact"` lists
-  sorted affected ids for a doubt/attack query.
+  `{"format":1,"spec":"gnosis","id":"<kp id>","state":"justified","affected":false,"proof":"proof:sha256:<hex>"}`.
+  `affected` is true for yellow nodes (`state: "justified"` with a clean proof in the cascade);
+  `proof` is the clean proof handle when justified (including yellow) and `null` when no proof
+  applies (contested/refuted/proposed). `impact` on a doubt/attack query is an object with
+  sorted `red` and `yellow` id lists (section 7.3); verifier diagnostics may still expose a
+  suspended proof id for red/refuted nodes, but the minimal answer reports `null`.
 - `proof <handle> --depth D` returns the proof payload with `premises` expanded to depth `D`
   (default 0, maximum 32); deeper nodes are referenced by handle.
 - `brief <topic> --budget N` is deterministic: no wall clock, no randomness, stable total order
   with statement id as final tie-breaker; `N` is a UTF-8 byte budget for rendered output. Only
-  `justified` statements count as facts; contested/refuted/superseded/proposed statements are
+  green `justified` statements count as facts; yellow (`affected`) statements are warnings
+  outside the fact budget until green; contested/refuted/superseded/proposed statements are
   excluded from facts and may only be reported as warnings outside the fact budget. The whole
   justified set is ambient fact space; the curated Codex is promoted by reference from issues,
   decisions and briefs. Concepts (`concept`) are the curated spine; claims attach with `about`
@@ -531,16 +560,17 @@ Agents query the library; they do not read the whole store.
 
 ## 12. Conformance classes (v0)
 
-At least one class is required for Atto 0:
+At least one class is required:
 
-- **`canon-1-verifier-v0`** — offline stdlib verifier. MUST implement: canonical JSON and
+- **`gnosis-verifier-v0`** — offline stdlib verifier. MUST implement: canonical JSON and
   domain-separated digests; RFC 8032 Ed25519 verification; statement/manifest/vocabulary/root/
-  proof/bundle validation; doubt signature and state computation with impact list; acceptance of
-  the three vectors in `spec/vectors/` and rejection of tampered hashes/signatures/proofs.
-  It does NOT need to implement ontopunk CLI, memory pages, graph, UI or any engine command.
-- Future classes (`engine-v0`, `bundle-producer`) are out of Atto 0 scope.
+  proof/bundle validation; doubt signature and state computation with `affected` and the split
+  red/yellow impact; acceptance of the four vectors in `spec/vectors/` and rejection of tampered
+  hashes/signatures/proofs. It does NOT need to implement ontopunk CLI, memory pages, graph, UI
+  or any engine command.
+- Future classes (`engine-v0`, `bundle-producer`) are out of scope for the verifier slice.
 
-## 13. Limits (what Canon/1 cannot know)
+## 13. Limits (what gnosis cannot know)
 
 - A seal proves bytes, not truth. A signature proves key possession, not legal identity.
 - A computation root proves the recorded command/output pair and policy trust; offline

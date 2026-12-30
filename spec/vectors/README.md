@@ -1,7 +1,7 @@
-# Canon/1 test vectors (Atto 0)
+# gnosis test vectors
 
-Three self-contained Bundle/1 vectors with canonical bytes, hashes, signatures and expected
-results. They are verifiable by hand with the formulas in [../canon-1.md](../canon-1.md) and by
+Four self-contained Bundle/1 vectors with canonical bytes, hashes, signatures and expected
+results. They are verifiable by hand with the formulas in [../gnosis.md](../gnosis.md) and by
 the minimal stdlib verifier [verify.py](verify.py). No product code is needed.
 
 Files:
@@ -10,12 +10,13 @@ Files:
 |---|---|
 | [a.json](a.json) | Vector a: claim justified by a reproducible computation root. |
 | [b.json](b.json) | Vector b: claim derived through a finite `derived_from` chain ending in a sealed artifact root. |
-| [c.json](c.json) | Vector c: signed human doubt on a premise; contested subtree and sorted impact list. |
-| [policy.json](policy.json) | Test trust policy: three public keys with roles and the trusted vocabulary package. |
-| [expected.json](expected.json) | Expected computed states, proof handles and impact lists. |
-| [verify.py](verify.py) | `canon-1-verifier-v0` reference verifier (Python 3.8+ stdlib only). |
+| [c.json](c.json) | Vector c: signed human doubt on a premise; contested (red) subtree and split impact. |
+| [d.json](d.json) | Vector d: doubt on a premise plus an independent proof path; yellow (`affected`) nodes and green separation. |
+| [policy.json](policy.json) | Test trust policy: five public keys, one role each, and the trusted vocabulary package. |
+| [expected.json](expected.json) | Expected states, `affected` list, proof handles and split impact. |
+| [verify.py](verify.py) | `gnosis-verifier-v0` reference verifier (Python 3.8+ stdlib only). |
 
-Private keys are not included. The three test keys are throwaway deterministic test inputs used
+Private keys are not included. The five test keys are throwaway deterministic test inputs used
 only to produce fixed public keys and signatures; only public keys and signatures appear here.
 
 ## Run
@@ -24,8 +25,8 @@ only to produce fixed public keys and signatures; only public keys and signature
 python spec/vectors/verify.py
 ```
 
-Expected output ends with `vectors: 3/3 ok`. It also prints each vector's computed states,
-proof handles and the impact list of vector c.
+Expected output ends with `vectors: 4/4 ok`. It also prints each vector's computed states,
+affected (yellow) nodes, proof handles and impact lists.
 
 ## Canonical bytes
 
@@ -60,128 +61,171 @@ Blob digest: plain `sha256(raw bytes)` (64 lowercase hex), stored as `"sha256:<h
 
 ## Test trust policy
 
-`policy.json` (canonical bytes, sha256 file hash is in "Vector hashes" below) carries public
-keys only:
+`policy.json` (canonical bytes; file sha256 in "Vector hashes" below) carries public keys only.
+Each key holds exactly one role:
 
-| Role(s) | Key fingerprint | Public key (hex) |
+| Role | Key fingerprint | Public key (hex) |
 |---|---|---|
-| `recorder` | `sha256:f324d3a5419c969053ac8be79de80b4ba2bdb2077fbd06488b19f35c54209094` | `1704d1a1add2315318a5f3003c29f6edf1a3938c9c9d7fff702b475f80763e26` |
-| `sealer`, `vocab` | `sha256:b73749c4ad3806687fca83d91fac9f5893aadb23bb308e297f5d048dd2621531` | `9b83f8d8a635f28dc16d8499f22f6a7940f1cbaab4406c5bf1202cf485b8563b` |
-| `human` | `sha256:285a9c13f221772aed00cb523e49a88f85fc8583b26b8ca7553fa8e6875dc8af` | `0c8b3de4e9fa0493d2da7f6dc3c49bd42d7ae4b157c5091a7629ccbd0e2a1c33` |
+| `recorder` | `sha256:a6c15f8d8ff6558f0a3af8269e39cdf762db918f456e180f25a6d0b7e10e1bb9` | `183078265bc1647ea5d6a4f220c4873eadd6e5b1df5f99303eb6fa4a897a4d26` |
+| `sealer` | `sha256:9cd1d738a49c8b4cff7cc343d9ee0d8b7b5a17d36ab34545ea31a5f457163530` | `475f9889d577ba6e0d0aa285f52cb179e88fff85855606346af06d0d2831599e` |
+| `vocab` | `sha256:ae1c25c2feaee75877b9ef7bb02921b0940a913b5191bcb3049ddca6a30b4254` | `fbc432aac8171a13448454919a3c62b467df027c311a0d05cd18f6fe90b6d501` |
+| `witness` | `sha256:961d651f15f7f61098f07f36e9dd17f4b0f340bbdfefc73822c3bcc7d0236f48` | `fdc149bbe1f4f13bdd9803be6379b2c1fead3aa7e1f88c60fb84b357fd9a94bd` |
+| `human` | `sha256:ec7f0acaa10cb266e79c4fd42a92d02a0ee8e557ae40f8d86c250436dc6b53de` | `8a02440dd21b1cd09431f3cbe0a7fa902e238c3e0f8ce4b0e45306e1e49cc6a9` |
 
-Trusted vocabulary package: `ontopunk-core@1`, digest
-`sha256:f60cf3fdf9c7c606e95acf4152b349e638f24b707c2d4a16042d1e4121ba0b79`.
+Trusted vocabulary package: `ontopunk-core` version 1, digest
+`sha256:8f965a130a80f096e455bc66b7837f2c01f67ceb47b312903e72b250a43753ed`.
+Its payload has `"spec": "gnosis"` and `"name": "ontopunk-core"`.
 
 ## Vector a — justified by a reproducible computation root
 
 Statement `kp:claim:vector-a:reproducible-build` (claim) has an evidence manifest with one
-`text/plain` item `build-log`/`build-log.txt`; its blob raw bytes are `exit=0\nartifact=canon-demo\n`
-(sha256 `be67ace6da78ae88c1373c00bbea11a29106a6d9e732dc34fecccac97f5db9e8`).
+`text/plain` item `build-log`/`build-log.txt`; its blob raw bytes are `exit=0\nartifact=gnosis-demo\n`
+(sha256 `636349fd2c6c57d5fcdc83ae8f874ac2fe5022da13e2d3e0ce8514242e66c61d`).
 The computation root payload records `command = ["python", "-m", "unittest", "discover", "-s",
 "tests"]`, `commit = 0123456789abcdef0123456789abcdef01234567`, environment
 `{os: linux, runtime: python3.8}` and the output descriptor identical to the manifest item.
 It is signed by the `recorder` key. The proof payload has `rule: "root"`, `root_kind:
 "computation"`, subject and subject digest matching the statement.
 
-Expected: statement state `justified`; proof handle
-`proof:sha256:dee10f2b721cc7eb5f30389f7405f0f53c70ff54a802ea5119a24edff1a233c8`.
+Expected: statement state `justified`, not affected; proof handle
+`proof:sha256:1e6aa212b00f69a1d600367743a3c0316955a3cd76ee6ff3e16e3ffbbbf3685d`.
 
 ## Vector b — derived chain ending in a root
 
 Statements `kp:claim:vector-b:input-sealed`, `kp:claim:vector-b:digest-checked`,
 `kp:claim:vector-b:conclusion`. The root is a signed `artifact` root (role `sealer`) for the
-manifest item `input`/`input.txt` (raw bytes `canon/1 input\n`, sha256
-`3f3dd24f2ee4d794498ad10d4bfe66c576d460d9ec20a3ff4880d72d9184a9e9`). The derived proof payloads
+manifest item `input`/`input.txt` (raw bytes `gnosis input\n`, sha256
+`376b33b2dbaeb2331db64574e77cde4af96bd4f986f9c6f23bae7fe667bf14e9`). The derived proof payloads
 carry `rule: "derived"`, `relation: "derived_from"`, and premises with subject, statement digest
 and premise proof digest; the statement records carry matching sorted `derived_from` links.
 
-Expected: all three statements `justified`; proofs:
+Expected: all three statements `justified`, none affected; proofs:
 
-- `input-sealed`: `proof:sha256:a881206285f22309e7468ff255d4ef0d769e1672908be37af533ff9806c9fa6c`
-- `digest-checked`: `proof:sha256:f468c6e0a2c0f0e9748db01833aaa74c6d1f119abe05160ff5f3c452423d8ade`
-- `conclusion`: `proof:sha256:ec807854c99f8e8683230a69e3c71e3cfee2b2e0a3f0229c2d0da53452858f2b`
+- `input-sealed`: `proof:sha256:471e50b9fae2a72557e82375086b2aa9d48b5ea7a7cbc500ba12afb020c81616`
+- `digest-checked`: `proof:sha256:42261ae932cac3624811da9eff2b0bd9ef150f365fc42b312c75080fc6afe12f`
+- `conclusion`: `proof:sha256:e30d044b9a8aad636af5c63661821e18b255ad285aab9263076c13cae11823f2`
 
-## Vector c — doubt on a premise, contested subtree, impact list
+## Vector c — doubt on a premise, red subtree, split impact
 
 Statements: `premise` (justified by a sealed artifact root), `derived-one` (`derived_from`
 premise), `derived-two` (`derived_from` derived-one), and independent `unrelated` (justified by
 its own sealed artifact root). One signed `doubt` event by the `human` key targets `premise` and
 binds its current `target_digest`; reason: "The quoted artifact does not state the premise."
-There is no resolution event, so the doubt is open.
+There is no resolution event, so the doubt is open. None of these nodes has an independent proof,
+so the whole cascade is red (`contested`); `unrelated` stays green (`justified`).
 
-Propagation follows `derived_from`/`quotes` dependents conservatively: `premise`,
-`derived-one` and `derived-two` are `contested`, while `unrelated` stays `justified`. Impact list
-for the doubt (sorted ids, target included):
+Impact for the doubt:
 
 ```text
-kp:claim:vector-c:derived-one
-kp:claim:vector-c:derived-two
-kp:claim:vector-c:premise
+red:    derived-one, derived-two, premise
+yellow: (empty)
 ```
 
-Proof handles (suspended, not erased):
+Proof handles (suspended for red nodes; diagnostics only):
 
 - `premise`: `proof:sha256:a1bf462a8b5feaec4ae6e7a1bd8a9c1e19f8a117f920cd6da5cf662769de83eb`
 - `derived-one`: `proof:sha256:fabd30175f868e56baa3977225aa1945a9a0d65959f571c6022ff57dfd6652a5`
 - `derived-two`: `proof:sha256:8368e82c1e9bcdcfe75194072e2667ca5dbed3b84f9d91640781119b12ccc603`
 - `unrelated`: `proof:sha256:133e3c680f4fc915a127ccd728f739c91899a6f9615baf2abf444f02493667a4`
 
-Doubt event digest: `sha256:d078f8415bf652fd043b6ecc42a7fb2bae090bd1a5f139df58b89d9222172a2c`.
+Doubt event digest: `sha256:10981efb513ccab80b1b9217269ae6e6015f7abb13b49180a52c70725a882b0a`.
+
+## Vector d — doubt with an independent clean proof path (yellow semaforo)
+
+Statements: `premise` (doubted, red), `only-chain` (`derived_from` premise, only contaminated
+proof → red), `anchored` (independent sealed artifact root → green), `dual` (`derived_from`
+anchored **and** premise, with two proof objects: one contaminated via premise, one clean via
+anchored → yellow), `downstream` (`derived_from` dual, proof references the clean dual proof →
+yellow). The contaminated proof id
+`sha256:3fdff0e84d0faefe01f31471e6f642daf4c3255024dc917d79550947825e1e8a` is lexicographically
+smaller than the clean dual proof id
+`sha256:6ea82a99e0254dec3dca4f4ae0ab33f4a1a9ea393081567fb30e1de3da2dd281`; the yellow proof
+handle MUST pick the clean one. A direct doubt on `dual` would make it red despite its clean
+proof.
+
+Expected states: `premise` contested, `only-chain` contested, `dual` justified, `downstream`
+justified, `anchored` justified. `affected` (yellow): `downstream`, `dual`.
+
+Impact for the doubt on `premise`:
+
+```text
+red:    only-chain, premise
+yellow: downstream, dual
+```
+
+Proof handles:
+
+- `premise`: `proof:sha256:5bb9fdfa11b38cfdf10ce179901ec4ba2fa2ba020c6d53291c060b9136d50dcd`
+- `only-chain`: `proof:sha256:12fd1f205848cc56e1ff00b91e311e232853b53eb2f0c90218e288d04ba421b0`
+- `anchored`: `proof:sha256:0e1382fdf0ceaf112f061cc31e2f8eec8154cc72fb19bdfb71e273e474ea1d02`
+- `dual` (clean): `proof:sha256:6ea82a99e0254dec3dca4f4ae0ab33f4a1a9ea393081567fb30e1de3da2dd281`
+- `downstream`: `proof:sha256:9bc0d409f5eccb1370a6ef03fd19e2e17d3fd6dde2665a2f1ee0f9448a0aa9aa`
+
+Doubt event digest: `sha256:030a08981b1a97df8383c29a899eb7f00da14baa9d673f586e7bfc468f662c24`.
 
 ## Vector hashes (file bytes, canonical)
 
 | File | sha256 of file bytes |
 |---|---|
-| `a.json` | `422dc3fc7a3948ee849d00e8f7adbc2aa5099955abc4924b82cfaffdecc9ea84` |
-| `b.json` | `b7f4c0adbd6c4bdca5a1d6acfd35d837f8ff6148dc28318aab3aec53fcfab398` |
-| `c.json` | `b7d0dfd2098572e878bae37c3634a8a236317b4dfde79e5296a74989851fc1ac` |
-| `policy.json` | `907749e4005a32f71e826f9450754e86d594820399841c8b56d42fbf72c96f6c` |
-| `expected.json` | `c895cc9c3ffca80d089ba3fed375d91d01448911e733ef4bf20f833f3974b339` |
+| `a.json` | `3157a8e8c750359b2af03a81bb9847da8cb8d2715d5b97adc59104f64704fd9d` |
+| `b.json` | `3c3335d2e3b83117647f833aa04cbdaaecbeaa4b146e43db710e122242511b10` |
+| `c.json` | `8fba85cd330f546f907e9366535a5520ea45c06394d251cdf4c17b51c8ca7f52` |
+| `d.json` | `47d77d8eb1f701591b4bbd4dfd4bb16e10975562b1e81643069b2bc70dfffe89` |
+| `policy.json` | `99151b47843be55288e2dd8696425cc00716beb0e12e763ab93a71557961a1b8` |
+| `expected.json` | `b837c748fa93f323ad2897d9c735068d6af55e3a859b91857e29b7efceddbe9e` |
 
 Statement digests:
 
 | Vector | Statement | Digest |
 |---|---|---|
-| a | `kp:claim:vector-a:reproducible-build` | `sha256:bf823f562deec548ec5c56f54e5d4a7a60c7afa694e688164756c7fdb753b2ab` |
-| b | `kp:claim:vector-b:input-sealed` | `sha256:0fa5ef55744a5611a64351a825fa2c2ba1fe2c2e0d69b83ff3c742aaa4915fc7` |
+| a | `kp:claim:vector-a:reproducible-build` | `sha256:56a852e1a0506ef1a94ca61fb80f32c5f64aef4c93da83ca6dfeec7f83bfc747` |
+| b | `kp:claim:vector-b:input-sealed` | `sha256:ddd3879692c45e2c8fb1be9755efa01b9cf4925e346fae698cafe1a489717ade` |
 | b | `kp:claim:vector-b:digest-checked` | `sha256:4ef26ceabb987cf0218fe418e2de01007eeaacfda90f7348019c4401e573c722` |
 | b | `kp:claim:vector-b:conclusion` | `sha256:5f72734a082f846abf8290f29b6f1dd4a2de881049e5afd777090cd26e974bfa` |
 | c | `kp:claim:vector-c:premise` | `sha256:c7172bb61e7abf9987e6d4e0f54d1ba275157e1c422051d9d3a734cdfb276072` |
 | c | `kp:claim:vector-c:derived-one` | `sha256:0506bc68a4f5c16838aee0e6aeacfae6f75eccddf185f3bffeb27793cb16f06c` |
 | c | `kp:claim:vector-c:derived-two` | `sha256:ec95a87818a2f4cc0b582d3d031fcd718a80a074a2e962a678e51c26882bea76` |
 | c | `kp:claim:vector-c:unrelated` | `sha256:ccac4e07af3c54b540d05b39f08b2fc5d39cf19d1b995b70ad70be9d9ae3ead1` |
+| d | `kp:claim:vector-d:premise` | `sha256:7bc3986d32846a8360f3ecf9d614f22c7a971d9c1a887949c5072af9a9b0ee8a` |
+| d | `kp:claim:vector-d:anchored` | `sha256:4b674a5c7aec48106273681bb831becd79f33cac4211c07a3aca3e84d74445f0` |
+| d | `kp:claim:vector-d:only-chain` | `sha256:62d700d0e6d16a81769cde30d4e7718097ea984b2518d57cb37df7cb0f767986` |
+| d | `kp:claim:vector-d:dual` | `sha256:7155c7a9a2b188fade4ba5fe7644f271d2724fc21c10494f41bf26908606f597` |
+| d | `kp:claim:vector-d:downstream` | `sha256:6291c01b6f8b9208f612949d01ffc9be3157e3469150906f505776e3542bb419` |
 
 Manifests, roots and vocabulary:
 
 | Item | Digest |
 |---|---|
-| a manifest | `sha256:e9d6253e50923c59e84f1dfe11ebea52067f0ecedb8482791ec038245001dd61` |
-| a computation root | `sha256:8ed1106a4174b1e9b56fd4333baa910446ffc2704d40588f9c2e7b48d8071995` |
-| b artifact root | `sha256:1801f3b6cd08c1a815a0052ffcfa7b11bb2e849755eea7e25241a5a82a1059b2` |
-| b manifest | `sha256:18e900a3554770baadb691551c23faa5d5bdf719b23f9e6d49fbf7d0162a5492` |
+| a manifest | `sha256:d71c11fec22bfa192eeb96d70686ec705c90188907ed2c0496649edac9212475` |
+| a computation root | `sha256:97dd09d0380155606d5b550d3afaac2bc757b4157e4da11e53208f22c32d7906` |
+| b manifest | `sha256:b630d3fcdce3f79a4b0a7eb0625cee5ab01e6841944fa5da3b53a38de37f3265` |
+| b artifact root | `sha256:28046a9ef0297963aae8c041d5c41cdb7b075431ab195c949d7547bc8db30add` |
 | c premise manifest | `sha256:9ab059fe26353d2a3691c741b469f7f25725cffe3ec48d724dc5367329ee0c8a` |
 | c premise artifact root | `sha256:0d2fde6b84988524b52040363a1b9bd88ee863d286906984a78e7e400a0f8834` |
 | c unrelated manifest | `sha256:63a87940b66f4f840d10d23b1dc9dca7df4d80ccd29db0965fe3ae7015415648` |
 | c unrelated artifact root | `sha256:a7df5edf070be3c9bd9f948af04b25823b5c9b93b41134e4a1f1fdbcb8da78da` |
-| vocabulary `ontopunk-core@1` | `sha256:f60cf3fdf9c7c606e95acf4152b349e638f24b707c2d4a16042d1e4121ba0b79` |
+| d premise manifest | `sha256:3e522789ead83c5d7e0e68ab24fc1eb32c4960b4471ed03addc1e62b65ba0bc0` |
+| d premise artifact root | `sha256:cef99636438693643a968bd836f957e55baace9f7489481707b225483d8c2125` |
+| d anchored manifest | `sha256:ad15e9ea24d22a5658d851fe60f046ed85807c248faab6cad99b0104b55248c5` |
+| d anchored artifact root | `sha256:110445480d6784f556877376f38c747c220f013722704964d57f45a9ac01093a` |
+| vocabulary `ontopunk-core` | `sha256:8f965a130a80f096e455bc66b7837f2c01f67ceb47b312903e72b250a43753ed` |
 
 ## Step-by-step hand verification
 
 1. **Canonical bytes.** For each JSON file, confirm the byte sequence equals `cj(parsed)`
-   (pointer above) and no float appears. The three vector files and policy/expected files are
-   already in canonical form.
-2. **Blobs and manifests.** In `a.json`, base64-decode `blobs["sha256:be67...b9e8"]["data"]`,
-   check its raw sha256 is `be67...b9e8` and length is 27; confirm the manifest item's `file` is
-   a safe basename, `media` is `text/plain`, and `handle("kp:manifest", manifest)` equals the
-   `manifests` key and statement `evidence`.
+   (pointer above) and no float appears. All vector, policy and expected files are canonical.
+2. **Blobs and manifests.** In `a.json`, base64-decode the blob, check its raw sha256 is
+   `636349...c61d` and length is 28; confirm the manifest item's `file` is a safe basename,
+   `media` is `text/plain`, and `handle("kp:manifest", manifest)` equals the `manifests` key and
+   statement `evidence`.
 3. **Statement digest.** Build the six-key statement record, compute
    `handle("kp:statement", record)`, compare with `subject_digest` in the proof and with tables
    above.
 4. **Vocabulary and roots.** Compute `handle("kp:vocab", vocab_payload)` and check it equals
-   `vocab.digest` and `objects` key; verify its signature by the `sealer`/`vocab` public key over
-   the domain-separated message. Check root payload digests with `kp:root:<kind>`, signatures by
-   the role key (`recorder` for a; `sealer` for b/c), and output/item binding to the manifest
-   item and blob.
+   `vocab.digest` and `objects` key; verify its signature by the `vocab` key over the
+   domain-separated message. Check root payload digests with `kp:root:<kind>`, signatures by the
+   role key (`recorder` for a; `sealer` for b/c/d), and output/item binding to the manifest item
+   and blob. Policy keys each carry exactly one role.
 5. **Proofs.** For vector a, `rule: "root"` references the computation root; the proof digest is
    `handle("kp:proof", proof_payload)`, and its handle is `proof:` + digest. For vector b, each
    derived proof has one premise whose statement exists, digest matches, `derived_from` link
@@ -189,10 +233,14 @@ Manifests, roots and vocabulary:
    root. Recompute each proof digest and compare the table.
 6. **Doubt propagation.** In vector c, verify the single doubt event signature by the `human`
    key over `kp:event:doubt` and that `target_digest` equals the premise statement digest. Build
-   the dependency closure starting at `premise` following `derived_from` links; it yields the
-   three contested ids and leaves `unrelated` justified. Sort the ids for the impact list.
-7. **Negative checks.** Change any byte in a canonical payload or number: its digest no longer
+   the dependency closure starting at `premise` following `derived_from` links; no node has an
+   independent proof, so the closure is red; `unrelated` is green.
+7. **Yellow semaforo.** In vector d, the same closure contains `dual` and `downstream`, both with
+   a clean proof tree that avoids the attacked `premise`. They are justified with
+   `affected: true`; `dual`'s handle must be the clean proof, not the contaminated smaller id.
+   A direct doubt on `dual` would put `dual` in the attacked set and make it red.
+8. **Negative checks.** Change any byte in a canonical payload or number: its digest no longer
    matches the map key, so verification MUST fail. Flip a signature byte: Ed25519 verification
    fails. Change `root.output.sha256` without re-signing: root digest and signature check fail.
-   Add an open doubt on any node in b: that node and all its `derived_from` dependents become
-   contested while unrelated roots stay justified.
+   Add an open doubt on any node in b: that node and its `derived_from` dependents become red
+   unless they have a clean independent proof.

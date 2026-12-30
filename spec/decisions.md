@@ -1,70 +1,57 @@
-# Canon/1 — decisions closed in Atto 0
+# gnosis — decisions (Atto 0 and 2026-12-30 owner answers)
 
-**Date:** 2026-12-26 · **Status:** draft v0.1, working titles. Choices below close the five
-decisions requested by the Atto 0 handoff; anything not covered by the handoff is listed under
-open questions for the owner.
+**Date:** 2026-12-30 · **Status:** draft v0.2. Working names are now fixed by the owner:
+specification **`gnosis`**; vocabulary package **`ontopunk-core`** (version 1). Internal
+domains `kp:`, id prefix `kp:`, `format: 1` and `validation_version: 1` stay unchanged.
 
 ## D1 — Signatures: Ed25519 in pure Python stdlib
 
-**Choice.** Ed25519 (RFC 8032) verifying and signing inside the Python 3.8+ standard-library
-core, implemented in pure Python with no third-party package. Signatures are detached envelopes
-over canonical, domain-separated payloads (`kp:sig`, payload domain, `cj(payload)`). Private keys
-live only in user files outside the repository; no private key, seed or key file is ever tracked,
-bundled or logged. Authentication and integrity use Ed25519 signatures only; no symmetric
-cryptography is part of Canon/1.
+**Choice.** Ed25519 (RFC 8032) sign/verify inside the Python 3.8+ standard-library core, pure
+Python with no third-party package. Signatures are detached envelopes over canonical,
+domain-separated payloads (`kp:sig`, payload domain, `cj(payload)`). Private keys live only in
+user files outside the repository; no private key, seed or key file is ever tracked, bundled or
+logged. No symmetric cryptography is part of gnosis.
 
-**Why.** The handoff default is kept. Ed25519 has a small, well-specified surface, deterministic
-signing, compact 64-byte signatures, and RFC 8032 test vectors that make a stdlib-only verifier
-testable across Python 3.8+ on Linux, Windows and macOS. Pure-Python verification keeps the
-`canon-1-verifier-v0` class free of compiled dependencies and matches the kernel's stdlib-only
-rule. Symmetric keys would require shared secrets and key distribution; they do not fit an
-offline, portable, pseudonymous proof system.
-
-**Consequence.** Hash-only verification remains usable without signatures, but signed roots,
-attestations, vocabulary packages, doubts and resolutions require Ed25519 verification. Key
-management is local and user-scoped, never repository-scoped.
+**Why.** Small specified surface, deterministic signing, RFC 8032 test vectors and a stdlib-only
+`gnosis-verifier-v0` across Python 3.8+ on Linux, Windows and macOS. Symmetric keys do not fit
+an offline, portable, pseudonymous proof system.
 
 ## D2 — Events and sealed objects: content-addressed plus tracked signed log
 
-**Choice.** Two tracked locations under `memory/.canon/`:
+**Choice.** Tracked locations under `memory/.gnosis/` (renamed from the previous `.canon`
+working name at the same time as `gnosis`; no product code reads it yet):
 
-- `memory/.canon/events.jsonl` — append-only explicit event log; one canonical signed envelope
-  per LF line, with `seal`, `doubt` and `resolution` events.
-- `memory/.canon/objects/sha256/<first two hex>/<64 hex>.json` — content-addressed sealed
+- `memory/.gnosis/events.jsonl` — append-only event log; one canonical signed envelope per LF
+  line, with `seal`, `doubt` and `resolution` events.
+- `memory/.gnosis/objects/sha256/<first two hex>/<64 hex>.json` — content-addressed sealed
   objects (roots, proofs, vocabulary packages), payload-addressed; payload bytes immutable and
   signatures additive/audited by git.
 
 Statements stay in `memory/<domain>/<slug>.md`; evidence manifests and blobs stay in the sibling
 `memory/<domain>/<slug>.evidence/` directory. `.onto/` is local, ignored staging (proposals,
-caches, rebuildable derived indexes) and is never authoritative. Git transports and audits the
-tracked files; there is no database server, no external ledger and no service process.
+caches, rebuildable indexes) and is never authoritative. Git transports and audits tracked
+files; no database server and no external ledger.
 
-**Why.** The handoff replaces the earlier design-v1 choice of a JSONL ledger with only git and
-stamps: it asks for content-addressed objects plus an explicit tracked event log of signed
-records. Keeping objects content-addressed makes duplicate writes no-ops and makes every
-reference a digest; keeping the event log explicit and signed makes seals, doubts and
-resolutions auditable in git history. Repository-local files remain portable and offline-first.
+**Why.** It follows the handoff: content-addressed objects plus an explicit tracked event log of
+signed records. Content addressing makes duplicate writes no-ops and references become digests;
+the signed log makes seals, doubts and resolutions auditable in git history.
 
-**Consequence.** Deleting `.onto/` loses nothing authoritative. Removing a tracked event or
-object is visible in git history and violates A5; consumers must not rewrite or compact
-`events.jsonl`. Semantics are evaluated as a set of events and objects, not by wall-clock order.
+**Merge policy (owner answer 6a).** Events are set-evaluated; git merge is transport; the bundle
+producer deduplicates by event digest and sorts events by digest. Two valid resolutions with
+conflicting outcomes leave the doubt open (contested); no external sync tool and no timestamp
+ordering.
 
-## D3 — Key identity: pseudonymous, fingerprint is the key
+## D3 — Key identity: pseudonymous, fingerprint is the key, one key per role
 
 **Choice.** A key identity is the fingerprint
-`"sha256:" + H("kp:key", raw 32-byte Ed25519 public key)`. There is no account registry, no real
-name, no email and no identity provider. A signed record is attributed to a key fingerprint and
-is accepted only under the verifier's policy roles (`recorder`, `sealer`, `witness`, `vocab`,
-`human`). A signed attestation proves possession of that key and authorship of the signed claim;
-it does not imply legal identity, authority of a company or person, or truth of the observation.
-
-**Why.** Directly matches the handoff default and keeps the kernel offline and free of accounts.
-Key-derived fingerprints avoid naming collisions and make verification self-contained. The role
-policy stays outside the bundle so a bundle cannot promote its own keys.
-
-**Consequence.** Trust is policy-driven: adding a person or CI recorder means adding a public key
-fingerprint to a verifier policy, never editing statements. Lost or rotated keys are new
-fingerprints; rotation records are attestations/doubts like any other signed event.
+`"sha256:" + H("kp:key", raw 32-byte Ed25519 public key)`. No account registry, real name, email
+or identity provider. A signed record is attributed to a key fingerprint and accepted only under
+the verifier policy role of that key. Owner answer: **one key carries exactly one role**
+(`recorder`, `sealer`, `witness`, `vocab`, `human`); separate roles use separate keys. A signed
+attestation proves possession of the key and authorship of the signed claim, not legal identity.
+Keys live in the user configuration directory outside the repository, with restrictive
+permissions, manual backup, and rotation = new key/new fingerprint (old records stay attributed
+to the old key; the policy is edited by the owner).
 
 ## D4 — Formats: canonical JSON, domain-separated digests, schemas
 
@@ -75,77 +62,73 @@ fingerprints; rotation records are attestations/doubts like any other signed eve
   reference serializer is Python `json.dumps(value, sort_keys=True, separators=(",", ":"),
   ensure_ascii=True) + "\n"`.
 - Digests: `H(domain, bytes) = sha256(ASCII(domain) || 0x00 || bytes)`; `J(domain, value) =
-  H(domain, cj(value))`; full handles `sha256:<64 lowercase hex>`. Separation domains are fixed
-  in `canon-1.md` section 2.2; raw artifact bytes use plain SHA-256.
+  H(domain, cj(value))`; full handles `sha256:<64 lowercase hex>`. Domains are fixed in
+  `gnosis.md` section 2.2; raw artifact bytes use plain SHA-256.
 - Statement record: `{id, kind, title, body, links, evidence}` plus `subject_digest =
   sha256:<J("kp:statement", record)>`; evidence manifest digest covers items and annotations
   (`kp:manifest`).
-- Certificate / proof object: canonical payload with `type: "proof"`, `format: 1`, subject and
-  subject digest, `rule: "root" | "derived"`, root reference or derivation relation/premises,
-  unsigned; handle `proof:sha256:<hex>`.
+- Proof object: canonical payload with `type: "proof"`, `format: 1`, subject and subject digest,
+  `rule: "root" | "derived"`, root reference or derivation relation/premises, unsigned; handle
+  `proof:sha256:<hex>`. Multiple proofs per subject are allowed; `affected` proof handles pick
+  the lexicographically smallest clean proof id.
 - Root objects: signed payloads for `artifact`, `computation`, `attestation`, `axiom` with
   domains `kp:root:<kind>`.
-- Vocabulary package: signed payload with `name`, `version`, `spec`, `validation_version`,
-  `kinds`, `relations`, `axioms`, `migrations`, domain `kp:vocab`; seed package working name
-  `ontopunk-core@1`.
+- Vocabulary package: signed payload with `name: "ontopunk-core"`, `version: 1`, `spec:
+  "gnosis"`, `validation_version: 1`, `kinds`, `relations`, `axioms`, `migrations`, domain
+  `kp:vocab`.
 - Bundle/1: canonical object with `format`, `spec`, `vocab`, `statements`, `manifests`,
-  `objects`, `events`, `blobs`; self-contained for offline verification, policy external.
+  `objects`, `events`, `blobs`; self-contained for offline verification, policy external. No
+  hard bundle cap in v0.1/v0.2 (owner answer 8a) beyond the evidence caps (1 MiB/file, 8 MiB/page,
+  20 items).
 
-**Why.** Canonicalization failures and hash-domain collisions are the most expensive late bugs in
-a portable proof system. Fixing compact ASCII canonical JSON and explicit domain separation makes
-hashes reproducible by hand and across languages, while the reference Python expression makes the
-Atto 0 vectors exact. Full 64-hex handles avoid ambiguity; 12-hex shorts are display/legacy only.
-
-**Consequence.** Any non-canonical serialization is a validation error. Adding a new hash context
-requires a new domain name and spec revision; changing canonical rules would require Canon/2.
+**Why.** Canonicalization failures and hash-domain collisions are expensive late bugs in a
+portable proof system. Compact ASCII canonical JSON and explicit domain separation make hashes
+reproducible across languages and by hand. Full 64-hex handles avoid ambiguity; 12-hex shorts
+are display/legacy only.
 
 ## D5 — Conformance v0: one verifier class, no ontopunk implementation required
 
-**Choice.** `canon-1-verifier-v0` is the v0 conformance class: a small stdlib-only verifier that
+**Choice.** `gnosis-verifier-v0` is the v0 conformance class: a small stdlib-only verifier that
 implements canonical JSON and domains, RFC 8032 Ed25519 verification, manifest/vocabulary/root/
-proof/bundle validation, doubt state computation with impact list, and accepts all three Atto 0
-vectors plus rejects tampered ones. It needs no ontopunk CLI, memory pages, graph, UI, database or
-network. The reference verifier for the vectors lives in `spec/vectors/verify.py`.
+proof/bundle validation, doubt state computation with the semaforo (`affected`, split impact),
+and accepts all four Atto I test vectors plus rejects tampered ones. It needs no ontopunk CLI,
+memory pages, graph, UI, database or network. Reference verifier: `spec/vectors/verify.py`;
+product read-only core: `ontopunk/core/gnosis.py`, `ontopunk/core/ed25519.py`,
+`ontopunk/core/gnosis_verify.py`.
 
-**Why.** The handoff asks for at least one verifier and everything needed to verify the three
-vectors without implementing ontopunk. Defining a single verifier class now keeps the protocol
-testable by third parties and prevents the specification from being only a product-command
-description.
+## Owner answers (2026-12-30)
 
-**Consequence.** Atto I can add engine classes (`engine-v0`, `bundle-producer`) later without
-changing the v0 verifier contract. Every future format change must keep the vectors verifiable or
-bump the spec version.
+1. **Names:** spec `gnosis` (no version suffix in the name), package `ontopunk-core` with
+   `version: 1`; `kp:` domains/ids unchanged.
+2. **Resolution authority:** (a) for now any policy `human` key can close a doubt with
+   `decision` or `evidence`; `withdrawal` only by the doubt author. `basis: "evidence"` requires
+   the `evidence` handle and an existing admitted object.
+3. **Root sealing authority:** separate roles; one key per role (`sealer`, `recorder`,
+   `witness`, `vocab`, `human`).
+4. **`quotes` proof edge:** (a) `quotes` stays a proof edge like `derived_from`; Atto I must
+   define the exact quote binding (excerpt/selector) before product use.
+5. **Propagation / semaforo:** green `justified`; yellow `justified` + `affected` when in the
+   cascade of an open doubt/contradiction/refutation through `derived_from`/`quotes` but with an
+   independent clean proof that avoids every attacked node; red `contested` when no clean proof
+   in the cascade, or direct doubt/contradiction target. A direct doubt stays red even with an
+   independent proof. Contradictions activate only between two `Clean0` endpoints (not relying on
+   already attacked/refuted nodes); `supersedes` wins over `contradicts` on the same pair; yellow
+   nodes do not activate `supersedes`.
+6. **Event merge:** (a) git + canonical dedupe + open conflict on contradictory resolutions.
+7. **Keys:** (a) user config dir outside repo, manual backup, rotation = new fingerprint.
+8. **Bundle cap:** (a) no hard bundle cap in v0.1/v0.2.
+9. **Wording:** `refuted` target only; dependents follow the semaforo (red contested if no clean
+   proof, yellow affected if clean proof); public wording `justified`, `certified` only for
+   legacy anchor pages; `answer/1` returns `proof: null` for red/refuted/proposed.
+   Yellow nodes are warnings outside the fact budget in `brief`.
 
-## Open questions for Simone
+## Open implementation notes (not owner questions)
 
-These are not decided by Atto 0 and are recorded for the owner (no public naming decision is
-taken):
-
-1. **Public names.** `Canon/1` and `ontopunk-core@1` are working titles only; the public spec and
-   package names need the owner's explicit decision.
-2. **Resolution authorization.** Canon/1 v0.1 lets any policy-admitted `human` key close a doubt
-   with `decision`/`evidence`, except `withdrawal` which must match the doubt author. Should a
-   refuting resolution require a domain steward or a quorum, or is one human key enough for v1?
-3. **Root sealing authority.** Policy roles currently distinguish `recorder`, `sealer`,
-   `witness`, `vocab`, `human`. Should ordinary humans be allowed to seal artifacts/computations,
-   or only CI/system keys? Default in v0.1: role-specific keys only.
-4. **`quotes` as proof edge.** v0.1 treats `quotes` as a derivation edge like `derived_from`
-   (with exact quote binding refined in Atto I). Confirm that quoting a justified statement can
-   ground a derived claim, or require explicit `derived_from` only.
-5. **Contradiction propagation.** v0.1 marks both endpoints and their `derived_from`/`quotes`
-   dependents contested conservatively. Confirm no exception is wanted for dependents that have
-   an independent proof path.
-6. **Event-log merge policy.** Events are set-evaluated and git is transport; merging two branches
-   can duplicate events or produce conflicting resolutions. Confirm that git merge + canonical
-   dedupe (and open conflict on contradictory resolutions) is the v1 policy, with no extra sync
-   tool.
-7. **Key storage defaults and rotation UX.** Keys live outside the repository; exact OS paths,
-   backup and rotation workflow are implementation decisions for Atto I (must never enter git or
-   bundles).
-8. **Proof/bundle limits.** v0.1 bounds proof-tree query depth at 32 and leaves bundle size limits
-   to the producer/UI. Confirm whether v1 needs a hard bundle size cap (comparable to the 1 MiB/
-   file evidence cap).
-9. **`refuted` versus `contested` presentation.** v0.1 makes `refuted` a target-only state and
-   turns its dependents `contested`. Confirm that public UI wording should use "justified" and
-   avoid "certified" everywhere new, while existing anchor-page `certified` keys remain for
-   legacy compatibility.
+- **`quotes` binding:** owner chose (a), but the exact excerpt/selector binding is not designed
+  yet; must be specified before `quotes` is used as a product proof edge (vectors do not use it).
+- **Key file format/perms/revocation:** directory chosen; exact file format and revocation
+  procedure belong to the write slice.
+- **`supersedes`/`contradicts` edge:** `supersedes` wins over `contradicts` on the same pair;
+  edge cases with chains of green superseders should get a dedicated test when the write engine
+  lands.
+- **No bundle cap:** accepted for now; a policy/CLI limit may be added later if needed.

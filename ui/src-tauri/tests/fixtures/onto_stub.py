@@ -121,6 +121,37 @@ KNOWLEDGE_INBOX = {
     "sections": {"contested": [], "refuted": [], "affected": [], "proposed": []},
 }
 
+KNOWLEDGE_GRAPH = {
+    "schema": "ontopunk.knowledge_graph/1",
+    "nodes": [
+        {
+            "id": "kp:claim:demo:cited",
+            "kind": "claim",
+            "title": "Cited claim",
+            "domain": "demo",
+            "local": "cited",
+            "state": "justified",
+            "affected": False,
+            "proof": "proof:sha256:" + "00" * 32,
+            "evidence": None,
+        }
+    ],
+    "edges": [],
+    "impact": {},
+}
+
+KNOWLEDGE_KEYS = {
+    "schema": "ontopunk.knowledge_keys/1",
+    "keys": [
+        {
+            "role": "human",
+            "label": "demo human",
+            "fingerprint": "sha256:" + "11" * 32,
+            "public_key": "22" * 32,
+        }
+    ],
+}
+
 KNOWLEDGE_EVENT = {
     "schema": "ontopunk.knowledge_event/1",
     "type": "doubt",
@@ -190,6 +221,10 @@ def main():
         return emit(KNOWLEDGE_STATE, 0)
     if mode == "knowledge_inbox_ok":
         return emit(KNOWLEDGE_INBOX, 0)
+    if mode == "knowledge_graph_ok":
+        return emit(KNOWLEDGE_GRAPH, 0)
+    if mode == "knowledge_keys_ok":
+        return emit(KNOWLEDGE_KEYS, 0)
     if mode == "knowledge_doubt_ok" or mode == "knowledge_resolve_ok":
         return emit(KNOWLEDGE_EVENT, 0)
     if mode == "check_exit1":

@@ -12,6 +12,7 @@ from ontopunk.core import (
     gnosis,
     gnosis_keys,
     gnosis_service,
+    gnosis_workspace,
     gnosis_write,
     model,
 )
@@ -174,6 +175,96 @@ class ServiceTests(unittest.TestCase):
                 env=env,
             )
         self.assertEqual(ctx.exception.exit_code, 2)
+
+    def test_graph_nodes_edges_impact_and_keys(self):
+        env = self.make_env()
+        root, _sealer, human = self.make_workspace(env)
+        bundle = gnosis_workspace.build_bundle(root)
+        cited = bundle["statements"]["kp:claim:demo:cited"]
+        cited_proof = gnosis_service.state(root, env=env)["proofs"]["kp:claim:demo:cited"]
+        derived = {
+            "id": "kp:claim:demo:derived",
+            "kind": "claim",
+            "title": "Derived claim",
+            "body": "Derived from the cited claim.",
+            "links": [{"relation": "derived_from", "target": "kp:claim:demo:cited"}],
+            "evidence": None,
+        }
+        record = gnosis_write.write_knowledge_page(root, derived)["statement"]
+        proof_payload = {
+            "type": "proof",
+            "format": 1,
+            "subject": record["id"],
+            "subject_digest": gnosis.handle(gnosis.DOMAIN_STATEMENT, record),
+            "rule": "derived",
+            "relation": "derived_from",
+            "premises": [
+                {
+                    "subject": "kp:claim:demo:cited",
+                    "subject_digest": gnosis.handle(gnosis.DOMAIN_STATEMENT, cited),
+                    "proof": cited_proof[len("proof:"):],
+                }
+            ],
+        }
+        gnosis_write.write_unsigned_object(root, proof_payload)
+        graph = gnosis_service.graph(root, env=env)
+        self.assertEqual(
+            [node["id"] for node in graph["nodes"]],
+            ["kp:claim:demo:cited", "kp:claim:demo:derived"],
+        )
+        by_id = {node["id"]: node for node in graph["nodes"]}
+        self.assertEqual(by_id["kp:claim:demo:derived"]["state"], "justified")
+        self.assertFalse(by_id["kp:claim:demo:derived"]["affected"])
+        self.assertTrue(by_id["kp:claim:demo:derived"]["proof"].startswith("proof:sha256:"))
+        self.assertIsNone(by_id["kp:claim:demo:derived"]["evidence"])
+        self.assertIsNotNone(by_id["kp:claim:demo:cited"]["evidence"])
+        self.assertEqual(len(graph["edges"]), 1)
+        edge = graph["edges"][0]
+        self.assertEqual(edge["source"], "kp:claim:demo:derived")
+        self.assertEqual(edge["target"], "kp:claim:demo:cited")
+        self.assertEqual(edge["relation"], "derived_from")
+        self.assertIsNone(edge["note"])
+        self.assertEqual(graph["impact"], {})
+        doubt = gnosis_service.doubt(
+            root, "kp:claim:demo:cited", human["fingerprint"], env=env
+        )
+        after = gnosis_service.graph(root, env=env)
+        after_by_id = {node["id"]: node for node in after["nodes"]}
+        self.assertEqual(after_by_id["kp:claim:demo:cited"]["state"], "contested")
+        self.assertEqual(after_by_id["kp:claim:demo:derived"]["state"], "contested")
+        self.assertIn("kp:claim:demo:cited", after["impact"])
+        self.assertEqual(
+            after["impact"]["kp:claim:demo:cited"]["red"],
+            ["kp:claim:demo:cited", "kp:claim:demo:derived"],
+        )
+        self.assertTrue(doubt["event"].startswith("sha256:"))
+        keys = gnosis_service.keys(env=env)
+        self.assertEqual(
+            {(key["role"], key["label"]) for key in keys},
+            {("sealer", "test sealer"), ("human", "test human")},
+        )
+        for key in keys:
+            self.assertEqual(set(key), {"role", "label", "fingerprint", "public_key"})
+            self.assertEqual(len(key["public_key"]), 64)
+
+    def test_cli_knowledge_graph_and_keys(self):
+        env = self.make_env()
+        root, _sealer, human = self.make_workspace(env)
+        cli_env = {"ONTOPUNK_CONFIG_DIR": env["ONTOPUNK_CONFIG_DIR"]}
+        graph = support.run_cli(["knowledge", "graph", "--json"], root, env=cli_env)
+        self.assertEqual(graph.code, 0, graph.err)
+        payload = __import__("json").loads(graph.out)
+        self.assertEqual(payload["schema"], "ontopunk.knowledge_graph/1")
+        self.assertEqual(len(payload["nodes"]), 1)
+        self.assertEqual(payload["nodes"][0]["state"], "justified")
+        keys = support.run_cli(["knowledge", "keys", "--json"], root, env=cli_env)
+        self.assertEqual(keys.code, 0, keys.err)
+        key_payload = __import__("json").loads(keys.out)
+        self.assertEqual(key_payload["schema"], "ontopunk.knowledge_keys/1")
+        fingerprints = {key["fingerprint"] for key in key_payload["keys"]}
+        self.assertIn(human["fingerprint"], fingerprints)
+        for key in key_payload["keys"]:
+            self.assertNotIn("seed", key)
 
     def test_cli_knowledge_state_doubt_resolve(self):
         env = self.make_env()

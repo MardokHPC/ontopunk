@@ -14,6 +14,7 @@ export type Route =
   | { name: 'search'; query?: string }
   | { name: 'graph' }
   | { name: 'knowledge' }
+  | { name: 'knowledge-map' }
   | { name: 'setup' };
 
 export const NAV_ROUTES: Array<{ route: Route; label: string }> = [
@@ -24,6 +25,7 @@ export const NAV_ROUTES: Array<{ route: Route; label: string }> = [
   { route: { name: 'search' }, label: 'Search' },
   { route: { name: 'graph' }, label: 'Memory map' },
   { route: { name: 'knowledge' }, label: 'Knowledge' },
+  { route: { name: 'knowledge-map' }, label: 'Knowledge map' },
 ];
 
 function withQuery(path: string, params: Array<[string, string | undefined]>): string {
@@ -58,6 +60,8 @@ export function routeHref(route: Route): string {
       return '#/graph';
     case 'knowledge':
       return '#/knowledge';
+    case 'knowledge-map':
+      return '#/knowledge-map';
     case 'setup':
       return '#/setup';
   }
@@ -114,6 +118,8 @@ export function parseRoute(hash: string): Route {
       return { name: 'graph' };
     case 'knowledge':
       return { name: 'knowledge' };
+    case 'knowledge-map':
+      return { name: 'knowledge-map' };
     case 'setup':
       return { name: 'setup' };
     default:
@@ -141,6 +147,8 @@ export function routeTitle(route: Route): string {
       return 'Memory map';
     case 'knowledge':
       return 'Knowledge';
+    case 'knowledge-map':
+      return 'Knowledge map';
     case 'setup':
       return 'Setup';
   }

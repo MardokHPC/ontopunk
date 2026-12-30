@@ -26,6 +26,7 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
 `ontopunk.learn/1`, `ontopunk.install_chat/1`, `ontopunk.repos/1`,
 `ontopunk.repos_change/1`, `ontopunk.knowledge_state/1`,
 `ontopunk.knowledge_inbox/1`, `ontopunk.knowledge_event/1`,
+`ontopunk.knowledge_graph/1`, `ontopunk.knowledge_keys/1`,
 `ontopunk.error/1`.
 
 ## Exit codes and streams (CLI)
@@ -75,7 +76,7 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   - `onto ui [--repo PATH]`
   - `onto install-chat [--home DIR] [--no-agent-rules] [--no-agent-commands] [--rules-only] [--json]`
   - `onto repos [list | add PATH | remove PATH] [--json]`
-  - `onto knowledge state|inbox [--json]`, `onto knowledge doubt <kp-id> --actor F [--reason T] [--proof H] [--json]`, `onto knowledge resolve <doubt-id> --actor F --outcome withdrawn|cleared|refuted --basis withdrawal|decision|evidence [--evidence H] [--note T] [--json]`
+  - `onto knowledge state|inbox|graph|keys [--json]`, `onto knowledge doubt <kp-id> --actor F [--reason T] [--proof H] [--json]`, `onto knowledge resolve <doubt-id> --actor F --outcome withdrawn|cleared|refuted --basis withdrawal|decision|evidence [--evidence H] [--note T] [--json]`
 
   `onto domain` without a subcommand is `list`; `onto repos` without a
   subcommand is `list`. `--json` may appear before or after
@@ -1773,6 +1774,8 @@ plus workspace vocabulary packages signed by a local `vocab` key.
 |---|---|---|
 | `onto knowledge state [--json]` | `ontopunk.knowledge_state/1` | Verify the workspace and return `states`, `affected`, `proofs`, `impact` (read-only). |
 | `onto knowledge inbox [--json]` | `ontopunk.knowledge_inbox/1` | Separate gnosis attention lists: `contested`, `refuted`, `affected`, `proposed`, with counts and `total`; it does not change `ontopunk.inbox/1` or its N. |
+| `onto knowledge graph [--json]` | `ontopunk.knowledge_graph/1` | Read-only graph model for the Knowledge map: `nodes` (id, kind, title, domain, local, state, affected, proof, evidence), `edges` (id, source, target, relation, note) and `impact` (same split red/yellow map as `state`). |
+| `onto knowledge keys [--json]` | `ontopunk.knowledge_keys/1` | List local public key metadata (`keys`: role, label, fingerprint, public_key); never seeds/seeds paths; repo-less and read-only. |
 | `onto knowledge doubt <kp-id> --actor <fingerprint> [--reason TEXT] [--proof PROOF_ID] [--json]` | `ontopunk.knowledge_event/1` | Sign a human doubt (human role key) and append it; `--proof` undercuts a defeasible rule proof. |
 | `onto knowledge resolve <doubt-id> --actor <fingerprint> --outcome withdrawn\|cleared\|refuted --basis withdrawal\|decision\|evidence [--evidence HANDLE] [--note TEXT] [--json]` | `ontopunk.knowledge_event/1` | Sign a resolution node and append it; `withdrawal` must match the doubt author; `evidence` basis requires an existing object handle. |
 
@@ -1796,8 +1799,27 @@ plus workspace vocabulary packages signed by a local `vocab` key.
  "target": "kp:claim:demo:cited"}
 ```
 
+```json
+{"schema": "ontopunk.knowledge_graph/1",
+ "nodes": [{"id": "kp:claim:demo:cited", "kind": "claim", "title": "Cited claim",
+   "domain": "demo", "local": "cited", "state": "justified", "affected": false,
+   "proof": "proof:sha256:...", "evidence": "sha256:..."}],
+ "edges": [{"id": "edge:0000:kp:claim:demo:derived:derived_from:kp:claim:demo:cited",
+   "source": "kp:claim:demo:derived", "target": "kp:claim:demo:cited",
+   "relation": "derived_from", "note": null}],
+ "impact": {}}
+```
+
+```json
+{"schema": "ontopunk.knowledge_keys/1",
+ "keys": [{"role": "human", "label": "demo human",
+   "fingerprint": "sha256:...", "public_key": "..."}]}
+```
+
 Service functions: `knowledge_state(root, env=None)`,
 `knowledge_inbox(root, env=None)`,
+`knowledge_graph(root, env=None)`,
+`knowledge_keys(env=None)`,
 `knowledge_doubt(root, target, actor, reason=None, proof=None, env=None)`,
 `knowledge_resolve(root, doubt_id, actor, outcome, basis, evidence=None, note=None, env=None)`.
 Every new event is validated against a trial bundle before it is appended; invalid

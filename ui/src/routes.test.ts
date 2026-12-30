@@ -16,6 +16,7 @@ describe('routeHref / parseRoute round trip', () => {
     { name: 'search', query: 'refund posting' },
     { name: 'graph' },
     { name: 'knowledge' },
+    { name: 'knowledge-map' },
     { name: 'setup' },
   ];
   for (const route of routes) {
@@ -55,7 +56,7 @@ describe('routeHref / parseRoute round trip', () => {
     expect(parseRoute('#/search')).toEqual({ name: 'search', query: undefined });
   });
 
-  it('exposes the seven navigation tabs and titles', () => {
+  it('exposes the eight navigation tabs and titles', () => {
     expect(NAV_ROUTES.map((item) => item.label)).toEqual([
       'Inbox',
       'Pages & domains',
@@ -64,6 +65,7 @@ describe('routeHref / parseRoute round trip', () => {
       'Search',
       'Memory map',
       'Knowledge',
+      'Knowledge map',
     ]);
     expect(NAV_ROUTES[0].route).toEqual({ name: 'inbox' });
     expect(routeTitle({ name: 'inbox' })).toBe('Inbox');
@@ -71,6 +73,7 @@ describe('routeHref / parseRoute round trip', () => {
     expect(routeTitle({ name: 'page', pageId: 'a/b' })).toBe('Page a/b');
     expect(routeTitle({ name: 'graph' })).toBe('Memory map');
     expect(routeTitle({ name: 'knowledge' })).toBe('Knowledge');
+    expect(routeTitle({ name: 'knowledge-map' })).toBe('Knowledge map');
     expect(routeTitle({ name: 'setup' })).toBe('Setup');
   });
 });

@@ -2200,6 +2200,550 @@ table.reg tbody tr.is-clickable:hover td {
   opacity: 0.25;
 }
 
+/* ---------- Gnosis knowledge map (React Flow) ---------- */
+
+.knowledge-key-bar {
+  display: grid;
+  grid-template-columns: minmax(260px, 460px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: end;
+  margin-bottom: var(--space-4);
+}
+
+.knowledge-key-bar__note {
+  margin: 0 0 var(--space-2);
+}
+
+.knowledge-map-layout {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+.knowledge-map-canvas {
+  height: max(560px, 72vh);
+}
+
+.knowledge-map-side {
+  max-height: max(560px, 72vh);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.knowledge-map-toolbar {
+  align-items: center;
+}
+
+.knowledge-state-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.knowledge-state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--iron);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.knowledge-state-chip strong {
+  color: var(--bone);
+}
+
+.knowledge-state-chip--justified {
+  border-color: var(--state-fresh-line);
+  color: var(--state-fresh-fg);
+  background: var(--state-fresh-bg);
+}
+
+.knowledge-state-chip--contested,
+.knowledge-state-chip--refuted {
+  border-color: var(--state-stale-line);
+  color: var(--state-stale-fg);
+  background: var(--state-stale-bg);
+}
+
+.knowledge-state-chip--proposed,
+.knowledge-state-chip--superseded {
+  border-color: var(--state-draft-line);
+  color: var(--state-draft-fg);
+  background: var(--state-draft-bg);
+}
+
+.knowledge-state-chip--affected {
+  border-color: var(--amber);
+  color: var(--state-review-fg);
+  background: var(--state-review-bg);
+}
+
+.knowledge-node {
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--bone);
+  text-align: left;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: box-shadow 120ms ease, transform 120ms ease;
+}
+
+.knowledge-node:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.knowledge-node--justified {
+  border-color: var(--state-fresh-line);
+  background: var(--state-fresh-bg);
+  color: var(--state-fresh-fg);
+}
+
+.knowledge-node--affected {
+  border-color: var(--amber);
+  border-width: 3px;
+  background: var(--state-review-bg);
+  color: var(--state-review-fg);
+  box-shadow: 0 0 0 1px var(--amber), 0 0 18px var(--amber), var(--shadow-md);
+}
+
+.knowledge-node--contested {
+  border-color: var(--red);
+  border-width: 3px;
+  background: var(--state-stale-bg);
+  color: var(--state-stale-fg);
+  box-shadow: 0 0 0 1px var(--red), var(--shadow-md);
+}
+
+.knowledge-node--refuted {
+  border-color: var(--red);
+  border-width: 3px;
+  background: var(--state-stale-bg);
+  color: var(--state-stale-fg);
+  box-shadow: inset 0 0 0 2px var(--panel), var(--shadow-sm);
+}
+
+.knowledge-node--proposed {
+  border-style: dashed;
+  border-color: var(--state-draft-line);
+  background: var(--state-draft-bg);
+  color: var(--state-draft-fg);
+}
+
+.knowledge-node--superseded {
+  border-style: dashed;
+  border-color: var(--state-draft-line);
+  background: var(--state-draft-bg);
+  color: var(--state-draft-fg);
+  opacity: 0.72;
+}
+
+.knowledge-node--doubted {
+  outline: 2px dashed var(--red);
+  outline-offset: 3px;
+}
+
+.knowledge-node--selected,
+.react-flow__node.selected .knowledge-node {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.knowledge-node--cascade-yellow:not(.knowledge-node--affected):not(.knowledge-node--contested):not(.knowledge-node--refuted) {
+  border-color: var(--amber);
+}
+
+.knowledge-node__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.knowledge-node__kind {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  opacity: 0.85;
+}
+
+.knowledge-node__flag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid currentColor;
+}
+
+.knowledge-node__flag--doubt {
+  color: var(--red);
+}
+
+.knowledge-node__flag--affected {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+
+.knowledge-node__title {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.knowledge-node__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.knowledge-node__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.knowledge-node__proof {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid currentColor;
+  opacity: 0.8;
+}
+
+.knowledge-node__id {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.72;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.knowledge-map .react-flow__handle,
+.onto-graph .knowledge-node ~ .react-flow__handle {
+  background: var(--brass);
+}
+
+.react-flow__edge.knowledge-edge .react-flow__edge-path {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.react-flow__edge.knowledge-edge--derived .react-flow__edge-path {
+  stroke-width: 2;
+}
+
+.react-flow__edge.knowledge-edge--contradicts .react-flow__edge-path {
+  stroke: var(--red);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+
+.react-flow__edge.knowledge-edge--supersedes .react-flow__edge-path {
+  stroke: var(--brass);
+  stroke-width: 2;
+  stroke-dasharray: 9 4;
+}
+
+.react-flow__edge.knowledge-edge--supports .react-flow__edge-path {
+  stroke: var(--patina);
+  stroke-width: 1.6;
+  stroke-dasharray: 2 4;
+}
+
+.react-flow__edge.knowledge-edge--quotes .react-flow__edge-path {
+  stroke: var(--muted);
+  stroke-width: 1.4;
+  stroke-dasharray: 1 4;
+}
+
+.react-flow__edge.knowledge-edge--structural .react-flow__edge-path {
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.react-flow__edge.knowledge-edge--green .react-flow__edge-path {
+  stroke: var(--state-fresh-line);
+}
+
+.react-flow__edge.knowledge-edge--yellow .react-flow__edge-path {
+  stroke: var(--amber);
+}
+
+.react-flow__edge.knowledge-edge--red .react-flow__edge-path {
+  stroke: var(--red);
+}
+
+.react-flow__edge.knowledge-edge--proposed .react-flow__edge-path,
+.react-flow__edge.knowledge-edge--superseded .react-flow__edge-path {
+  stroke: var(--state-draft-line);
+  stroke-dasharray: 5 5;
+}
+
+.react-flow__edge.knowledge-edge--active .react-flow__edge-path {
+  stroke-width: 3;
+}
+
+.react-flow__edge.knowledge-edge.animated .react-flow__edge-path {
+  stroke-dasharray: 8 6;
+  animation: knowledge-edge-flow 0.7s linear infinite;
+}
+
+@keyframes knowledge-edge-flow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+.react-flow__edge.knowledge-edge .react-flow__edge-text {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+}
+
+.react-flow__edge.knowledge-edge .react-flow__edge-textbg {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 0.5;
+}
+
+.knowledge-legend-swatch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 88px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-strong);
+  background: var(--iron);
+  color: var(--bone);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.knowledge-legend-swatch--justified {
+  border-color: var(--state-fresh-line);
+  background: var(--state-fresh-bg);
+  color: var(--state-fresh-fg);
+}
+
+.knowledge-legend-swatch--affected {
+  border-color: var(--amber);
+  border-width: 3px;
+  background: var(--state-review-bg);
+  color: var(--state-review-fg);
+}
+
+.knowledge-legend-swatch--contested {
+  border-color: var(--red);
+  border-width: 3px;
+  background: var(--state-stale-bg);
+  color: var(--state-stale-fg);
+}
+
+.knowledge-legend-swatch--refuted {
+  border-color: var(--red);
+  border-width: 3px;
+  background: var(--state-stale-bg);
+  color: var(--state-stale-fg);
+}
+
+.knowledge-legend-swatch--proposed,
+.knowledge-legend-swatch--superseded {
+  border-style: dashed;
+  border-color: var(--state-draft-line);
+  background: var(--state-draft-bg);
+  color: var(--state-draft-fg);
+}
+
+.knowledge-legend-line {
+  flex: none;
+  display: inline-block;
+  width: 88px;
+  height: 0;
+  border-top: 2px solid var(--state-fresh-line);
+}
+
+.knowledge-legend-line--contradicts {
+  border-top: 2px dashed var(--red);
+}
+
+.knowledge-legend-line--supersedes {
+  border-top: 2px dashed var(--brass);
+}
+
+.knowledge-legend-line--supports {
+  border-top: 2px dotted var(--patina);
+}
+
+.knowledge-legend-line--structural {
+  border-top: 1px solid var(--border-strong);
+}
+
+.knowledge-impact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--amber);
+}
+
+.knowledge-impact__target {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--brass-hi);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+  word-break: break-all;
+}
+
+.knowledge-impact__counts {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.knowledge-impact__red {
+  color: var(--red);
+}
+
+.knowledge-impact__yellow {
+  color: var(--amber);
+}
+
+.knowledge-impact__list {
+  margin: 0;
+  font-size: 10px;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.knowledge-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.knowledge-details__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--bone);
+}
+
+.knowledge-details__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.knowledge-chip--affected {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.knowledge-details__dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+
+.knowledge-details__dl dt {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brass);
+}
+
+.knowledge-details__dl dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.knowledge-details__links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.knowledge-details__relation {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brass);
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--brass-hi);
+  font-family: var(--font-mono);
+  font-size: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+  word-break: break-all;
+}
+
 /* ---------- Dialog ---------- */
 
 .dialog-overlay {
@@ -2311,7 +2855,8 @@ table.reg tbody tr.is-clickable:hover td {
 
   .grid--two,
   .domain-layout,
-  .graph-layout {
+  .graph-layout,
+  .knowledge-key-bar {
     grid-template-columns: 1fr;
   }
 

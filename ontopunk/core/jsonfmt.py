@@ -29,6 +29,8 @@ SCHEMA_REPOS_CHANGE = "ontopunk.repos_change/1"
 SCHEMA_KNOWLEDGE_STATE = "ontopunk.knowledge_state/1"
 SCHEMA_KNOWLEDGE_EVENT = "ontopunk.knowledge_event/1"
 SCHEMA_KNOWLEDGE_INBOX = "ontopunk.knowledge_inbox/1"
+SCHEMA_KNOWLEDGE_GRAPH = "ontopunk.knowledge_graph/1"
+SCHEMA_KNOWLEDGE_KEYS = "ontopunk.knowledge_keys/1"
 SCHEMA_NOTE = "ontopunk.note/1"
 SCHEMA_CERTIFY = "ontopunk.certify/1"
 SCHEMA_DISCARD = "ontopunk.discard/1"
@@ -294,6 +296,22 @@ def knowledge_inbox(counts, sections):
         "schema": SCHEMA_KNOWLEDGE_INBOX,
         "counts": dict(counts),
         "sections": {key: list(value) for key, value in sections.items()},
+    }
+
+
+def knowledge_graph(nodes, edges, impact):
+    return {
+        "schema": SCHEMA_KNOWLEDGE_GRAPH,
+        "nodes": list(nodes),
+        "edges": list(edges),
+        "impact": dict(impact),
+    }
+
+
+def knowledge_keys(keys):
+    return {
+        "schema": SCHEMA_KNOWLEDGE_KEYS,
+        "keys": list(keys),
     }
 
 

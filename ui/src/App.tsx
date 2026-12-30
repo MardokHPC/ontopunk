@@ -20,6 +20,7 @@ import { BriefScreen } from './views/Brief';
 import { DashboardScreen } from './views/Dashboard';
 import { GraphScreen } from './views/Graph';
 import { InboxScreen } from './views/Inbox';
+import { KnowledgeMapScreen } from './views/KnowledgeMap';
 import { KnowledgeScreen } from './views/Knowledge';
 import { PageDetailScreen } from './views/PageDetail';
 import { PagesScreen } from './views/Pages';
@@ -330,6 +331,9 @@ export default function App() {
       break;
     case 'knowledge':
       content = <KnowledgeScreen />;
+      break;
+    case 'knowledge-map':
+      content = <KnowledgeMapScreen />;
       break;
     case 'setup':
       content = <SetupScreen />;

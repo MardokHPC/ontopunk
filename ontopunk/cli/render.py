@@ -518,6 +518,40 @@ def render_knowledge_event(payload):
     )
 
 
+def render_knowledge_graph(payload):
+    lines = [
+        "knowledge graph: %d statement%s, %d link%s"
+        % (
+            len(payload["nodes"]),
+            "" if len(payload["nodes"]) == 1 else "s",
+            len(payload["edges"]),
+            "" if len(payload["edges"]) == 1 else "s",
+        )
+    ]
+    for node in payload["nodes"]:
+        suffix = " [affected]" if node["affected"] else ""
+        lines.append(
+            "  %s = %s%s (%s) %s"
+            % (node["id"], node["state"], suffix, node["kind"], node["title"])
+        )
+    for edge in payload["edges"]:
+        note = " | " + edge["note"] if edge["note"] else ""
+        lines.append("  %s -> %s (%s%s)" % (edge["source"], edge["target"], edge["relation"], note))
+    return "\n".join(lines) + "\n"
+
+
+def render_knowledge_keys(payload):
+    lines = ["knowledge keys: %d" % len(payload["keys"])]
+    if not payload["keys"]:
+        lines.append("(none)")
+    for key in payload["keys"]:
+        label = key["label"] or "-"
+        lines.append(
+            "  %s | %s | %s" % (key["fingerprint"], key["role"], label)
+        )
+    return "\n".join(lines) + "\n"
+
+
 def render_knowledge_inbox(payload):
     counts = payload["counts"]
     lines = [

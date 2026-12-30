@@ -6,11 +6,13 @@ import {
   KnowledgeActionsView,
   buildDoubtParams,
   buildResolveParams,
+  shortFingerprint,
 } from './Knowledge';
 import {
   isEnvelope,
   isKnowledgeEventPayload,
   isKnowledgeInboxPayload,
+  isKnowledgeKeysPayload,
   isKnowledgeStatePayload,
   type KnowledgeEventPayload,
   type KnowledgeInboxPayload,
@@ -155,5 +157,62 @@ describe('KnowledgeView', () => {
     expect(out).toContain('Sign doubt');
     expect(out).toContain('Sign resolution');
     expect(out).toContain('knowledge-doubt-target');
+    expect(out).toContain('knowledge-actor');
+  });
+
+  it('guards and renders the gnosis key selector', () => {
+    const fingerprint = 'sha256:' + '44'.repeat(32);
+    const keys = [
+      {
+        role: 'human' as const,
+        label: 'demo human',
+        fingerprint,
+        public_key: '55'.repeat(32),
+      },
+      {
+        role: 'sealer' as const,
+        label: 'demo sealer',
+        fingerprint: 'sha256:' + '66'.repeat(32),
+        public_key: '77'.repeat(32),
+      },
+    ];
+    const payloadKeys = { schema: 'ontopunk.knowledge_keys/1' as const, keys };
+    expect(isKnowledgeKeysPayload(payloadKeys)).toBe(true);
+    expect(isEnvelope(payloadKeys)).toBe(true);
+    expect(isKnowledgeKeysPayload({ ...payloadKeys, keys: [{ role: 'bad' }] })).toBe(false);
+    const out = renderToStaticMarkup(
+      <KnowledgeActionsView
+        keys={keys}
+        actor={fingerprint}
+        onActorChange={() => undefined}
+        onDoubt={() =>
+          Promise.resolve({
+            kind: 'blocked',
+            title: 'x',
+            message: 'x',
+            stderr: '',
+            hint: null,
+            exitCode: null,
+          })
+        }
+        onResolve={() =>
+          Promise.resolve({
+            kind: 'blocked',
+            title: 'x',
+            message: 'x',
+            stderr: '',
+            hint: null,
+            exitCode: null,
+          })
+        }
+      />,
+    );
+    expect(out).toContain('Signing key (gnosis-key)');
+    expect(out).toContain('demo human');
+    expect(out).not.toContain('demo sealer');
+    expect(out).toContain(fingerprint);
+    expect(out).toContain('knowledge-actor');
+    expect(out).not.toContain('knowledge-doubt-actor');
+    expect(shortFingerprint(fingerprint)).toContain('...');
   });
 });

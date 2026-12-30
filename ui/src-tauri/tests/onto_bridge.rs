@@ -189,6 +189,16 @@ fn allowlist_maps_every_method_to_fixed_argv() {
         json!({}),
         &["knowledge", "inbox", "--json"],
     );
+    expect_argv(
+        "knowledge_graph",
+        json!({}),
+        &["knowledge", "graph", "--json"],
+    );
+    expect_argv(
+        "knowledge_keys",
+        json!({}),
+        &["knowledge", "keys", "--json"],
+    );
     let actor_handle = "sha256:".to_string() + &"11".repeat(32);
     let proof_handle = "sha256:".to_string() + &"22".repeat(32);
     let doubt_handle = "sha256:".to_string() + &"33".repeat(32);
@@ -372,6 +382,8 @@ fn allowlist_declares_expected_schemas_and_read_write_split() {
         ("repos", "ontopunk.repos/1", false),
         ("knowledge_state", "ontopunk.knowledge_state/1", false),
         ("knowledge_inbox", "ontopunk.knowledge_inbox/1", false),
+        ("knowledge_graph", "ontopunk.knowledge_graph/1", false),
+        ("knowledge_keys", "ontopunk.knowledge_keys/1", false),
         ("knowledge_doubt", "ontopunk.knowledge_event/1", true),
         ("knowledge_resolve", "ontopunk.knowledge_event/1", true),
     ];
@@ -385,6 +397,7 @@ fn allowlist_declares_expected_schemas_and_read_write_split() {
     assert!(Method::parse("ui").is_err());
     assert!(Method::parse("").is_err());
     assert!(!Method::parse("repos").expect("repos parses").needs_repo());
+    assert!(!Method::parse("knowledge_keys").expect("keys parses").needs_repo());
     assert!(Method::parse("review").expect("review parses").needs_repo());
 }
 
@@ -505,6 +518,8 @@ fn validation_rejects_bad_slugs_ids_and_injected_flags() {
     assert!(argv_err("repos", json!({"extra": 1})).contains("unknown parameter"));
     assert!(argv_err("knowledge_state", json!({"extra": 1})).contains("unknown parameter"));
     assert!(argv_err("knowledge_inbox", json!({"extra": 1})).contains("unknown parameter"));
+    assert!(argv_err("knowledge_graph", json!({"extra": 1})).contains("unknown parameter"));
+    assert!(argv_err("knowledge_keys", json!({"extra": 1})).contains("unknown parameter"));
     assert!(argv_err(
         "knowledge_doubt",
         json!({"target": "bad-id", "actor": "sha256:".to_string() + &"11".repeat(32)})
@@ -1024,6 +1039,34 @@ fn stub_new_methods_return_their_envelopes_and_log_argv() {
     assert_eq!(result.schema.as_deref(), Some("ontopunk.knowledge_inbox/1"));
     assert_eq!(result.payload.as_ref().unwrap()["counts"]["total"], 0);
 
+    env.set("ONTO_STUB_MODE", Some("knowledge_graph_ok"));
+    let result = onto::call_cli(
+        "knowledge_graph",
+        &json!({}),
+        repo.to_string_lossy().as_ref(),
+        None,
+    );
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.knowledge_graph/1"));
+    assert_eq!(
+        result.payload.as_ref().unwrap()["nodes"][0]["state"],
+        "justified"
+    );
+
+    env.set("ONTO_STUB_MODE", Some("knowledge_keys_ok"));
+    let result = onto::call_cli(
+        "knowledge_keys",
+        &json!({}),
+        repo.to_string_lossy().as_ref(),
+        None,
+    );
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.knowledge_keys/1"));
+    assert_eq!(
+        result.payload.as_ref().unwrap()["keys"][0]["role"],
+        "human"
+    );
+
     env.set("ONTO_STUB_MODE", Some("knowledge_doubt_ok"));
     let actor_handle = format!("sha256:{}", "11".repeat(32));
     let doubt_handle = format!("sha256:{}", "33".repeat(32));
@@ -1087,6 +1130,18 @@ fn stub_new_methods_return_their_envelopes_and_log_argv() {
     assert!(logged.iter().any(|argv| argv
         == &vec![
             "knowledge".to_string(),
+            "graph".to_string(),
+            "--json".to_string(),
+        ]));
+    assert!(logged.iter().any(|argv| argv
+        == &vec![
+            "knowledge".to_string(),
+            "keys".to_string(),
+            "--json".to_string(),
+        ]));
+    assert!(logged.iter().any(|argv| argv
+        == &vec![
+            "knowledge".to_string(),
             "doubt".to_string(),
             "kp:claim:demo:cited".to_string(),
             "--actor".to_string(),
@@ -1139,6 +1194,11 @@ fn stub_repos_runs_without_a_repository() {
     assert_eq!(logged[1], vec!["repos", "--json"]);
     assert_eq!(logged[2], vec!["--version"]);
     assert_eq!(logged[3], vec!["repos", "--json"]);
+
+    env.set("ONTO_STUB_MODE", Some("knowledge_keys_ok"));
+    let result = onto::call_cli("knowledge_keys", &json!({}), "", None);
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.knowledge_keys/1"));
 
     let bad_log = log_dir.join("bad-argv.log");
     env.set("ONTO_STUB_LOG", Some(bad_log.to_string_lossy().as_ref()));

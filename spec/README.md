@@ -4,8 +4,9 @@
 release. `gnosis` is the specification name; `ontopunk-core` (version 1) is the vocabulary package
 name. Atto 0 delivered the charter, the specification and three test vectors; later slices added
 the core verifier (vectors a-f), grounded semantics, structured rules, the workspace loader,
-key/object/event/page writers, the `onto knowledge state|inbox|doubt|resolve` CLI and the desktop
-Knowledge view. No key-management or knowledge-authoring CLI/UI and no bundle export CLI exist yet.
+key/object/event/page writers, the `onto knowledge state|inbox|graph|keys|doubt|resolve` CLI and
+the desktop Knowledge view plus Knowledge map. No key-management (creation/editing) or
+knowledge-authoring CLI/UI and no bundle export CLI exist yet.
 
 - Normative specification: [gnosis.md](gnosis.md)
 - Decisions closed and open questions: [decisions.md](decisions.md)
@@ -118,11 +119,11 @@ they become green. Rebuildable derived indexes belong in `.onto/`; nothing there
 Delivered: this charter, `gnosis.md` (v0.3), `decisions.md`, six test vectors (`a`-`f`) with a
 minimal verifier, the core modules `ontopunk/core/gnosis*.py` (canonical JSON, Ed25519, verifier,
 grounded semantics, workspace loader, keys, write helpers, service), the CLI commands
-`onto knowledge state|inbox|doubt|resolve`, and the desktop Knowledge view (state/inbox plus
-signed doubt/resolve forms). Out of scope for v0.3: key-management CLI/UI, knowledge page,
-evidence or vocabulary authoring CLI/UI, bundle export CLI, graph store, Datalog engine,
-federation, Studio, protocol plugins and any change to anchor-page logic, the anchor inbox N or
-the six chat commands.
+`onto knowledge state|inbox|graph|keys|doubt|resolve`, and the desktop Knowledge view (state/inbox,
+key selector, signed doubt/resolve forms) plus the read-only Knowledge map React Flow graph.
+Out of scope for v0.3: key-management CLI/UI (key creation/editing), knowledge page, evidence or
+vocabulary authoring CLI/UI, bundle export CLI, graph store, Datalog engine, federation, Studio,
+protocol plugins and any change to anchor-page logic, the anchor inbox N or the six chat commands.
 
 ## Glossary
 

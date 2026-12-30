@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useClient, useOutcome } from '../client';
 import { EmptyState } from '../components/EmptyState';
 import {
@@ -11,12 +11,14 @@ import { LoadingState } from '../components/LoadingState';
 import type {
   KnowledgeEventPayload,
   KnowledgeInboxPayload,
+  KnowledgeKey,
   KnowledgeState,
   KnowledgeStatePayload,
 } from '../lib/envelopes';
 import {
   isKnowledgeEventPayload,
   isKnowledgeInboxPayload,
+  isKnowledgeKeysPayload,
   isKnowledgeStatePayload,
 } from '../lib/envelopes';
 import type { CallOutcome } from '../lib/results';
@@ -24,6 +26,31 @@ import type { CallOutcome } from '../lib/results';
 const HANDLE_RE = /^sha256:[0-9a-f]{64}$/;
 const KP_ID_RE = /^kp:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
 const MAX_EVENT_TEXT = 2000;
+export const ACTOR_STORAGE_KEY = 'ontopunk.gnosis.actor';
+
+export function readStoredActor(): string {
+  try {
+    if (typeof window === 'undefined') return '';
+    const value = window.localStorage.getItem(ACTOR_STORAGE_KEY);
+    return value !== null && HANDLE_RE.test(value) ? value : '';
+  } catch {
+    return '';
+  }
+}
+
+export function storeActor(value: string): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(ACTOR_STORAGE_KEY, value);
+  } catch {
+    // Storage is optional; the selector still works for this session.
+  }
+}
+
+export function shortFingerprint(value: string): string {
+  if (value.length <= 22) return value;
+  return `${value.slice(0, 18)}...${value.slice(-6)}`;
+}
 
 function checkOptionalText(value: string, field: string): string | null {
   const trimmed = value.trim();
@@ -328,18 +355,28 @@ export interface KnowledgeActionProps {
   onDoubt: (params: Record<string, unknown>) => Promise<CallOutcome>;
   onResolve: (params: Record<string, unknown>) => Promise<CallOutcome>;
   onDone?: () => void;
+  keys?: KnowledgeKey[];
+  actor?: string;
+  onActorChange?: (actor: string) => void;
+  keysNote?: string | null;
 }
 
-export function KnowledgeActionsView({ onDoubt, onResolve, onDone }: KnowledgeActionProps) {
+export function KnowledgeActionsView({
+  onDoubt,
+  onResolve,
+  onDone,
+  keys = [],
+  actor = '',
+  onActorChange,
+  keysNote = null,
+}: KnowledgeActionProps) {
   const [doubt, setDoubt] = useState({
     target: '',
-    actor: '',
     reason: '',
     proof: '',
   });
   const [resolve, setResolve] = useState({
     doubtId: '',
-    actor: '',
     outcome: 'cleared',
     basis: 'decision',
     evidence: '',
@@ -350,10 +387,14 @@ export function KnowledgeActionsView({ onDoubt, onResolve, onDone }: KnowledgeAc
   const [doubtOutcome, setDoubtOutcome] = useState<CallOutcome | null>(null);
   const [resolveOutcome, setResolveOutcome] = useState<CallOutcome | null>(null);
   const [pending, setPending] = useState<'doubt' | 'resolve' | null>(null);
+  const humanKeys = keys.filter((key) => key.role === 'human');
+  const effectiveActor = humanKeys.some((key) => key.fingerprint === actor)
+    ? actor
+    : (humanKeys[0]?.fingerprint ?? actor);
 
   const submitDoubt = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const built = buildDoubtParams(doubt);
+    const built = buildDoubtParams({ ...doubt, actor: effectiveActor });
     setDoubtErrors(built.errors);
     setDoubtOutcome(null);
     if (built.params === undefined) return;
@@ -366,7 +407,7 @@ export function KnowledgeActionsView({ onDoubt, onResolve, onDone }: KnowledgeAc
 
   const submitResolve = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const built = buildResolveParams(resolve);
+    const built = buildResolveParams({ ...resolve, actor: effectiveActor });
     setResolveErrors(built.errors);
     setResolveOutcome(null);
     if (built.params === undefined) return;
@@ -385,6 +426,45 @@ export function KnowledgeActionsView({ onDoubt, onResolve, onDone }: KnowledgeAc
           <h2>Doubt and resolve</h2>
         </div>
       </div>
+      <div className="knowledge-key-bar">
+        <div className="field">
+          <label className="field__label" htmlFor="knowledge-actor">
+            Signing key (gnosis-key)
+          </label>
+          {humanKeys.length > 0 ? (
+            <select
+              id="knowledge-actor"
+              className="select"
+              value={effectiveActor}
+              onChange={(event) => onActorChange?.(event.target.value)}
+            >
+              {humanKeys.map((key) => (
+                <option key={key.fingerprint} value={key.fingerprint}>
+                  {key.label || key.role} — {shortFingerprint(key.fingerprint)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              id="knowledge-actor"
+              className="input"
+              value={effectiveActor}
+              placeholder="sha256:..."
+              onChange={(event) => onActorChange?.(event.target.value)}
+            />
+          )}
+          {effectiveActor.length > 0 && (
+            <p className="field__hint">
+              <code>{effectiveActor}</code>
+            </p>
+          )}
+          {keysNote !== null && <p className="field__hint">{keysNote}</p>}
+        </div>
+        <p className="field__hint knowledge-key-bar__note">
+          Human keys are read from <code>gnosis-keys/</code> in the app config directory. The last
+          selected key is remembered in this window; seeds never leave the key file.
+        </p>
+      </div>
       <div className="grid grid--two">
         <form className="stack" noValidate onSubmit={(event) => void submitDoubt(event)}>
           <h3>Doubt a statement</h3>
@@ -398,18 +478,6 @@ export function KnowledgeActionsView({ onDoubt, onResolve, onDone }: KnowledgeAc
               value={doubt.target}
               placeholder="kp:claim:demo:x"
               onChange={(event) => setDoubt({ ...doubt, target: event.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="knowledge-doubt-actor">
-              Actor fingerprint
-            </label>
-            <input
-              id="knowledge-doubt-actor"
-              className="input"
-              value={doubt.actor}
-              placeholder="sha256:..."
-              onChange={(event) => setDoubt({ ...doubt, actor: event.target.value })}
             />
           </div>
           <div className="field">
@@ -460,18 +528,6 @@ export function KnowledgeActionsView({ onDoubt, onResolve, onDone }: KnowledgeAc
               value={resolve.doubtId}
               placeholder="sha256:..."
               onChange={(event) => setResolve({ ...resolve, doubtId: event.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="knowledge-resolve-actor">
-              Actor fingerprint
-            </label>
-            <input
-              id="knowledge-resolve-actor"
-              className="input"
-              value={resolve.actor}
-              placeholder="sha256:..."
-              onChange={(event) => setResolve({ ...resolve, actor: event.target.value })}
             />
           </div>
           <div className="field">
@@ -554,6 +610,50 @@ export function KnowledgeScreen() {
     client.refreshKey,
     client.repo,
   ]);
+  const keysOutcome = useOutcome(() => client.call('knowledge_keys'), [
+    client.refreshKey,
+    client.repo,
+  ]);
+  const [storedActor, setStoredActor] = useState<string>(() => readStoredActor());
+
+  const keysPayload =
+    keysOutcome.outcome !== null &&
+    keysOutcome.outcome.kind === 'ok' &&
+    isKnowledgeKeysPayload(keysOutcome.outcome.payload)
+      ? keysOutcome.outcome.payload
+      : null;
+  const keys = keysPayload?.keys ?? [];
+  const humanKeys = keys.filter((key) => key.role === 'human');
+  const currentActor = humanKeys.some((key) => key.fingerprint === storedActor)
+    ? storedActor
+    : (humanKeys[0]?.fingerprint ?? storedActor);
+
+  useEffect(() => {
+    if (keysPayload === null) return;
+    const humans = keysPayload.keys.filter((key) => key.role === 'human');
+    if (humans.length === 0) return;
+    if (humans.some((key) => key.fingerprint === storedActor)) return;
+    const next = humans[0].fingerprint;
+    setStoredActor(next);
+    storeActor(next);
+  }, [keysPayload, storedActor]);
+
+  let keysNote: string | null = null;
+  if (keysOutcome.outcome === null) {
+    keysNote = 'Loading local gnosis keys...';
+  } else if (keysOutcome.outcome.kind === 'blocked') {
+    keysNote = keysOutcome.outcome.message;
+  } else if (keysOutcome.outcome.kind === 'violation') {
+    keysNote = keysOutcome.outcome.message;
+  } else if (keysPayload === null) {
+    keysNote = 'The knowledge keys call returned an unexpected payload.';
+  } else if (humanKeys.length === 0) {
+    keysNote =
+      keys.length === 0
+        ? 'No gnosis keys found in gnosis-keys/.'
+        : 'No human key in gnosis-keys/ (only non-human roles exist).';
+  }
+
   if (state.outcome === null || inbox.outcome === null) {
     return <LoadingState label="Running onto knowledge state..." />;
   }
@@ -601,11 +701,19 @@ export function KnowledgeScreen() {
     <div className="stack">
       <KnowledgeInboxView payload={inbox.outcome.payload} />
       <KnowledgeActionsView
+        keys={keys}
+        actor={currentActor}
+        keysNote={keysNote}
+        onActorChange={(next) => {
+          setStoredActor(next);
+          storeActor(next);
+        }}
         onDoubt={(params) => client.call('knowledge_doubt', params)}
         onResolve={(params) => client.call('knowledge_resolve', params)}
         onDone={() => {
           state.reload();
           inbox.reload();
+          keysOutcome.reload();
           client.refresh();
         }}
       />

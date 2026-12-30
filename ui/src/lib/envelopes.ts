@@ -203,6 +203,67 @@ export interface KnowledgeEventPayload {
   target: string;
 }
 
+export type KnowledgeKind =
+  | 'concept'
+  | 'claim'
+  | 'argument'
+  | 'issue'
+  | 'decision'
+  | 'structure-note';
+
+export type KnowledgeRelation =
+  | 'about'
+  | 'supports'
+  | 'objects_to'
+  | 'answers'
+  | 'contradicts'
+  | 'derived_from'
+  | 'quotes'
+  | 'broader'
+  | 'part_of'
+  | 'supersedes';
+
+export interface KnowledgeGraphNode {
+  id: string;
+  kind: KnowledgeKind;
+  title: string;
+  domain: string;
+  local: string;
+  state: KnowledgeState;
+  affected: boolean;
+  proof: string | null;
+  evidence: string | null;
+}
+
+export interface KnowledgeGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  relation: KnowledgeRelation;
+  note: string | null;
+}
+
+export interface KnowledgeGraphPayload {
+  schema: 'ontopunk.knowledge_graph/1';
+  nodes: KnowledgeGraphNode[];
+  edges: KnowledgeGraphEdge[];
+  impact: Record<string, KnowledgeImpact>;
+}
+
+export type KnowledgeKeyRole = 'recorder' | 'sealer' | 'vocab' | 'witness' | 'human';
+
+export interface KnowledgeKey {
+  role: KnowledgeKeyRole;
+  label: string;
+  fingerprint: string;
+  public_key: string;
+}
+
+export interface KnowledgeKeysPayload {
+  schema: 'ontopunk.knowledge_keys/1';
+  keys: KnowledgeKey[];
+}
+
 export interface RevisePayload {
   schema: 'ontopunk.revise/1';
   action: 'revised';
@@ -541,6 +602,8 @@ export type Envelope =
   | KnowledgeStatePayload
   | KnowledgeInboxPayload
   | KnowledgeEventPayload
+  | KnowledgeGraphPayload
+  | KnowledgeKeysPayload
   | RevisePayload
   | InitPayload
   | ReposPayload
@@ -1195,10 +1258,95 @@ export const KNOWLEDGE_STATES: readonly KnowledgeState[] = [
   'superseded',
 ];
 
+export const KNOWLEDGE_KINDS: readonly KnowledgeKind[] = [
+  'concept',
+  'claim',
+  'argument',
+  'issue',
+  'decision',
+  'structure-note',
+];
+
+export const KNOWLEDGE_RELATIONS: readonly KnowledgeRelation[] = [
+  'about',
+  'supports',
+  'objects_to',
+  'answers',
+  'contradicts',
+  'derived_from',
+  'quotes',
+  'broader',
+  'part_of',
+  'supersedes',
+];
+
+export const KNOWLEDGE_KEY_ROLES: readonly KnowledgeKeyRole[] = [
+  'recorder',
+  'sealer',
+  'vocab',
+  'witness',
+  'human',
+];
+
 export const isKnowledgeState = oneOf(KNOWLEDGE_STATES);
 
 export function isKnowledgeImpact(value: unknown): value is KnowledgeImpact {
   return isRecord(value) && isStringArray(value.red) && isStringArray(value.yellow);
+}
+
+export function isKnowledgeGraphNode(value: unknown): value is KnowledgeGraphNode {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    oneOf(KNOWLEDGE_KINDS)(value.kind) &&
+    isString(value.title) &&
+    isString(value.domain) &&
+    isString(value.local) &&
+    isKnowledgeState(value.state) &&
+    isBoolean(value.affected) &&
+    isStringOrNull(value.proof) &&
+    isStringOrNull(value.evidence)
+  );
+}
+
+export function isKnowledgeGraphEdge(value: unknown): value is KnowledgeGraphEdge {
+  return (
+    isRecord(value) &&
+    isString(value.id) &&
+    isString(value.source) &&
+    isString(value.target) &&
+    oneOf(KNOWLEDGE_RELATIONS)(value.relation) &&
+    isStringOrNull(value.note)
+  );
+}
+
+export function isKnowledgeGraphPayload(value: unknown): value is KnowledgeGraphPayload {
+  return (
+    isRecord(value) &&
+    value.schema === 'ontopunk.knowledge_graph/1' &&
+    arrayOf(isKnowledgeGraphNode)(value.nodes) &&
+    arrayOf(isKnowledgeGraphEdge)(value.edges) &&
+    isRecord(value.impact) &&
+    Object.values(value.impact).every(isKnowledgeImpact)
+  );
+}
+
+export function isKnowledgeKey(value: unknown): value is KnowledgeKey {
+  return (
+    isRecord(value) &&
+    oneOf(KNOWLEDGE_KEY_ROLES)(value.role) &&
+    isString(value.label) &&
+    isString(value.fingerprint) &&
+    isString(value.public_key)
+  );
+}
+
+export function isKnowledgeKeysPayload(value: unknown): value is KnowledgeKeysPayload {
+  return (
+    isRecord(value) &&
+    value.schema === 'ontopunk.knowledge_keys/1' &&
+    arrayOf(isKnowledgeKey)(value.keys)
+  );
 }
 
 export function isKnowledgeStatePayload(value: unknown): value is KnowledgeStatePayload {
@@ -1248,6 +1396,8 @@ export const SCHEMA_GUARDS: Record<SchemaName, Guard<Envelope>> = {
   'ontopunk.knowledge_state/1': isKnowledgeStatePayload,
   'ontopunk.knowledge_inbox/1': isKnowledgeInboxPayload,
   'ontopunk.knowledge_event/1': isKnowledgeEventPayload,
+  'ontopunk.knowledge_graph/1': isKnowledgeGraphPayload,
+  'ontopunk.knowledge_keys/1': isKnowledgeKeysPayload,
   'ontopunk.revise/1': isRevisePayload,
   'ontopunk.init/1': isInitPayload,
   'ontopunk.repos/1': isReposPayload,

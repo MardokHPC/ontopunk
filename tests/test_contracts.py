@@ -312,6 +312,43 @@ REPOS_CHANGE_RESULT = {
     "path": STR,
     "changed": BOOL,
 }
+KNOWLEDGE_NODE = {
+    "id": STR,
+    "kind": ENUM(
+        "concept", "claim", "argument", "issue", "decision", "structure-note"
+    ),
+    "title": STR,
+    "domain": STR,
+    "local": STR,
+    "state": ENUM("proposed", "justified", "contested", "refuted", "superseded"),
+    "affected": BOOL,
+    "proof": NULLABLE_STR,
+    "evidence": NULLABLE_STR,
+}
+KNOWLEDGE_EDGE = {
+    "id": STR,
+    "source": STR,
+    "target": STR,
+    "relation": ENUM(
+        "about",
+        "supports",
+        "objects_to",
+        "answers",
+        "contradicts",
+        "derived_from",
+        "quotes",
+        "broader",
+        "part_of",
+        "supersedes",
+    ),
+    "note": NULLABLE_STR,
+}
+KNOWLEDGE_KEY = {
+    "role": ENUM("recorder", "sealer", "vocab", "witness", "human"),
+    "label": STR,
+    "fingerprint": STR,
+    "public_key": STR,
+}
 
 SCHEMAS = {
     "ontopunk.review/1": {
@@ -502,6 +539,16 @@ SCHEMAS = {
             "proposed": [STR],
         },
     },
+    "ontopunk.knowledge_graph/1": {
+        "schema": ("const", "ontopunk.knowledge_graph/1"),
+        "nodes": [KNOWLEDGE_NODE],
+        "edges": [KNOWLEDGE_EDGE],
+        "impact": ("map", {"red": [STR], "yellow": [STR]}),
+    },
+    "ontopunk.knowledge_keys/1": {
+        "schema": ("const", "ontopunk.knowledge_keys/1"),
+        "keys": [KNOWLEDGE_KEY],
+    },
     "ontopunk.error/1": {
         "schema": ("const", "ontopunk.error/1"),
         "category": ENUM("violation", "cannot-judge"),
@@ -633,6 +680,8 @@ class ContractRegistryTests(unittest.TestCase):
             jsonfmt.SCHEMA_KNOWLEDGE_STATE,
             jsonfmt.SCHEMA_KNOWLEDGE_EVENT,
             jsonfmt.SCHEMA_KNOWLEDGE_INBOX,
+            jsonfmt.SCHEMA_KNOWLEDGE_GRAPH,
+            jsonfmt.SCHEMA_KNOWLEDGE_KEYS,
             jsonfmt.SCHEMA_NOTE,
             jsonfmt.SCHEMA_CERTIFY,
             jsonfmt.SCHEMA_DISCARD,
@@ -665,6 +714,8 @@ class ContractRegistryTests(unittest.TestCase):
                 "ontopunk.knowledge_state/1",
                 "ontopunk.knowledge_event/1",
                 "ontopunk.knowledge_inbox/1",
+                "ontopunk.knowledge_graph/1",
+                "ontopunk.knowledge_keys/1",
                 "ontopunk.note/1",
                 "ontopunk.certify/1",
                 "ontopunk.discard/1",
@@ -768,6 +819,14 @@ class ContractRegistryTests(unittest.TestCase):
         self.assertEqual(
             jsonfmt.repos_change("added", "path", True)["schema"],
             "ontopunk.repos_change/1",
+        )
+        self.assertEqual(
+            jsonfmt.knowledge_graph([], [], {})["schema"],
+            "ontopunk.knowledge_graph/1",
+        )
+        self.assertEqual(
+            jsonfmt.knowledge_keys([])["schema"],
+            "ontopunk.knowledge_keys/1",
         )
         self.assertEqual(
             jsonfmt.error("violation", "x", 1)["schema"], "ontopunk.error/1"

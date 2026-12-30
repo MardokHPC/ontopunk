@@ -73,6 +73,8 @@ pub enum Method {
     Repos,
     KnowledgeState,
     KnowledgeInbox,
+    KnowledgeGraph,
+    KnowledgeKeys,
     KnowledgeDoubt,
     KnowledgeResolve,
 }
@@ -102,6 +104,8 @@ impl Method {
             "repos" => Ok(Method::Repos),
             "knowledge_state" => Ok(Method::KnowledgeState),
             "knowledge_inbox" => Ok(Method::KnowledgeInbox),
+            "knowledge_graph" => Ok(Method::KnowledgeGraph),
+            "knowledge_keys" => Ok(Method::KnowledgeKeys),
             "knowledge_doubt" => Ok(Method::KnowledgeDoubt),
             "knowledge_resolve" => Ok(Method::KnowledgeResolve),
             other => Err(format!("unknown method: {other}")),
@@ -132,6 +136,8 @@ impl Method {
             Method::Repos => "repos",
             Method::KnowledgeState => "knowledge_state",
             Method::KnowledgeInbox => "knowledge_inbox",
+            Method::KnowledgeGraph => "knowledge_graph",
+            Method::KnowledgeKeys => "knowledge_keys",
             Method::KnowledgeDoubt => "knowledge_doubt",
             Method::KnowledgeResolve => "knowledge_resolve",
         }
@@ -158,6 +164,8 @@ impl Method {
             Method::Repos => "ontopunk.repos/1",
             Method::KnowledgeState => "ontopunk.knowledge_state/1",
             Method::KnowledgeInbox => "ontopunk.knowledge_inbox/1",
+            Method::KnowledgeGraph => "ontopunk.knowledge_graph/1",
+            Method::KnowledgeKeys => "ontopunk.knowledge_keys/1",
             Method::KnowledgeDoubt | Method::KnowledgeResolve => "ontopunk.knowledge_event/1",
         }
     }
@@ -180,7 +188,7 @@ impl Method {
     }
 
     pub fn needs_repo(self) -> bool {
-        !matches!(self, Method::Repos)
+        !matches!(self, Method::Repos | Method::KnowledgeKeys)
     }
 }
 
@@ -604,6 +612,18 @@ pub fn build_argv(method: Method, params: &Map<String, Value>) -> Result<Vec<Str
             expect_keys(params, &[])?;
             argv.extend(
                 ["knowledge", "inbox", "--json"].map(String::from),
+            );
+        }
+        Method::KnowledgeGraph => {
+            expect_keys(params, &[])?;
+            argv.extend(
+                ["knowledge", "graph", "--json"].map(String::from),
+            );
+        }
+        Method::KnowledgeKeys => {
+            expect_keys(params, &[])?;
+            argv.extend(
+                ["knowledge", "keys", "--json"].map(String::from),
             );
         }
         Method::KnowledgeDoubt => {

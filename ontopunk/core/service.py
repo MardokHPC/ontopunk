@@ -1634,3 +1634,18 @@ def knowledge_inbox(root, env=None):
 
     result = gnosis_service.inbox(root, env=env)
     return jsonfmt.knowledge_inbox(result["counts"], result["sections"])
+
+
+def knowledge_graph(root, env=None):
+    """Return the ontopunk.knowledge_graph/1 envelope for the workspace."""
+    from . import gnosis_service
+
+    result = gnosis_service.graph(root, env=env)
+    return jsonfmt.knowledge_graph(result["nodes"], result["edges"], result["impact"])
+
+
+def knowledge_keys(env=None):
+    """Return the ontopunk.knowledge_keys/1 envelope listing local public key metadata."""
+    from . import gnosis_service
+
+    return jsonfmt.knowledge_keys(gnosis_service.keys(env=env))

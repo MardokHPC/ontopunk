@@ -69,6 +69,68 @@ def state(root, env=None):
         raise _violation(exc)
 
 
+def keys(env=None):
+    """List public metadata for local gnosis keys (never seeds)."""
+    return [
+        {
+            "role": meta["role"],
+            "label": meta["label"],
+            "fingerprint": meta["fingerprint"],
+            "public_key": meta["public_key"],
+        }
+        for meta in gnosis_keys.list_keys(env)
+    ]
+
+
+def graph(root, env=None):
+    """Return statement nodes, relation edges and doubt impact for the workspace."""
+    root_path, policy, bundle = _prepare(root, env)
+    try:
+        result = gnosis_verify.verify_bundle(bundle, policy)
+    except gnosis.GnosisError as exc:
+        raise _violation(exc)
+    states = result["states"]
+    affected = set(result["affected"])
+    proofs = result["proofs"]
+    nodes = []
+    for sid in sorted(bundle["statements"]):
+        statement = bundle["statements"][sid]
+        parts = sid.split(":")
+        nodes.append(
+            {
+                "id": sid,
+                "kind": statement["kind"],
+                "title": statement["title"],
+                "domain": parts[2],
+                "local": parts[3],
+                "state": states[sid],
+                "affected": sid in affected,
+                "proof": proofs.get(sid),
+                "evidence": statement["evidence"],
+            }
+        )
+    edges = []
+    seen = set()
+    for sid in sorted(bundle["statements"]):
+        for link in bundle["statements"][sid]["links"]:
+            note = link.get("note")
+            key = (sid, link["relation"], link["target"], note or "")
+            if key in seen:
+                continue
+            seen.add(key)
+            edges.append(
+                {
+                    "id": "edge:%04d:%s:%s:%s"
+                    % (len(edges), sid, link["relation"], link["target"]),
+                    "source": sid,
+                    "target": link["target"],
+                    "relation": link["relation"],
+                    "note": note,
+                }
+            )
+    return {"nodes": nodes, "edges": edges, "impact": result["impact"]}
+
+
 def inbox(root, env=None):
     """Return gnosis attention sections (contested/refuted/affected/proposed) and counts."""
     result = state(root, env=env)

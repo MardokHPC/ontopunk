@@ -72,6 +72,7 @@ pub enum Method {
     Learn,
     Repos,
     KnowledgeState,
+    KnowledgeInbox,
 }
 
 impl Method {
@@ -98,6 +99,7 @@ impl Method {
             "learn" => Ok(Method::Learn),
             "repos" => Ok(Method::Repos),
             "knowledge_state" => Ok(Method::KnowledgeState),
+            "knowledge_inbox" => Ok(Method::KnowledgeInbox),
             other => Err(format!("unknown method: {other}")),
         }
     }
@@ -125,6 +127,7 @@ impl Method {
             Method::Learn => "learn",
             Method::Repos => "repos",
             Method::KnowledgeState => "knowledge_state",
+            Method::KnowledgeInbox => "knowledge_inbox",
         }
     }
 
@@ -148,6 +151,7 @@ impl Method {
             Method::Learn => "ontopunk.learn/1",
             Method::Repos => "ontopunk.repos/1",
             Method::KnowledgeState => "ontopunk.knowledge_state/1",
+            Method::KnowledgeInbox => "ontopunk.knowledge_inbox/1",
         }
     }
 
@@ -548,6 +552,12 @@ pub fn build_argv(method: Method, params: &Map<String, Value>) -> Result<Vec<Str
             expect_keys(params, &[])?;
             argv.extend(
                 ["knowledge", "state", "--json"].map(String::from),
+            );
+        }
+        Method::KnowledgeInbox => {
+            expect_keys(params, &[])?;
+            argv.extend(
+                ["knowledge", "inbox", "--json"].map(String::from),
             );
         }
         Method::Revise => {

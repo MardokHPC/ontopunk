@@ -47,7 +47,8 @@ describe('method to expected schema map', () => {
     expect(METHOD_SCHEMAS.repos).toBe('ontopunk.repos/1');
     expect(METHOD_SCHEMAS.learn).toBe('ontopunk.learn/1');
     expect(METHOD_SCHEMAS.knowledge_state).toBe('ontopunk.knowledge_state/1');
-    expect(Object.keys(METHOD_SCHEMAS)).toHaveLength(21);
+    expect(METHOD_SCHEMAS.knowledge_inbox).toBe('ontopunk.knowledge_inbox/1');
+    expect(Object.keys(METHOD_SCHEMAS)).toHaveLength(22);
   });
 });
 

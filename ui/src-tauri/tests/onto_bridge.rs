@@ -185,6 +185,11 @@ fn allowlist_maps_every_method_to_fixed_argv() {
         &["knowledge", "state", "--json"],
     );
     expect_argv(
+        "knowledge_inbox",
+        json!({}),
+        &["knowledge", "inbox", "--json"],
+    );
+    expect_argv(
         "revise",
         json!({
             "target": "90394b59a266",
@@ -314,6 +319,7 @@ fn allowlist_declares_expected_schemas_and_read_write_split() {
         ("learn", "ontopunk.learn/1", true),
         ("repos", "ontopunk.repos/1", false),
         ("knowledge_state", "ontopunk.knowledge_state/1", false),
+        ("knowledge_inbox", "ontopunk.knowledge_inbox/1", false),
     ];
     for (name, schema, is_write) in expected {
         let method = Method::parse(name).expect("method parses");
@@ -444,6 +450,7 @@ fn validation_rejects_bad_slugs_ids_and_injected_flags() {
     assert!(argv_err("inbox", json!({"extra": 1})).contains("unknown parameter"));
     assert!(argv_err("repos", json!({"extra": 1})).contains("unknown parameter"));
     assert!(argv_err("knowledge_state", json!({"extra": 1})).contains("unknown parameter"));
+    assert!(argv_err("knowledge_inbox", json!({"extra": 1})).contains("unknown parameter"));
 
     assert_eq!(
         stdin_for("revise", json!({"target": "deploy/runbook", "body": "## Facts\n- x\n"}))
@@ -922,6 +929,17 @@ fn stub_new_methods_return_their_envelopes_and_log_argv() {
         "justified"
     );
 
+    env.set("ONTO_STUB_MODE", Some("knowledge_inbox_ok"));
+    let result = onto::call_cli(
+        "knowledge_inbox",
+        &json!({}),
+        repo.to_string_lossy().as_ref(),
+        None,
+    );
+    assert!(result.ok, "stderr: {}", result.stderr);
+    assert_eq!(result.schema.as_deref(), Some("ontopunk.knowledge_inbox/1"));
+    assert_eq!(result.payload.as_ref().unwrap()["counts"]["total"], 0);
+
     let logged = read_log(&log);
     assert!(logged
         .iter()
@@ -944,6 +962,12 @@ fn stub_new_methods_return_their_envelopes_and_log_argv() {
         == &vec![
             "knowledge".to_string(),
             "state".to_string(),
+            "--json".to_string(),
+        ]));
+    assert!(logged.iter().any(|argv| argv
+        == &vec![
+            "knowledge".to_string(),
+            "inbox".to_string(),
             "--json".to_string(),
         ]));
     let _ = fs::remove_dir_all(&repo);

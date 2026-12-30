@@ -115,6 +115,12 @@ KNOWLEDGE_STATE = {
     "impact": {},
 }
 
+KNOWLEDGE_INBOX = {
+    "schema": "ontopunk.knowledge_inbox/1",
+    "counts": {"contested": 0, "refuted": 0, "affected": 0, "proposed": 0, "total": 0},
+    "sections": {"contested": [], "refuted": [], "affected": [], "proposed": []},
+}
+
 ERROR1 = {
     "schema": "ontopunk.error/1",
     "category": "violation",
@@ -174,6 +180,8 @@ def main():
         return emit(REPOS, 0)
     if mode == "knowledge_state_ok":
         return emit(KNOWLEDGE_STATE, 0)
+    if mode == "knowledge_inbox_ok":
+        return emit(KNOWLEDGE_INBOX, 0)
     if mode == "check_exit1":
         return emit(CHECK_FAILED, 1, "onto: check failed: 1 lint error(s)\n")
     if mode == "error_exit1":

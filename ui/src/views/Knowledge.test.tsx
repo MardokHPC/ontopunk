@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { isEnvelope, isKnowledgeStatePayload, type KnowledgeStatePayload } from '../lib/envelopes';
-import { KnowledgeView } from './Knowledge';
+import { KnowledgeView, KnowledgeInboxView } from './Knowledge';
+import { isKnowledgeInboxPayload, isKnowledgeStatePayload, type KnowledgeInboxPayload, type KnowledgeStatePayload, isEnvelope } from '../lib/envelopes';
 
 const payload: KnowledgeStatePayload = {
   schema: 'ontopunk.knowledge_state/1',
@@ -51,5 +51,28 @@ describe('KnowledgeView', () => {
     expect(out).toContain('proof:sha256:' + '22'.repeat(32));
     expect(out).toContain('red: kp:claim:demo:cited');
     expect(out).toContain('yellow: kp:claim:demo:ok');
+  });
+
+  it('guards and renders the separate knowledge inbox', () => {
+    const inbox: KnowledgeInboxPayload = {
+      schema: 'ontopunk.knowledge_inbox/1',
+      counts: { contested: 1, refuted: 0, affected: 1, proposed: 0, total: 2 },
+      sections: {
+        contested: ['kp:claim:demo:cited'],
+        refuted: [],
+        affected: ['kp:claim:demo:ok'],
+        proposed: [],
+      },
+    };
+    expect(isKnowledgeInboxPayload(inbox)).toBe(true);
+    expect(isEnvelope(inbox)).toBe(true);
+    expect(
+      isKnowledgeInboxPayload({ ...inbox, sections: { ...inbox.sections, contested: 'bad' } }),
+    ).toBe(false);
+    const out = renderToStaticMarkup(<KnowledgeInboxView payload={inbox} />);
+    expect(out).toContain('Knowledge inbox');
+    expect(out).toContain('contested 1');
+    expect(out).toContain('kp:claim:demo:cited');
+    expect(out).toContain('kp:claim:demo:ok');
   });
 });

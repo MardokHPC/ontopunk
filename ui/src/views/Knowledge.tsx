@@ -6,8 +6,12 @@ import {
   ViolationBanner,
 } from '../components/ErrorPanel';
 import { LoadingState } from '../components/LoadingState';
-import type { KnowledgeState, KnowledgeStatePayload } from '../lib/envelopes';
-import { isKnowledgeStatePayload } from '../lib/envelopes';
+import type {
+  KnowledgeInboxPayload,
+  KnowledgeState,
+  KnowledgeStatePayload,
+} from '../lib/envelopes';
+import { isKnowledgeInboxPayload, isKnowledgeStatePayload } from '../lib/envelopes';
 
 const STATE_ORDER: KnowledgeState[] = [
   'proposed',
@@ -167,17 +171,63 @@ export function KnowledgeView({ payload }: { payload: KnowledgeStatePayload }) {
   );
 }
 
+export function KnowledgeInboxView({ payload }: { payload: KnowledgeInboxPayload }) {
+  const counts = payload.counts;
+  return (
+    <section className="panel" aria-label="Knowledge inbox">
+      <div className="panel__head">
+        <div>
+          <p className="eyebrow">Attention</p>
+          <h2>Knowledge inbox</h2>
+        </div>
+        <span className="chip">{counts.total}</span>
+      </div>
+      <p className="cell-muted">
+        contested {counts.contested} · refuted {counts.refuted} · affected {counts.affected} ·
+        proposed {counts.proposed}
+      </p>
+      <div className="stack">
+        {(['contested', 'refuted', 'affected', 'proposed'] as const).map((key) => (
+          <div key={key}>
+            <h3>
+              {key} ({payload.sections[key].length})
+            </h3>
+            {payload.sections[key].length === 0 ? (
+              <p className="cell-muted">none</p>
+            ) : (
+              <ul>
+                {payload.sections[key].map((id) => (
+                  <li key={id}>
+                    <code>{id}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function KnowledgeScreen() {
   const client = useClient();
   const state = useOutcome(() => client.call('knowledge_state'), [
     client.refreshKey,
     client.repo,
   ]);
-  if (state.outcome === null) {
+  const inbox = useOutcome(() => client.call('knowledge_inbox'), [
+    client.refreshKey,
+    client.repo,
+  ]);
+  if (state.outcome === null || inbox.outcome === null) {
     return <LoadingState label="Running onto knowledge state..." />;
   }
   if (state.outcome.kind === 'blocked') {
     return <BlockedOutcomePanel outcome={state.outcome} onRetry={state.reload} />;
+  }
+  if (inbox.outcome.kind === 'blocked') {
+    return <BlockedOutcomePanel outcome={inbox.outcome} onRetry={inbox.reload} />;
   }
   if (state.outcome.kind === 'violation') {
     return (
@@ -185,6 +235,15 @@ export function KnowledgeScreen() {
         title="Knowledge state failed"
         message={state.outcome.message}
         stderr={state.outcome.stderr}
+      />
+    );
+  }
+  if (inbox.outcome.kind === 'violation') {
+    return (
+      <ViolationBanner
+        title="Knowledge inbox failed"
+        message={inbox.outcome.message}
+        stderr={inbox.outcome.stderr}
       />
     );
   }
@@ -196,5 +255,18 @@ export function KnowledgeScreen() {
       />
     );
   }
-  return <KnowledgeView payload={state.outcome.payload} />;
+  if (!isKnowledgeInboxPayload(inbox.outcome.payload)) {
+    return (
+      <BlockingErrorPanel
+        title="Unexpected payload"
+        message="The knowledge inbox call returned an envelope the app does not recognise."
+      />
+    );
+  }
+  return (
+    <div className="stack">
+      <KnowledgeInboxView payload={inbox.outcome.payload} />
+      <KnowledgeView payload={state.outcome.payload} />
+    </div>
+  );
 }

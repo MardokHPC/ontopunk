@@ -46,6 +46,20 @@ desktop-app interaction frames.
   to the architecture test module whitelist; the `memory/cli` and
   `memory/ranking` dogfood stamps were recertified.
 
+## Release (2026-12-31, v2.3.0)
+
+Version 2.3.0 was released on 2026-12-31: tag `v2.3.0` at `1aeb45b` with green
+CI on the tagged commit (run 53035964124) and on main (run 53035938025), and
+the GitHub release "ontopunk v2.3.0" carrying four unsigned assets:
+`ontopunk_2.3.0_x64-setup.exe` (1,339,661 bytes, sha256
+`6628329cf406decfb5b2f9939cb0dc9372826d04b97e8e614dbc2ecb3b6cb525`),
+`ontopunk_2.3.0_amd64.deb` (1,803,506 bytes, sha256
+`4eabb362db4f418591d5f4f954ade5155801efe962551b544acd5a8093fbbb67`),
+`ontopunk_2.3.0_amd64.AppImage` (80,349,688 bytes, sha256
+`588b57e3f7982558b75965c82a03afbde3964f246cf0400160f7e90a204cf90a`) and
+`ontopunk_2.3.0_aarch64.dmg` (1,558,627 bytes, sha256
+`566424be08572d1756046c3112a0f1698e681aa34cf1ec83fd7f3bedbd41ff6e`).
+
 ## Verification
 
 - 576 Python `unittest` tests OK (1 skipped: symlink creation without
@@ -53,8 +67,8 @@ desktop-app interaction frames.
 - 204 Vitest tests in 16 files OK; 30 Rust tests OK; `npm run typecheck` OK.
 - `python tests/check_repo.py` ok; six gnosis vectors 6/6; `qp prove` 3/3
   green.
-- CI run 53023849176 on `main` at `f3d3865`: all ten jobs green (`check`, the
-  five test legs, `ui`, `ui-bundle`, `ui-bundle-linux`, `ui-bundle-macos`)
+- CI run 53023849176 on `main` at `f3d3865`: all nine jobs green (`check`, the
+  four test legs, `ui`, `ui-bundle`, `ui-bundle-linux`, `ui-bundle-macos`)
   with artifacts `ontopunk-windows-nsis` (1,321,036 bytes),
   `ontopunk-linux-bundles` (81,471,554 bytes, `.deb` + `.AppImage`) and
   `ontopunk-macos-dmg` (1,548,727 bytes). The macOS bundler built the dmg from
@@ -69,5 +83,5 @@ desktop-app interaction frames.
   repository, outside ontopunk) calling the documented core API; the engine
   computation, the human doubt signature and the desktop app are real.
 - The macOS `.dmg` is arm64 (runner architecture) and unsigned; the Linux
-  bundles are unsigned `.deb` and `.AppImage`. They are CI workflow artifacts
-  only, not GitHub release assets.
+  bundles are unsigned `.deb` and `.AppImage`. They are attached to the
+  v2.3.0 GitHub release next to the Windows NSIS installer.

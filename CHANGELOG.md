@@ -31,11 +31,26 @@ repeated gnosis doubts after a resolution. Version `2.2.2` was released on
 main, and the GitHub release "ontopunk v2.2.2" with the unsigned Windows NSIS
 installer `ontopunk_2.2.2_x64-setup.exe` as an asset, 1,341,011 bytes); it
 reorders the desktop tabs: Knowledge map first on the left, Knowledge second,
-and the initial route stays the inbox. Version `2.3.0` (2026-12-31) adds the
-`onto init --gnosis` first-run wizard, Linux `.deb`/`.AppImage` and macOS `.dmg`
-bundle builds, and a 30-second demo recording.
+and the initial route stays the inbox. Version `2.3.0` was released on
+2026-12-31 (tag `v2.3.0` at `1aeb45b` with green CI on the tagged commit and on
+main, and the GitHub release "ontopunk v2.3.0" with the unsigned Windows NSIS
+installer `ontopunk_2.3.0_x64-setup.exe` plus the Linux `.deb`/`.AppImage` and
+macOS `.dmg` builds as assets, 1,339,661, 1,803,506, 80,349,688 and 1,558,627
+bytes); it adds the `onto init --gnosis` first-run wizard, the Linux and macOS
+bundles and the 30-second demo.
 
 ## [2.3.0] - 2026-12-31
+
+Released on 2026-12-31: tag `v2.3.0` at `1aeb45b` with green CI on the tagged
+commit (run 53035964124) and on main (run 53035938025), and the GitHub release
+carrying four unsigned assets: `ontopunk_2.3.0_x64-setup.exe` (1,339,661 bytes,
+sha256 `6628329cf406decfb5b2f9939cb0dc9372826d04b97e8e614dbc2ecb3b6cb525`),
+`ontopunk_2.3.0_amd64.deb` (1,803,506 bytes, sha256
+`4eabb362db4f418591d5f4f954ade5155801efe962551b544acd5a8093fbbb67`),
+`ontopunk_2.3.0_amd64.AppImage` (80,349,688 bytes, sha256
+`588b57e3f7982558b75965c82a03afbde3964f246cf0400160f7e90a204cf90a`) and
+`ontopunk_2.3.0_aarch64.dmg` (1,558,627 bytes, sha256
+`566424be08572d1756046c3112a0f1698e681aa34cf1ec83fd7f3bedbd41ff6e`).
 
 Minor release: the `onto init --gnosis` first-run wizard, unsigned Linux and
 macOS bundle builds next to the Windows installer, and the 30-second demo.

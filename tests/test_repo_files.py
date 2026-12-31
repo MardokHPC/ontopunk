@@ -315,10 +315,19 @@ class RootFileTests(unittest.TestCase):
             "ontopunk_2.2.1_x64-setup.exe",
             "ontopunk_2.2.2_x64-setup.exe",
             "ontopunk_2.3.0_x64-setup.exe",
+            "ontopunk_2.3.0_amd64.deb",
+            "ontopunk_2.3.0_amd64.AppImage",
+            "ontopunk_2.3.0_aarch64.dmg",
             "1,329,182 bytes",
             "1,339,865 bytes",
             "1,340,234 bytes",
             "1,341,011 bytes",
+            "1,339,661 bytes",
+            "1,803,506 bytes",
+            "80,349,688 bytes",
+            "1,558,627 bytes",
+            "tag `v2.3.0` at `1aeb45b`",
+            "6628329cf406decfb5b2f9939cb0dc9372826d04b97e8e614dbc2ecb3b6cb525",
             "showcase/17-repo-selector.md",
             "showcase/18-gnosis-v0-3.md",
             "showcase/19-first-run-wizard.md",
@@ -328,7 +337,7 @@ class RootFileTests(unittest.TestCase):
             "Version 2.2.0",
             "Version 2.2.1",
             "Version 2.2.2",
-            "Version 2.3.0 (2026-12-31)",
+            "Version 2.3.0 was released on 2026-12-31",
             "tag `v2.2.1` at `cf77ebc`",
             "tag `v2.2.2` at `65abfda`",
             "spec/gnosis.md",
@@ -375,6 +384,10 @@ class RootFileTests(unittest.TestCase):
             "assets/hero/demo.mp4",
             "assets/hero/demo.gif",
             "demo-poster.png",
+            "Release (2026-12-31, v2.3.0)",
+            "tag `v2.3.0` at `1aeb45b`",
+            "ontopunk_2.3.0_x64-setup.exe",
+            "53035964124",
         ):
             self.assertIn(needle, entry19)
         ui = self.read("docs/ui.md")
@@ -426,6 +439,12 @@ class RootFileTests(unittest.TestCase):
             "1,341,011 bytes",
             "61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25",
             "52989044629",
+            "Version 2.3.0 was released on 2026-12-31",
+            "tag `v2.3.0` at `1aeb45b`",
+            "ontopunk_2.3.0_x64-setup.exe",
+            "1,339,661 bytes",
+            "6628329cf406decfb5b2f9939cb0dc9372826d04b97e8e614dbc2ecb3b6cb525",
+            "53035964124",
         ):
             self.assertIn(needle, ui)
         showcase = self.read("showcase/README.md")
@@ -471,6 +490,10 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.2.2` at `65abfda`",
             "ontopunk_2.2.2_x64-setup.exe",
             "1,341,011 bytes",
+            "version 2.3.0 released 2026-12-31",
+            "tag `v2.3.0` at `1aeb45b`",
+            "ontopunk_2.3.0_x64-setup.exe",
+            "1,339,661 bytes",
         ):
             self.assertIn(needle, showcase)
         showcase18 = support.ROOT / "showcase" / "18-gnosis-v0-3.md"
@@ -514,6 +537,7 @@ class RootFileTests(unittest.TestCase):
             "# Changelog",
             "Keep a Changelog",
             "## [2.3.0] - 2026-12-31",
+            "Released on 2026-12-31: tag `v2.3.0` at `1aeb45b` with green CI",
             "onto init --gnosis",
             "## [2.2.2] - 2026-12-31",
             "Desktop tab order",
@@ -544,6 +568,25 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, changelog)
         compact_changelog = " ".join(changelog.split())
+        self.assertIn(
+            "Version `2.3.0` was released on 2026-12-31 (tag `v2.3.0` at "
+            "`1aeb45b` with green CI on the tagged commit and on main, and "
+            'the GitHub release "ontopunk v2.3.0" with the unsigned Windows '
+            "NSIS installer `ontopunk_2.3.0_x64-setup.exe` plus the Linux "
+            "`.deb`/`.AppImage` and macOS `.dmg` builds as assets, 1,339,661, "
+            "1,803,506, 80,349,688 and 1,558,627 bytes); it adds the `onto "
+            "init --gnosis` first-run wizard, the Linux and macOS bundles "
+            "and the 30-second demo.",
+            compact_changelog,
+        )
+        self.assertIn(
+            "Released on 2026-12-31: tag `v2.3.0` at `1aeb45b` with green CI "
+            "on the tagged commit (run 53035964124) and on main (run "
+            "53035938025), and the GitHub release carrying four unsigned "
+            "assets: `ontopunk_2.3.0_x64-setup.exe` (1,339,661 bytes, sha256 "
+            "`6628329cf406decfb5b2f9939cb0dc9372826d04b97e8e614dbc2ecb3b6cb525`),",
+            compact_changelog,
+        )
         self.assertIn(
             "Version `2.2.2` was released on 2026-12-31 (tag `v2.2.2` at "
             "`65abfda` with green CI on the tagged commit and on main, and "
@@ -772,7 +815,8 @@ class RootFileTests(unittest.TestCase):
         self.assertNotIn("15-desktop-", readme)
         self.assertNotIn("not released yet", readme)
         self.assertIn("`v2.1.0` was released on 2026-12-23", readme)
-        self.assertIn("Version 2.3.0 (2026-12-31)", readme)
+        self.assertIn("`v2.3.0` (2026-12-31) is the current release", readme)
+        self.assertIn("tag `v2.3.0` at `1aeb45b`", readme)
         self.assertIn("ontopunk_2.1.0_x64-setup.exe", readme)
         self.assertIn("1,329,181 bytes", readme)
         self.assertIn(

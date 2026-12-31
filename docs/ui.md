@@ -777,3 +777,5 @@ Measured on the Windows development machine:
   `b61b9df7fdcca02fbcdf6a19d8a1d07b0074d82968e57d7d8adb80b52bf51fba`, from
   the CI `ui-bundle` artifact of the tagged run); it fixes repeated gnosis
   Doubt after a resolution (a new `nonce` round reopens the statement).
+  Version `2.2.2` (2026-12-31) reorders the desktop tabs (Knowledge map first,
+  Knowledge second; the default route stays the inbox).

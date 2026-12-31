@@ -68,6 +68,13 @@ with an optional `nonce` (integer >= 2); identical open doubts remain a no-op
 and the verifier accepts `nonce` only as an integer >= 2. On the second Doubt
 the Knowledge tab and the Knowledge map show `contested`/cascade again.
 
+## Follow-up (2026-12-31, v2.2.2)
+
+Version 2.2.2 reorders the desktop tabs: **Knowledge map** (`#/knowledge-map`)
+is the first tab on the left and **Knowledge** (`#/knowledge`) the second,
+followed by Inbox, Pages & domains, Review queue, Brief, Search and Memory
+map; the default route stays the inbox and hrefs and views are unchanged.
+
 ## Verification
 
 - 569 Python `unittest` tests OK (1 skipped: symlink creation without

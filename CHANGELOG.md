@@ -26,7 +26,26 @@ and Knowledge map. Version `2.2.1` was released on 2026-12-31 (tag `v2.2.1`
 at `cf77ebc` with green CI on the tagged commit and on main, and the GitHub
 release "ontopunk v2.2.1" with the unsigned Windows NSIS installer
 `ontopunk_2.2.1_x64-setup.exe` as an asset, 1,340,234 bytes); it fixes
-repeated gnosis doubts after a resolution.
+repeated gnosis doubts after a resolution. Version `2.2.2` (2026-12-31)
+reorders the desktop tabs: Knowledge map first on the left, Knowledge second,
+and the initial route stays the inbox.
+
+## [2.2.2] - 2026-12-31
+
+Patch release: the desktop tabs are reordered with **Knowledge map** first and
+**Knowledge** second; the app still opens on the inbox.
+
+### Changed
+
+- Desktop tab order: `NAV_ROUTES` now lists **Knowledge map** (`#/knowledge-map`)
+  as the first tab on the left, then **Knowledge** (`#/knowledge`), followed by
+  Inbox, Pages & domains, Review queue, Brief, Search and Memory map. The
+  default route stays the inbox; hrefs and views are unchanged.
+- Version `2.2.2` across `pyproject.toml`, `ontopunk/__init__.py`,
+  `ui/package.json` and its lockfile, `ui/src-tauri/Cargo.toml`, the
+  `ontopunk-desktop` `Cargo.lock` entry, `ui/src-tauri/tauri.conf.json` and the
+  version badge `assets/badges/version-2-2-2.svg` (replacing
+  `version-2-2-1.svg`); README, docs, showcase entry 18 and tests updated.
 
 ## [2.2.1] - 2026-12-31
 

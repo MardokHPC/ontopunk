@@ -10,6 +10,8 @@
 
 *Illustrative schema, not a screenshot: red is attacked or contested, yellow is affected (justified but inside the doubt cascade); a doubt propagates to statements derived from the doubted node, never to its premises.*
 
+<a href="assets/hero/demo.mp4"><img src="assets/hero/demo.gif" width="880" alt="Real 30-second demo: onto init --gnosis in a terminal; an agent script proposes claims from the run log; a human signs a Doubt on the wrong claim in the Knowledge map and the cascade turns red and yellow; the agent's next prompt reads the doubt, supersedes the wrong claim and writes a justified corrected one."></a> — **Real 30-second demo** ([mp4](assets/hero/demo.mp4), [GIF](assets/hero/demo.gif), [poster](assets/hero/demo-poster.png)): a real terminal and the real desktop app. `onto init --gnosis` creates keys, vocabulary and the first justified claim; an agent script proposes claims from the run log; a human signs a Doubt and the graph turns red and yellow; the agent's next prompt reads the signed doubt and corrects the claim. Nothing is deleted.
+
 - **Statements, not notes.** A knowledge page carries a `kind` and an immutable `kp:<kind>:<domain>:<local>` id; six kinds and ten relations; evidence is sealed and cited with selectors.
 - **Computed states.** The engine computes `proposed`, `justified`, `contested`, `refuted` and `superseded`, plus the yellow `affected` qualifier. No file declares a state by hand.
 - **Humans sign Doubt and Resolve.** A policy human key can doubt any node without a proof; only a signed resolution closes the doubt. Keys live in `gnosis-keys/`, never in the repository.
@@ -174,7 +176,7 @@ On `main` after `v2.2.2` (unreleased): the `onto init --gnosis` first-run wizard
 
 ## Development showcase
 
-The dated [development showcase](showcase/README.md) records the loop and implementation of QDev from Q-Protokol as it happened: contract versions, milestone entries 01-15 as history, [entry 16](showcase/16-v2-pivot.md) for the v2.0.0 pivot and its v2.0.1 follow-up, [entry 17](showcase/17-repo-selector.md) for the 2.1.0 repository selector and its 2.1.1 launcher follow-up, [entry 18](showcase/18-gnosis-v0-3.md) for the gnosis v0.3 knowledge layer and Knowledge map, and the desktop screenshots.
+The dated [development showcase](showcase/README.md) records the loop and implementation of QDev from Q-Protokol as it happened: contract versions, milestone entries 01-15 as history, [entry 16](showcase/16-v2-pivot.md) for the v2.0.0 pivot and its v2.0.1 follow-up, [entry 17](showcase/17-repo-selector.md) for the 2.1.0 repository selector and its 2.1.1 launcher follow-up, [entry 18](showcase/18-gnosis-v0-3.md) for the gnosis v0.3 knowledge layer and Knowledge map, [entry 19](showcase/19-first-run-wizard.md) for the `onto init --gnosis` first-run wizard, the Linux/macOS bundle jobs and the 30-second demo, and the desktop screenshots.
 
 ## Requirements, license and docs
 

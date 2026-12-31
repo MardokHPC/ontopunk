@@ -317,6 +317,10 @@ class RootFileTests(unittest.TestCase):
             "1,341,011 bytes",
             "showcase/17-repo-selector.md",
             "showcase/18-gnosis-v0-3.md",
+            "showcase/19-first-run-wizard.md",
+            "assets/hero/demo.gif",
+            "assets/hero/demo.mp4",
+            "assets/hero/demo-poster.png",
             "Version 2.2.0",
             "Version 2.2.1",
             "Version 2.2.2",
@@ -345,8 +349,29 @@ class RootFileTests(unittest.TestCase):
             "CONTRIBUTING.md",
             "CHANGELOG.md",
             "LICENSE",
+            "assets/hero/demo.mp4",
+            "assets/hero/demo.gif",
+            "assets/hero/demo-poster.png",
+            "showcase/19-first-run-wizard.md",
         ):
             self.assertTrue((support.ROOT / rel).is_file(), rel)
+        entry19 = " ".join(
+            (support.ROOT / "showcase" / "19-first-run-wizard.md")
+            .read_text(encoding="utf-8")
+            .split()
+        )
+        for needle in (
+            "onto init --gnosis",
+            "ontopunk-core",
+            "first-evidence",
+            "ui-bundle-linux",
+            "ui-bundle-macos",
+            "576 Python",
+            "assets/hero/demo.mp4",
+            "assets/hero/demo.gif",
+            "demo-poster.png",
+        ):
+            self.assertIn(needle, entry19)
         ui = self.read("docs/ui.md")
         for needle in (
             "As built (M8)",
@@ -401,6 +426,7 @@ class RootFileTests(unittest.TestCase):
         showcase = self.read("showcase/README.md")
         self.assertIn("17-repo-selector.md", showcase)
         self.assertIn("18-gnosis-v0-3.md", showcase)
+        self.assertIn("19-first-run-wizard.md", showcase)
         showcase_entry = support.ROOT / "showcase" / "17-repo-selector.md"
         self.assertTrue(showcase_entry.is_file())
         entry_text = " ".join(showcase_entry.read_text(encoding="utf-8").split())
@@ -704,6 +730,7 @@ class RootFileTests(unittest.TestCase):
             "18-desktop-knowledge-map.png",
             "18-desktop-knowledge.png",
             "18-desktop-inbox-dark.png",
+            "Real 30-second demo",
             "Screenshots from the 2.2.2 build (dark theme, 2026-12-31)",
             "61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25",
         ):

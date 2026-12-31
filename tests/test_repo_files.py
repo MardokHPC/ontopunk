@@ -295,13 +295,16 @@ class RootFileTests(unittest.TestCase):
             "1,329,182 bytes",
             "1,339,865 bytes",
             "1,340,234 bytes",
+            "1,341,011 bytes",
             "showcase/17-repo-selector.md",
             "showcase/18-gnosis-v0-3.md",
             "Version 2.2.0",
             "Version 2.2.1",
             "Version 2.2.2",
             "tag `v2.2.1` at `cf77ebc`",
+            "tag `v2.2.2` at `65abfda`",
             "52860277628",
+            "52989044629",
             "spec/gnosis.md",
             "spec/README.md",
             "onto knowledge state",
@@ -370,6 +373,12 @@ class RootFileTests(unittest.TestCase):
             "1,340,234 bytes",
             "b61b9df7fdcca02fbcdf6a19d8a1d07b0074d82968e57d7d8adb80b52bf51fba",
             "52860277628",
+            "Version 2.2.2 was released on 2026-12-31",
+            "tag `v2.2.2` at `65abfda`",
+            "ontopunk_2.2.2_x64-setup.exe",
+            "1,341,011 bytes",
+            "61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25",
+            "52989044629",
         ):
             self.assertIn(needle, ui)
         showcase = self.read("showcase/README.md")
@@ -410,6 +419,10 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.2.1` at `cf77ebc`",
             "ontopunk_2.2.1_x64-setup.exe",
             "1,340,234 bytes",
+            "follow-up version 2.2.2 released 2026-12-31",
+            "tag `v2.2.2` at `65abfda`",
+            "ontopunk_2.2.2_x64-setup.exe",
+            "1,341,011 bytes",
         ):
             self.assertIn(needle, showcase)
         showcase18 = support.ROOT / "showcase" / "18-gnosis-v0-3.md"
@@ -436,6 +449,11 @@ class RootFileTests(unittest.TestCase):
             "Follow-up (2026-12-31, v2.2.2)",
             "Knowledge map",
             "default route stays the inbox",
+            "tag `v2.2.2` at `65abfda`",
+            "ontopunk_2.2.2_x64-setup.exe",
+            "1,341,011 bytes",
+            "61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25",
+            "52989044629",
         ):
             self.assertIn(needle, entry18)
         license_text = self.read("LICENSE")
@@ -449,6 +467,7 @@ class RootFileTests(unittest.TestCase):
             "Keep a Changelog",
             "## [2.2.2] - 2026-12-31",
             "Desktop tab order",
+            "Released on 2026-12-31: tag `v2.2.2` at `65abfda` with green CI",
             "## [2.2.1] - 2026-12-31",
             "Repeated gnosis Doubt after a resolution",
             "nonce",
@@ -475,9 +494,21 @@ class RootFileTests(unittest.TestCase):
             self.assertIn(needle, changelog)
         compact_changelog = " ".join(changelog.split())
         self.assertIn(
-            "Version `2.2.2` (2026-12-31) reorders the desktop tabs: "
-            "Knowledge map first on the left, Knowledge second, and the "
-            "initial route stays the inbox.",
+            "Version `2.2.2` was released on 2026-12-31 (tag `v2.2.2` at "
+            "`65abfda` with green CI on the tagged commit and on main, and "
+            'the GitHub release "ontopunk v2.2.2" with the unsigned Windows '
+            "NSIS installer `ontopunk_2.2.2_x64-setup.exe` as an asset, "
+            "1,341,011 bytes); it reorders the desktop tabs: Knowledge map "
+            "first on the left, Knowledge second, and the initial route stays "
+            "the inbox.",
+            compact_changelog,
+        )
+        self.assertIn(
+            "Released on 2026-12-31: tag `v2.2.2` at `65abfda` with green CI "
+            "on the tagged commit and on main, and the GitHub release "
+            "carrying the unsigned Windows installer asset "
+            "`ontopunk_2.2.2_x64-setup.exe` (1,341,011 bytes, sha256 "
+            "`61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25`).",
             compact_changelog,
         )
         self.assertIn(

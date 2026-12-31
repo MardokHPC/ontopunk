@@ -70,7 +70,14 @@ the Knowledge tab and the Knowledge map show `contested`/cascade again.
 
 ## Follow-up (2026-12-31, v2.2.2)
 
-Version 2.2.2 reorders the desktop tabs: **Knowledge map** (`#/knowledge-map`)
+Version 2.2.2 was released on 2026-12-31: tag `v2.2.2` at `65abfda` with green
+CI on the tagged commit (run 52989044629) and on main (run 52989040599), and
+the GitHub release "ontopunk v2.2.2" carrying the unsigned Windows NSIS
+installer asset `ontopunk_2.2.2_x64-setup.exe` (1,341,011 bytes, sha256
+`61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25`), built by
+the CI `ui-bundle` job on the tagged commit.
+
+It reorders the desktop tabs: **Knowledge map** (`#/knowledge-map`)
 is the first tab on the left and **Knowledge** (`#/knowledge`) the second,
 followed by Inbox, Pages & domains, Review queue, Brief, Search and Memory
 map; the default route stays the inbox and hrefs and views are unchanged.

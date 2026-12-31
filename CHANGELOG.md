@@ -26,11 +26,19 @@ and Knowledge map. Version `2.2.1` was released on 2026-12-31 (tag `v2.2.1`
 at `cf77ebc` with green CI on the tagged commit and on main, and the GitHub
 release "ontopunk v2.2.1" with the unsigned Windows NSIS installer
 `ontopunk_2.2.1_x64-setup.exe` as an asset, 1,340,234 bytes); it fixes
-repeated gnosis doubts after a resolution. Version `2.2.2` (2026-12-31)
+repeated gnosis doubts after a resolution. Version `2.2.2` was released on
+2026-12-31 (tag `v2.2.2` at `65abfda` with green CI on the tagged commit and on
+main, and the GitHub release "ontopunk v2.2.2" with the unsigned Windows NSIS
+installer `ontopunk_2.2.2_x64-setup.exe` as an asset, 1,341,011 bytes); it
 reorders the desktop tabs: Knowledge map first on the left, Knowledge second,
 and the initial route stays the inbox.
 
 ## [2.2.2] - 2026-12-31
+
+Released on 2026-12-31: tag `v2.2.2` at `65abfda` with green CI on the tagged
+commit and on main, and the GitHub release carrying the unsigned Windows
+installer asset `ontopunk_2.2.2_x64-setup.exe` (1,341,011 bytes, sha256
+`61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25`).
 
 Patch release: the desktop tabs are reordered with **Knowledge map** first and
 **Knowledge** second; the app still opens on the inbox.

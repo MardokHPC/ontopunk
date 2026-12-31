@@ -263,9 +263,11 @@ they drift.
   states, `aria-disabled`, switch-error alert), pure helper and switch-plan
   tests (`repos.test.ts`) and `npm run typecheck`. The 2.1.1 launcher fix
   records **no new visual sign-off or screenshots** either. The gnosis v0.3
-  Knowledge view and Knowledge map have **no visual sign-off or screenshots
-  yet**: they are covered by SSR markup and guard tests
-  (`Knowledge.test.tsx`, `KnowledgeMap.test.tsx`), pure graph tests
+  Knowledge view and Knowledge map have **no visual sign-off yet**; their
+  2.2.2 screenshots (`18-desktop-knowledge-map.png`, `18-desktop-knowledge.png`,
+  `18-desktop-inbox-dark.png`, dark theme) were captured on 2026-12-31 from the
+  installed 2.2.2 build, and the views are covered by SSR markup and guard
+  tests (`Knowledge.test.tsx`, `KnowledgeMap.test.tsx`), pure graph tests
   (`knowledgeGraph.test.ts`), route and schema tests, typecheck and the Rust
   bridge tests.
 
@@ -275,6 +277,14 @@ The 11 v2 screenshots were recaptured on 2026-12-22 from the 2.0.1 build with
 the same file names and a neutral checkout path (no drive-letter path); the
 owner visual sign-off was given on 2026-12-22. The v1.0.0 screenshots remain
 in `showcase/screenshots/` as history.
+
+**v2.2.2 desktop (2026-12-31 capture, dark theme)**
+
+| view | screenshot |
+|---|---|
+| Knowledge map (doubt cascade) | [18-desktop-knowledge-map.png](../showcase/screenshots/18-desktop-knowledge-map.png) |
+| Knowledge inbox and actions | [18-desktop-knowledge.png](../showcase/screenshots/18-desktop-knowledge.png) |
+| Inbox | [18-desktop-inbox-dark.png](../showcase/screenshots/18-desktop-inbox-dark.png) |
 
 **v2 desktop (2026-12-22 capture, 2.0.1 build)**
 
@@ -466,8 +476,8 @@ nodes (path, symbol, `missing`).
 - Tests: `ui/src/views/Knowledge.test.tsx` covers envelope guards and SSR
   markup for both views, the key selector and the action forms; `routes.test.ts`
   locks the eight navigation tabs; `results.test.ts` locks the 26 method
-  schemas. There is no visual sign-off or screenshot for the Knowledge view
-  yet.
+  schemas. There is no visual sign-off for the Knowledge view yet; the 2.2.2
+  dark-theme screenshot is `18-desktop-knowledge.png`.
 
 ## Knowledge map (gnosis v0.3)
 
@@ -530,8 +540,8 @@ from `onto knowledge graph --json` with `nodes`, `edges` and `impact`.
   model, node classes/shapes, edge tones/animations, labels);
   `ui/src/views/KnowledgeMap.test.tsx` (graph/keys guards, impact panel,
   inspector, sign-doubt panel, resolve quick action, legend SSR);
-  `routes.test.ts`; `results.test.ts`. No visual sign-off or screenshot for
-  the Knowledge map yet.
+  `routes.test.ts`; `results.test.ts`. No visual sign-off for the Knowledge
+  map yet; the 2.2.2 dark-theme screenshot is `18-desktop-knowledge-map.png`.
 
 ## CLI bridge (`ui/src-tauri/src/onto.rs`)
 

@@ -90,6 +90,8 @@ map; the default route stays the inbox and hrefs and views are unchanged.
   (CSS 69.66 kB, JS 643.68 kB / 195.77 kB gzip).
 - 30 Rust tests OK (9 unit + 21 integration), `cargo check` OK.
 - `python tests/check_repo.py` ok; six vectors 6/6; `qp prove` 3/3 green.
-- No new visual sign-off or screenshots for the gnosis views yet; covered by
-  SSR markup/guard tests, pure graph tests, route/schema tests and Rust bridge
-  tests.
+- No visual sign-off for the gnosis views yet; the 2.2.2 dark-theme
+  screenshots are `showcase/screenshots/18-desktop-knowledge-map.png`,
+  `18-desktop-knowledge.png` and `18-desktop-inbox-dark.png` (captured
+  2026-12-31), and the views are covered by SSR markup/guard tests, pure graph
+  tests, route/schema tests and Rust bridge tests.

@@ -276,9 +276,7 @@ class RootFileTests(unittest.TestCase):
             "## Commands",
             "## Chat slash commands",
             "## Desktop app",
-            "## Proof",
-            "## Limits",
-            "## Truth, stated plainly",
+            "## Research foundations",
             "Repository structure",
             "assets/hero/loop.gif",
             "v2.0.0",
@@ -305,17 +303,15 @@ class RootFileTests(unittest.TestCase):
             "Version 2.2.2",
             "tag `v2.2.1` at `cf77ebc`",
             "tag `v2.2.2` at `65abfda`",
-            "52860277628",
-            "52989044629",
             "spec/gnosis.md",
             "spec/README.md",
             "onto knowledge state",
             "onto knowledge doubt",
             "onto knowledge graph",
             "Knowledge map",
-            "569 unittest tests OK",
-            "204 Vitest tests in 16 files",
-            "30 Rust tests (9 unit + 21 integration)",
+            "18-desktop-knowledge-map.png",
+            "18-desktop-knowledge.png",
+            "18-desktop-inbox-dark.png",
         ):
             self.assertIn(needle, readme)
         self.assertNotIn("check " + "--staged", readme)
@@ -639,9 +635,6 @@ class RootFileTests(unittest.TestCase):
                 "## Chat slash commands",
                 "## Desktop app",
                 "## Research foundations",
-                "## Proof",
-                "## Limits",
-                "## Truth, stated plainly",
                 "## Status",
                 "## Development showcase",
                 "## Requirements, license and docs",
@@ -684,16 +677,25 @@ class RootFileTests(unittest.TestCase):
             "onto knowledge keys",
             "onto knowledge doubt",
             "onto knowledge resolve",
-            "Knowledge map** (`#/knowledge-map`) first",
-            "**Knowledge** (`#/knowledge`) second",
             "https://github.com/MardokHPC/ontopunk/releases",
             "onto ui --repo .",
             "does not bundle Python",
-            "six gnosis vectors `a`-`f` **6/6**",
+            "Knowledge map** (`#/knowledge-map`, first tab)",
+            "Knowledge** (`#/knowledge`, second tab)",
+            "18-desktop-knowledge-map.png",
+            "18-desktop-knowledge.png",
+            "18-desktop-inbox-dark.png",
+            "Screenshots from the 2.2.2 build (dark theme, 2026-12-31)",
             "61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25",
-            "52989040599",
         ):
             self.assertIn(needle, readme)
+        for absent in ("## Proof", "## Limits", "## Truth, stated plainly"):
+            self.assertNotIn(absent, readme)
+        for old_shot in (
+            "showcase/screenshots/16-desktop-",
+            "showcase/screenshots/15-desktop-",
+        ):
+            self.assertNotIn(old_shot, readme)
 
     def test_readme_release_truth(self):
         readme = self.read("README.md")
@@ -709,11 +711,14 @@ class RootFileTests(unittest.TestCase):
             "The agent proposes; a human certifies; a code change reopens.",
             readme,
         )
-        self.assertIn("16-desktop-inbox.png", readme)
+        self.assertIn("showcase/screenshots/18-desktop-knowledge-map.png", readme)
+        self.assertIn("showcase/screenshots/18-desktop-knowledge.png", readme)
+        self.assertIn("showcase/screenshots/18-desktop-inbox-dark.png", readme)
+        self.assertNotIn("16-desktop-", readme)
         self.assertNotIn("15-desktop-", readme)
         self.assertNotIn("not released yet", readme)
         self.assertIn("`v2.1.0` was released on 2026-12-23", readme)
-        self.assertIn("`v2.1.0` (2026-12-23)", readme)
+        self.assertIn("`v2.2.2` (2026-12-31)", readme)
         self.assertIn("ontopunk_2.1.0_x64-setup.exe", readme)
         self.assertIn("1,329,181 bytes", readme)
         self.assertIn(

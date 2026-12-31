@@ -242,15 +242,17 @@ class RootFileTests(unittest.TestCase):
     def test_m6_docs_and_packaging_presence(self):
         readme = self.read("README.md")
         badges = (
+            "version-2-2-2.svg",
             "python-3-8-plus.svg",
             "dependencies-0.svg",
-            "no-network-in-checks.svg",
             "mit.svg",
-            "version-2-2-2.svg",
         )
         for name in badges:
             self.assertIn("assets/badges/" + name, readme)
+        for name in badges + ("no-network-in-checks.svg",):
             self.assertTrue((support.ROOT / "assets" / "badges" / name).is_file(), name)
+        self.assertNotIn("assets/badges/no-network-in-checks.svg", readme)
+        self.assertIn("no network in checks", readme)
         self.assertFalse(
             (support.ROOT / "assets" / "badges" / "version-2-0-1.svg").exists()
         )
@@ -567,6 +569,9 @@ class RootFileTests(unittest.TestCase):
         self.assertIn("docs/chat.md", self.read("CONTRIBUTING.md"))
         for rel in ("docs/format.md", "docs/freshness.md", "docs/ranking.md"):
             self.assertTrue(self.read(rel).strip(), rel)
+        self.assert_readme_above_the_fold()
+        self.assert_readme_section_order()
+        self.assert_readme_gnosis_and_research()
         self.assert_gnosis_docs_contract()
         self.assert_ui_release_contract()
 
@@ -593,10 +598,115 @@ class RootFileTests(unittest.TestCase):
         self.assertIn("onto knowledge ...", chat)
         self.assertIn("chat stays at six", " ".join(chat.split()))
 
+    def assert_readme_above_the_fold(self):
+        lines = self.read("README.md").splitlines()
+        head = "\n".join(lines[:25])
+        self.assertTrue(head.startswith("# ontopunk\n"))
+        for needle in (
+            "A local knowledge graph for repositories worked on by coding agents",
+            "Proposed by agents. Justified by the engine. Doubted by signed humans.",
+            "assets/badges/version-2-2-2.svg",
+            "assets/badges/python-3-8-plus.svg",
+            "assets/badges/dependencies-0.svg",
+            "assets/badges/mit.svg",
+            "assets/hero/loop.gif",
+            'pip install "git+https://github.com/MardokHPC/ontopunk.git"',
+            "uv tool install",
+            "onto --version",
+            "onto install-chat",
+            "ontopunk_2.2.2_x64-setup.exe",
+            "onto ui --repo .",
+            "does not bundle Python",
+        ):
+            self.assertIn(needle, head)
+        self.assertNotIn("no-network-in-checks.svg", head)
+        self.assertNotIn("\n## ", head)
+
+    def assert_readme_section_order(self):
+        headings = [
+            line.strip()
+            for line in self.read("README.md").splitlines()
+            if line.startswith("## ")
+        ]
+        self.assertEqual(
+            headings,
+            [
+                "## Gnosis: the knowledge graph",
+                "## What it is / What it is not",
+                "## Quickstart",
+                "## The loop",
+                "## Commands",
+                "## Chat slash commands",
+                "## Desktop app",
+                "## Research foundations",
+                "## Proof",
+                "## Limits",
+                "## Truth, stated plainly",
+                "## Status",
+                "## Development showcase",
+                "## Requirements, license and docs",
+                "## Repository structure",
+            ],
+        )
+
+    def assert_readme_gnosis_and_research(self):
+        readme = self.read("README.md")
+        for needle in (
+            "signed human doubt",
+            "its only dependent red (contested)",
+            "independent anchor stays justified but turns yellow (affected)",
+            "downstream dependent is affected yellow too",
+            "signed resolution on the doubt returns the statements to justified",
+            "Illustrative schema, not a screenshot",
+            "never to its premises",
+            "gnosis-keys/",
+            "six kinds",
+            "ten relations",
+            "grounded semantics",
+            "grounded argumentation graph",
+            "Dung, P. M. (1995)",
+            "*Artificial Intelligence* 77(2), 321–357",
+            "doi:10.1016/0004-3702(94)00041-X",
+            "Modgil, S. & Prakken, H. (2014)",
+            "*Argument & Computation* 5(1), 31–62",
+            "doi:10.1080/19462166.2013.869766",
+            "ASPIC+-inspired",
+            "not full ASPIC+",
+            "preference orderings and rule transposition",
+            "Toni 2014",
+            "decision D6",
+            "The agent proposes; a human certifies; a code change reopens.",
+            "`#/knowledge-map`, first tab",
+            "`#/knowledge`, second tab",
+            "onto knowledge state",
+            "onto knowledge inbox",
+            "onto knowledge graph",
+            "onto knowledge keys",
+            "onto knowledge doubt",
+            "onto knowledge resolve",
+            "Knowledge map** (`#/knowledge-map`) first",
+            "**Knowledge** (`#/knowledge`) second",
+            "https://github.com/MardokHPC/ontopunk/releases",
+            "onto ui --repo .",
+            "does not bundle Python",
+            "six gnosis vectors `a`-`f` **6/6**",
+            "61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25",
+            "52989040599",
+        ):
+            self.assertIn(needle, readme)
+
     def test_readme_release_truth(self):
         readme = self.read("README.md")
         self.assertIn(
+            "Proposed by agents. Justified by the engine. Doubted by signed humans.",
+            readme,
+        )
+        self.assertNotIn(
             "Proposed by agents. Certified by humans. Reopened by code changes.",
+            readme,
+        )
+        self.assertIn(
+            "The agent proposes; a human certifies; a code change reopens.",
             readme,
         )
         self.assertIn("16-desktop-inbox.png", readme)

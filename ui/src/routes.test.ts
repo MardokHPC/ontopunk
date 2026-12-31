@@ -58,16 +58,17 @@ describe('routeHref / parseRoute round trip', () => {
 
   it('exposes the eight navigation tabs and titles', () => {
     expect(NAV_ROUTES.map((item) => item.label)).toEqual([
+      'Knowledge map',
+      'Knowledge',
       'Inbox',
       'Pages & domains',
       'Review queue',
       'Brief',
       'Search',
       'Memory map',
-      'Knowledge',
-      'Knowledge map',
     ]);
-    expect(NAV_ROUTES[0].route).toEqual({ name: 'inbox' });
+    expect(NAV_ROUTES[0].route).toEqual({ name: 'knowledge-map' });
+    expect(NAV_ROUTES[1].route).toEqual({ name: 'knowledge' });
     expect(routeTitle({ name: 'inbox' })).toBe('Inbox');
     expect(routeTitle({ name: 'dashboard' })).toBe('Dashboard');
     expect(routeTitle({ name: 'page', pageId: 'a/b' })).toBe('Page a/b');

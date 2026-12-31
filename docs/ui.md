@@ -32,12 +32,12 @@ Knowledge map. Version 2.2.1 was released on 2026-12-31 (tag `v2.2.1` at `cf77eb
 `ontopunk_2.2.1_x64-setup.exe`, 1,340,234 bytes, as an asset): it fixes
 repeated gnosis Doubt after a resolution.
 
-The gnosis v0.3 Knowledge view (seventh tab, `#/knowledge`) with read-only state/inbox, automatic
-gnosis-key selection and signed human Doubt/Resolve forms, plus the full-width
-dedicated Knowledge map (eighth tab, `#/knowledge-map`) React Flow graph with
-reproducible doubt propagation, a collapsible legend rail and Sign/Resolve
-quick actions. Anchor pages, the anchor-page inbox and the six chat commands
-are unchanged.
+The gnosis v0.3 Knowledge map (first tab, `#/knowledge-map`) — a full-width
+dedicated React Flow graph with reproducible doubt propagation, a collapsible
+legend rail and Sign/Resolve quick actions — plus the Knowledge view (second
+tab, `#/knowledge`) with read-only state/inbox, automatic gnosis-key selection
+and signed human Doubt/Resolve forms. Anchor pages, the anchor-page inbox and
+the six chat commands are unchanged.
 
 The app is a local desktop window — Tauri 2 + React + TypeScript + React Flow
 (`@xyflow/react`) — over the existing Python core. It is not a web server and

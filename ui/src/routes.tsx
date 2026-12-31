@@ -18,14 +18,14 @@ export type Route =
   | { name: 'setup' };
 
 export const NAV_ROUTES: Array<{ route: Route; label: string }> = [
+  { route: { name: 'knowledge-map' }, label: 'Knowledge map' },
+  { route: { name: 'knowledge' }, label: 'Knowledge' },
   { route: { name: 'inbox' }, label: 'Inbox' },
   { route: { name: 'pages' }, label: 'Pages & domains' },
   { route: { name: 'review' }, label: 'Review queue' },
   { route: { name: 'brief' }, label: 'Brief' },
   { route: { name: 'search' }, label: 'Search' },
   { route: { name: 'graph' }, label: 'Memory map' },
-  { route: { name: 'knowledge' }, label: 'Knowledge' },
-  { route: { name: 'knowledge-map' }, label: 'Knowledge map' },
 ];
 
 function withQuery(path: string, params: Array<[string, string | undefined]>): string {

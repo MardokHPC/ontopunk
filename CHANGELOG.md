@@ -33,6 +33,23 @@ installer `ontopunk_2.2.2_x64-setup.exe` as an asset, 1,341,011 bytes); it
 reorders the desktop tabs: Knowledge map first on the left, Knowledge second,
 and the initial route stays the inbox.
 
+## [Unreleased]
+
+### Added
+
+- `onto init --gnosis [--domain NAME]`: first-run gnosis wizard. It creates or
+  reuses the local `human`, `sealer` and `vocab` keys in `gnosis-keys/` outside
+  the repository, signs the `ontopunk-core` version 1 vocabulary package and
+  writes `kp:claim:<domain>:first-evidence`, justified by the sealed bytes of
+  `README.md` (or `memory/README.md`). Idempotent; `--json` adds a `gnosis`
+  object to the `ontopunk.init/1` envelope.
+- CI bundle jobs `ui-bundle-linux` (unsigned `.deb` and `.AppImage`) and
+  `ui-bundle-macos` (unsigned `.dmg`) next to `ui-bundle` (unsigned Windows
+  NSIS); workflow artifacts only, no signing and no release publishing.
+- 30-second demo recording under `assets/hero/` (mp4, GIF and poster) built
+  from a real `onto init --gnosis` run, real desktop-app interaction frames
+  and a stand-in agent script against the core API.
+
 ## [2.2.2] - 2026-12-31
 
 Released on 2026-12-31: tag `v2.2.2` at `65abfda` with green CI on the tagged

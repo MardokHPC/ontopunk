@@ -105,9 +105,28 @@ class RootFileTests(unittest.TestCase):
             "name: ontopunk-windows-nsis",
             "path: ui/src-tauri/target/release/bundle/nsis/*.exe",
             "if-no-files-found: error",
+            "  ui-bundle-linux:",
+            "runs-on: macos-latest",
+            "libfuse2",
+            "patchelf",
+            "Build unsigned Linux bundles",
+            "npm run tauri build -- --bundles deb,appimage",
+            "Upload unsigned Linux bundles",
+            "name: ontopunk-linux-bundles",
+            "ui/src-tauri/target/release/bundle/deb/*.deb",
+            "ui/src-tauri/target/release/bundle/appimage/*.AppImage",
+            "  ui-bundle-macos:",
+            "timeout-minutes: 60",
+            "Build unsigned macOS dmg",
+            "npm run tauri build -- --bundles dmg",
+            "Upload unsigned macOS dmg",
+            "name: ontopunk-macos-dmg",
+            "ui/src-tauri/target/release/bundle/dmg/*.dmg",
             "# integration-e2e (not defined):",
         ):
             self.assertIn(needle, text)
+        self.assertEqual(text.count("actions/upload-artifact@v6"), 3)
+        self.assertEqual(text.count("if-no-files-found: error"), 3)
         self.assertNotIn("secrets.", text)
         self.assertNotIn("password", text.lower())
         self.assertIn("no signing, no release", " ".join(text.split()))

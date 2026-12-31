@@ -4,9 +4,9 @@ owner: ranking-team
 status: certified
 anchors: ontopunk/core/ranking.py#result_key, ontopunk/core/brief.py#build_brief, ontopunk/core/service.py#search
 sources: docs/contracts.md
-certified_anchors: ontopunk/core/ranking.py#result_key=d3fbff7be957, ontopunk/core/brief.py#build_brief=3b446e30d8c6, ontopunk/core/service.py#search=a726d8872f69
+certified_anchors: ontopunk/core/ranking.py#result_key=d3fbff7be957, ontopunk/core/brief.py#build_brief=3b446e30d8c6, ontopunk/core/service.py#search=87997ab0f9bb
 certified_body: 1567a8fc49d4
-certified_commit: 43865a5
+certified_commit: cb4edaf
 ---
 ## Facts
 - The tokenizer lowercases text, splits on non-alphanumeric runs, keeps tokens of length 2 or more and drops fixed English stopwords; there is no stemming.

@@ -57,7 +57,7 @@ Schemas defined so far: `ontopunk.review/1`, `ontopunk.domains/1`,
   `onto init` when its best-effort registry write fails); they never change
   the exit code.
 - Commands so far:
-  - `onto init [--domain NAME] [--json]`
+  - `onto init [--domain NAME] [--gnosis] [--json]`
   - `onto inbox [--json]`
   - `onto domain [list | show NAME] [--json]`
   - `onto review [--json]`
@@ -347,6 +347,38 @@ raises exit 1. `onto init --json` prints this envelope. `service.init` itself
 does not touch `repos.json`; the CLI `onto init` registers the initialized
 directory after the scaffold succeeds (best effort, warning on stderr; see
 `onto repos`).
+
+### `init_gnosis(root, domain=None, env=None) -> dict` (schema `ontopunk.init/1`)
+
+Runs `init(root, domain)` and then the first-run gnosis wizard. `domain` is the
+gnosis domain for the first statement and must match `^[a-z][a-z0-9-]*$`
+(default `core` when omitted); invalid names raise exit 2 without writing.
+Creates or reuses one local key per role `human`, `sealer` and `vocab` in the
+user config dir `gnosis-keys/` (never inside the repository, seeds never
+printed; an existing key per role is reused, deterministic pick = first sorted
+fingerprint), signs and stores the `ontopunk-core` version 1 vocabulary package
+in `memory/.gnosis/objects/sha256/`, then writes the knowledge page
+`memory/<domain>/first-evidence.md` (`kp:claim:<domain>:first-evidence`) with
+evidence `memory/<domain>/first-evidence.evidence/readme.txt` copied from
+`README.md` at the repo root when present, else `memory/README.md`, plus the
+signed `artifact` root (sealer key) and the unsigned `root` proof so the
+statement computes to `justified`. Idempotent: a second run reuses keys,
+vocabulary, page, root and proof (`created: false`), leaves existing tracked
+bytes and computed states unchanged, and resumes partial state. Returns the
+`ontopunk.init/1` envelope with an added `gnosis` object:
+
+| field | type | meaning |
+|---|---|---|
+| `domain` | string | resolved gnosis domain (`core` by default) |
+| `keys` | array of object | `{"role": string, "fingerprint": string, "created": bool}` for `human`, `sealer`, `vocab` in that order; never seeds |
+| `vocab` | object | `{"name": "ontopunk-core", "version": 1, "digest": "sha256:...", "created": bool}` |
+| `statement` | object | `{"id": "kp:claim:<domain>:first-evidence", "path": string, "evidence": "sha256:...", "state": string, "created": bool}` |
+| `state` | object | computed `gnosis_service.state(root, env)` result: `states`, `affected`, `proofs`, `impact` |
+
+Text output keeps the normal `init` lines and appends a compact `gnosis:` block
+with keys by role, vocabulary name@version and digest, statement id and state,
+and next-step commands (`onto knowledge state`, `onto ui --repo .`, the doubt
+command for the human fingerprint, and the resolve shape).
 
 ### `list_repos(env=None) -> dict` (schema `ontopunk.repos/1`)
 
@@ -1357,6 +1389,7 @@ and `warnings` are removed.
 | `existing` | array of string | paths that already existed |
 | `gitignore` | string | `"created"`, `"updated"` or `"unchanged"` |
 | `domain` | string or null | the requested domain or null |
+| `gnosis` | object (optional) | present only for `onto init --gnosis` / `init_gnosis`: `domain`, `keys`, `vocab`, `statement`, `state` as documented under `init_gnosis` |
 
 ### `ontopunk.repos/1`
 
@@ -1815,6 +1848,13 @@ plus workspace vocabulary packages signed by a local `vocab` key.
  "keys": [{"role": "human", "label": "demo human",
    "fingerprint": "sha256:...", "public_key": "..."}]}
 ```
+
+First-run wizard: `onto init --gnosis [--domain NAME] [--json]` (service
+`init_gnosis(root, domain=None, env=None)`) creates or reuses the local
+`human`, `sealer` and `vocab` keys, signs the `ontopunk-core` vocabulary
+package and writes a first justified statement `kp:claim:<domain>:first-evidence`
+anchored to `README.md` (or `memory/README.md`). It is idempotent and adds a
+`gnosis` object to the `ontopunk.init/1` envelope.
 
 Service functions: `knowledge_state(root, env=None)`,
 `knowledge_inbox(root, env=None)`,

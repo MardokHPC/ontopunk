@@ -35,6 +35,11 @@ def build_parser():
         "init", help="create memory/, memory/README.md, .onto/ and the .gitignore entry"
     )
     p_init.add_argument("--domain", metavar="NAME", help="also create memory/NAME/")
+    p_init.add_argument(
+        "--gnosis",
+        action="store_true",
+        help="also create local gnosis keys, sign the core vocabulary and write a first statement",
+    )
     p_init.add_argument("--json", action="store_true", help="print the JSON envelope")
 
     p_inbox = commands.add_parser(
@@ -404,7 +409,10 @@ def _dispatch(args):
         return 0
     root = os.getcwd()
     if command == "init":
-        result = service.init(root, domain=args.domain)
+        if args.gnosis:
+            result = service.init_gnosis(root, domain=args.domain)
+        else:
+            result = service.init(root, domain=args.domain)
         if args.json:
             sys.stdout.write(render.dump_json(result))
         else:

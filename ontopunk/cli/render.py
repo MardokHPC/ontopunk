@@ -36,6 +36,42 @@ def _lint_lines(lint):
     return ["%s:%d: %s" % (item["path"], item["line"], item["message"]) for item in lint]
 
 
+def _gnosis_init_lines(gnosis):
+    lines = ["gnosis:"]
+    human = None
+    for entry in gnosis["keys"]:
+        label = "created" if entry["created"] else "existing"
+        lines.append(
+            "  key %s %s %s" % (entry["role"], entry["fingerprint"], label)
+        )
+        if entry["role"] == "human":
+            human = entry["fingerprint"]
+    vocab = gnosis["vocab"]
+    label = "created" if vocab["created"] else "existing"
+    lines.append(
+        "  vocab %s@%d %s %s"
+        % (vocab["name"], vocab["version"], vocab["digest"], label)
+    )
+    statement = gnosis["statement"]
+    label = "created" if statement["created"] else "existing"
+    lines.append(
+        "  statement %s %s %s"
+        % (statement["id"], statement["state"], label)
+    )
+    lines.append("  next: onto knowledge state")
+    lines.append("  next: onto ui --repo .")
+    if human is not None:
+        lines.append(
+            '  next: onto knowledge doubt %s --actor %s --reason "..."'
+            % (statement["id"], human)
+        )
+        lines.append(
+            "  next: onto knowledge resolve <doubt-id> --actor %s "
+            "--outcome cleared --basis decision" % human
+        )
+    return lines
+
+
 def render_init(result):
     lines = []
     for path in result["created"]:
@@ -49,6 +85,8 @@ def render_init(result):
         lines.append("updated .gitignore")
     else:
         lines.append(".gitignore already ignores .onto/")
+    if result.get("gnosis"):
+        lines.extend(_gnosis_init_lines(result["gnosis"]))
     return "\n".join(lines) + "\n"
 
 

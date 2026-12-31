@@ -36,6 +36,7 @@ Gnosis is the heart of ontopunk: a deterministic, offline knowledge layer over t
 - **Computed states.** `proposed`, `justified`, `contested`, `refuted`, `superseded` (an active `supersedes` link from a green statement); `affected` is a separate boolean qualifier, not a sixth state. States are a pure function of admitted statements, objects, events and policy; no page may declare a justified state by hand. Contradictions are non-explosive: both sides stay `contested` and are never auto-resolved.
 
 ```bash
+onto init --gnosis --domain core # local keys, signed vocabulary, first justified statement
 onto knowledge state --json     # computed states, affected list, proof handles, split impact
 onto knowledge inbox --json     # separate attention lists: contested, refuted, affected, proposed
 onto knowledge graph --json     # statements, relation edges and impact for the Knowledge map
@@ -51,7 +52,7 @@ The desktop **Knowledge map** (`#/knowledge-map`, first tab) is a read-only Reac
 | What it is | What it is not |
 |---|---|
 | A local knowledge graph: gnosis statements with immutable `kp:` ids, proofs, signed human doubts and computed states | A hosted graph database, theorem prover, semantic search engine or LLM reasoner |
-| A deterministic, stdlib-only kernel (Python 3.8+, Ed25519, grounded semantics) behind an offline CLI (`onto`) | A knowledge authoring studio: key creation, knowledge/evidence/vocabulary authoring and bundle export are core functions only, with no CLI or UI yet |
+| A deterministic, stdlib-only kernel (Python 3.8+, Ed25519, grounded semantics) behind an offline CLI (`onto`) | A full knowledge authoring studio: `onto init --gnosis` creates the local keys, the signed core vocabulary and a first justified claim, while authoring new statements, evidence pages and bundle export stay core functions without a CLI or UI |
 | A plain-text memory layer for coding agents: anchored `memory/` pages, human-only certification, one review inbox, six chat slash commands, a cited brief (`onto brief`) | A commit gate, hook installer, auto-commit or auto-certification system |
 | A Tauri 2 + React desktop app in `ui/` that renders the same versioned JSON envelopes | A second implementation of any rule, or a web server; the app spawns `onto` and writes no project files |
 | A local tool with no accounts, no hosted services and no network in checks | A guarantee that memory is true: hashes prove bytes, signatures prove key possession, a human judges meaning |
@@ -66,6 +67,13 @@ Install from git with pip or uv (Python 3.8+ standard library only, no third-par
 pip install "git+https://github.com/MardokHPC/ontopunk.git"   # or: uv tool install "git+https://github.com/MardokHPC/ontopunk.git"
 onto --version
 onto install-chat
+```
+
+**First run, one command.** `onto init --gnosis --domain billing` creates or reuses the local `human`, `sealer` and `vocab` keys in `gnosis-keys/` (never in the repository), signs the `ontopunk-core` vocabulary package and writes `kp:claim:<domain>:first-evidence`, justified by the sealed bytes of `README.md` (or `memory/README.md`). It is idempotent, prints the fingerprints and the next commands, and `onto ui --repo .` opens the Knowledge map on that justified statement.
+
+```bash
+onto init --gnosis --domain billing
+onto ui --repo .
 ```
 
 From a checkout, `python install_onto.py` runs the same installer with the same flags (`--home`, `--no-agent-rules`, `--no-agent-commands`, `--rules-only`), and `pip install -e .` works the same; `python -m ontopunk` is equivalent when the checkout root is on `PYTHONPATH` and can replace `onto` in every command below. To try the mini example, copy `examples/mini` to a scratch directory first (the commands write `.onto/` local state), then run `onto review`, `onto check` and `onto brief --task "refund retry delay"`.
@@ -100,7 +108,7 @@ Anchor pages are the smaller loop: a page without `kind` in `memory/<domain>/<sl
 
 | Piece | Command | Question it answers |
 |---|---|---|
-| Setup and overview | `onto init --domain NAME`, `onto review`, `onto domain`, `onto domain show NAME` | How is a repository initialized with `memory/` and one domain, and what memory exists by domain and state, with reasons? |
+| Setup and overview | `onto init --domain NAME`, `onto init --gnosis --domain NAME`, `onto review`, `onto domain`, `onto domain show NAME` | How is a repository initialized with `memory/` and one domain, what does the gnosis first-run wizard create (keys, vocabulary, first justified claim), and what memory exists by domain and state, with reasons? |
 | Inbox and check | `onto inbox`, `onto check` | What waits for a human decision (proposals, needs-review/stale pages, draft pages, count N), and are tracked pages structurally valid? |
 | Brief and search | `onto brief --task "..."`, `onto search "..."` | What does the project already know about this task, with `path:line` citations, and which pages and pending candidates match a query? |
 | Propose and extract | `onto note "..."`, `onto learn` | How does an agent propose something it learned without touching tracked pages, and what candidate snippets can be extracted from docs, comments and commits? |
@@ -154,6 +162,8 @@ Taken: grounded semantics only (the unique least-fixed-point labelling); proof o
 ## Status
 
 `v2.2.2` (2026-12-31) is the current release: tag `v2.2.2` at `65abfda`, green CI on tag and main, unsigned Windows installer `ontopunk_2.2.2_x64-setup.exe` (1,341,011 bytes, sha256 above); it puts **Knowledge map** first and **Knowledge** second among the desktop tabs and keeps the inbox as the initial route.
+
+On `main` after `v2.2.2` (unreleased): the `onto init --gnosis` first-run wizard, CI jobs `ui-bundle-linux` and `ui-bundle-macos` that build unsigned `.deb`, `.AppImage` and `.dmg` artifacts next to the Windows NSIS installer (workflow artifacts, not published releases), and a 30-second demo recording in `assets/hero/`.
 
 <details>
 <summary>Release history (v1.0.0 to v2.2.2)</summary>

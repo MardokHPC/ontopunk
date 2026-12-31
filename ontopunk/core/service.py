@@ -45,6 +45,18 @@ def init(root, domain=None):
     return store.initialize(root, domain)
 
 
+def init_gnosis(root, domain=None, env=None):
+    """Run init plus the gnosis first-run wizard; returns the init envelope with gnosis."""
+    from . import gnosis_init
+
+    domain_value = gnosis_init.domain_name(domain)
+    result = store.initialize(root, domain)
+    result["gnosis"] = gnosis_init.init_gnosis(
+        root, domain=domain_value, env=env
+    )
+    return result
+
+
 def list_repos(env=None):
     """Return the ontopunk.repos/1 envelope for the user-level repository registry."""
     entries, warning = repos_lib.list_repos(env)

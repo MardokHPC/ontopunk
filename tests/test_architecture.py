@@ -43,6 +43,7 @@ CORE_MODULES = {
     "gnosis_write",
     "gnosis_grounded",
     "gnosis_service",
+    "gnosis_init",
 }
 FORBIDDEN_CORE_ROOTS = {
     "argparse",

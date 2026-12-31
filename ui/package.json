@@ -1,7 +1,7 @@
 {
   "name": "ontopunk-ui",
   "private": true,
-  "version": "2.2.2",
+  "version": "2.3.0",
   "description": "Desktop memory interface for ontopunk (Tauri 2 + React 19 + React Flow)",
   "license": "MIT",
   "author": "MardokHPC",

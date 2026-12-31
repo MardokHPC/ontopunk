@@ -31,9 +31,14 @@ repeated gnosis doubts after a resolution. Version `2.2.2` was released on
 main, and the GitHub release "ontopunk v2.2.2" with the unsigned Windows NSIS
 installer `ontopunk_2.2.2_x64-setup.exe` as an asset, 1,341,011 bytes); it
 reorders the desktop tabs: Knowledge map first on the left, Knowledge second,
-and the initial route stays the inbox.
+and the initial route stays the inbox. Version `2.3.0` (2026-12-31) adds the
+`onto init --gnosis` first-run wizard, Linux `.deb`/`.AppImage` and macOS `.dmg`
+bundle builds, and a 30-second demo recording.
 
-## [Unreleased]
+## [2.3.0] - 2026-12-31
+
+Minor release: the `onto init --gnosis` first-run wizard, unsigned Linux and
+macOS bundle builds next to the Windows installer, and the 30-second demo.
 
 ### Added
 
@@ -49,6 +54,14 @@ and the initial route stays the inbox.
 - 30-second demo recording under `assets/hero/` (mp4, GIF and poster) built
   from a real `onto init --gnosis` run, real desktop-app interaction frames
   and a stand-in agent script against the core API.
+
+### Changed
+
+- Version `2.3.0` across `pyproject.toml`, `ontopunk/__init__.py`,
+  `ui/package.json` and its lockfile, `ui/src-tauri/Cargo.toml`, the
+  `ontopunk-desktop` `Cargo.lock` entry, `ui/src-tauri/tauri.conf.json` and the
+  version badge `assets/badges/version-2-3-0.svg` (replacing
+  `version-2-2-2.svg`); README, docs, showcase entry 19 and tests updated.
 
 ## [2.2.2] - 2026-12-31
 

@@ -4,7 +4,7 @@
 
 > **Proposed by agents. Justified by the engine. Doubted by signed humans.**
 
-<img src="assets/badges/version-2-2-2.svg" alt="version 2.2.2"> <img src="assets/badges/python-3-8-plus.svg" alt="Python 3.8+"> <img src="assets/badges/dependencies-0.svg" alt="dependencies 0"> <img src="assets/badges/mit.svg" alt="MIT">
+<img src="assets/badges/version-2-3-0.svg" alt="version 2.3.0"> <img src="assets/badges/python-3-8-plus.svg" alt="Python 3.8+"> <img src="assets/badges/dependencies-0.svg" alt="dependencies 0"> <img src="assets/badges/mit.svg" alt="MIT">
 
 <img src="assets/hero/loop.gif" width="880" alt="Animated gnosis schema of a doubt cascade: a signed human doubt on a premise turns the premise and its only dependent red (contested); a dual statement that also has a proof from an independent anchor stays justified but turns yellow (affected), and its downstream dependent is affected yellow too; a signed resolution on the doubt returns the statements to justified.">
 
@@ -22,7 +22,7 @@ onto --version
 onto install-chat
 ```
 
-**Windows desktop (unsigned):** download `ontopunk_2.2.2_x64-setup.exe` from [Releases](https://github.com/MardokHPC/ontopunk/releases), install it, then run `onto ui --repo .`. The desktop app requires the `onto` CLI and Python 3.8+; it does not bundle Python.
+**Desktop (unsigned):** Windows `ontopunk_2.3.0_x64-setup.exe`, Linux `.deb`/`.AppImage` and macOS `.dmg` (arm64) are in [Releases](https://github.com/MardokHPC/ontopunk/releases); install, then run `onto ui --repo .`. The app requires the `onto` CLI and Python 3.8+; it does not bundle Python.
 
 Docs: [gnosis specification](spec/README.md) · [gnosis v0.3](spec/gnosis.md) · [CLI contracts](docs/contracts.md) · [format](docs/format.md) · [freshness](docs/freshness.md) · [desktop app](docs/ui.md) · [chat commands](docs/chat.md).
 
@@ -95,7 +95,7 @@ onto brief --task "refund"
 
 `onto note` prints `created note <id>`; `6148153e121c` is the id it prints for that text in a folder with no commits — use the printed id if your folder already has commits. The certified page is written to `memory/billing/refunds.md`. `onto certify <candidate-id>` uses defaults: the owner comes from the domain steward in `memory/<domain>/_domain.md` when `--owner` is omitted, anchors come from the candidate when `--anchors` is omitted, and the slug defaults to the candidate id; one-click Certify in the app uses the same defaults. `onto revise <target>` edits fields and body and certifies in one step (or keeps a draft with `--draft`). `onto repos` lists the repositories initialized with `onto init` (the user-level registry lives in the app config directory, not in the repository).
 
-**Desktop on Windows (unsigned).** Download `ontopunk_2.2.2_x64-setup.exe` from [Releases](https://github.com/MardokHPC/ontopunk/releases), install it, then open a repository with `onto ui --repo .`. The desktop app requires the installed `onto` CLI and Python 3.8+; it does not bundle Python.
+**Desktop (unsigned).** Download `ontopunk_2.3.0_x64-setup.exe` (Windows), the Linux `.deb` or `.AppImage`, or the macOS `.dmg` (arm64) from [Releases](https://github.com/MardokHPC/ontopunk/releases), install it, then open a repository with `onto ui --repo .`. The desktop app requires the installed `onto` CLI and Python 3.8+; it does not bundle Python.
 
 ## The loop
 
@@ -134,7 +134,7 @@ A Tauri 2 + React + React Flow desktop app in `ui/`, driven entirely by the same
 - **Knowledge** (`#/knowledge`, second tab) — the separate knowledge inbox (`contested`, `refuted`, `affected`, `proposed`), computed state tiles and table, proof handles and split impact, plus the signed Doubt/Resolve forms. The local human key is selected automatically and fingerprints are never shown; Resolve is prefilled after a signed Doubt.
 - **Inbox, Pages & domains, Review queue, Brief, Search, Memory map** — the anchor-page loop: one inbox count (proposals, needs-review/stale pages, new pages), **Certify**, **Edit and certify**, **Discard** on proposals only, and a read-only memory map. The header repository selector lists repositories registered with `onto init` (`repos.json`); the app writes only `settings.json` in the app config directory, never project files, and never commits.
 
-**Install on Windows (unsigned).** Download `ontopunk_2.2.2_x64-setup.exe` from [Releases](https://github.com/MardokHPC/ontopunk/releases) and run the NSIS installer; it installs per user under `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe` and needs the `onto` CLI plus Python 3.8+ (Python is not bundled). Open a repository with `onto ui --repo .`: the launcher looks in `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on `PATH`, then the per-user install, then the repository build. The theme follows the system or can be set to Light/Dark from the header.
+**Install the desktop app (unsigned).** From [Releases](https://github.com/MardokHPC/ontopunk/releases): on Windows run the NSIS installer `ontopunk_2.3.0_x64-setup.exe`, which installs per user under `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe`; on Linux install the `.deb` or run the `.AppImage`; on macOS (arm64) open the `.dmg`. Every build is unsigned (no code signing, notarization or auto-update) and needs the `onto` CLI plus Python 3.8+ (Python is not bundled). Open a repository with `onto ui --repo .`: the launcher looks in `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on `PATH`, then the per-user install, then the repository build. The theme follows the system or can be set to Light/Dark from the header.
 
 <details>
 <summary>Build the desktop app from source (Node 26 and the pinned Rust toolchain are needed only to build)</summary>
@@ -145,7 +145,7 @@ npm ci
 npm run tauri build
 ```
 
-This writes the unsigned NSIS installer under `ui/src-tauri/target/release/bundle/nsis/` (`ontopunk_2.2.2_x64-setup.exe` in the 2.2.2 build) and the executable `ui/src-tauri/target/release/ontopunk-desktop.exe`; `npm run tauri build -- --no-bundle` produces only the executable. As-built notes: [docs/ui.md](docs/ui.md).
+This writes the unsigned NSIS installer under `ui/src-tauri/target/release/bundle/nsis/` (`ontopunk_2.3.0_x64-setup.exe` in the 2.3.0 build) and the executable `ui/src-tauri/target/release/ontopunk-desktop.exe`; `npm run tauri build -- --no-bundle` produces only the executable. As-built notes: [docs/ui.md](docs/ui.md).
 
 </details>
 
@@ -163,9 +163,7 @@ Taken: grounded semantics only (the unique least-fixed-point labelling); proof o
 
 ## Status
 
-`v2.2.2` (2026-12-31) is the current release: tag `v2.2.2` at `65abfda`, green CI on tag and main, unsigned Windows installer `ontopunk_2.2.2_x64-setup.exe` (1,341,011 bytes, sha256 above); it puts **Knowledge map** first and **Knowledge** second among the desktop tabs and keeps the inbox as the initial route.
-
-On `main` after `v2.2.2` (unreleased): the `onto init --gnosis` first-run wizard, CI jobs `ui-bundle-linux` and `ui-bundle-macos` that build unsigned `.deb`, `.AppImage` and `.dmg` artifacts next to the Windows NSIS installer (workflow artifacts, not published releases), and a 30-second demo recording in `assets/hero/`.
+Version 2.3.0 (2026-12-31) adds the `onto init --gnosis` first-run wizard, Linux `.deb`/`.AppImage` and macOS `.dmg` unsigned builds next to the Windows NSIS installer, and the 30-second demo recording in `assets/hero/`.
 
 <details>
 <summary>Release history (v1.0.0 to v2.2.2)</summary>

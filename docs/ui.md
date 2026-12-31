@@ -799,3 +799,6 @@ Measured on the Windows development machine:
   `61abd136318653bf6ac095f33237a788b55f5bbefe867d88ba3cf5f5f4fd7a25`, from
   the CI `ui-bundle` artifact of the tagged run); it reorders the desktop tabs
   (Knowledge map first, Knowledge second; the default route stays the inbox).
+  Version `2.3.0` (2026-12-31) adds the `onto init --gnosis` first-run wizard,
+  the unsigned Linux `.deb`/`.AppImage` and macOS `.dmg` bundles next to the
+  Windows installer, and the 30-second demo.

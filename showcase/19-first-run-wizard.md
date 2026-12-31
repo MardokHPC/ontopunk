@@ -1,9 +1,9 @@
 # First-run wizard, Linux/macOS bundles and the 30-second demo
 
-Work on `main` after `v2.2.2` (2026-12-31), not released yet: the first-run
-wizard `onto init --gnosis`, CI bundle jobs for Linux and macOS next to the
-Windows installer, and a 30-second demo recording built from a real terminal
-session and real desktop-app interaction frames.
+Released in `v2.3.0` (2026-12-31): the first-run wizard `onto init --gnosis`,
+CI bundle jobs for Linux and macOS next to the Windows installer, and a
+30-second demo recording built from a real terminal session and real
+desktop-app interaction frames.
 
 ## What landed
 

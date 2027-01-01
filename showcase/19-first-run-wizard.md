@@ -60,6 +60,34 @@ the GitHub release "ontopunk v2.3.0" carrying four unsigned assets:
 `ontopunk_2.3.0_aarch64.dmg` (1,558,627 bytes, sha256
 `566424be08572d1756046c3112a0f1698e681aa34cf1ec83fd7f3bedbd41ff6e`).
 
+## Follow-up (2027-01-01, v2.3.1)
+
+Version 2.3.1 was released on 2027-01-01: tag `v2.3.1` at `490dabd` with green
+CI on the tagged commit (run 53151064628) and on main (run 53151048922), the
+first PyPI release `ontopunk` 2.3.1 from the publish workflow (run 53151064651),
+and the GitHub release "ontopunk v2.3.1" carrying four unsigned assets:
+`ontopunk_2.3.1_x64-setup.exe` (1,340,181 bytes, sha256
+`334273774324ce702cc9e356bf8301997eb54bb05737d13a65ded6f988b100f9`),
+`ontopunk_2.3.1_amd64.deb` (1,803,616 bytes, sha256
+`24ea1f13fb75649a43e03671e41299298e23511488debbd481ba2b5e5d3f1923`),
+`ontopunk_2.3.1_amd64.AppImage` (80,349,688 bytes, sha256
+`5775d5d5276de2763251f9fa46a465edbc904746fdfef10cb49f9902160536d4`) and
+`ontopunk_2.3.1_aarch64.dmg` (1,558,602 bytes, sha256
+`fca1f99c16b18d752576470edd3cab627c7adc6e1f278b830823a10604f4c7cb`).
+
+Packaging-only patch: complete `pyproject.toml` metadata for PyPI (`readme =
+"docs/pypi.md"`, SPDX `license = "MIT"`, `license-files`, keywords, classifiers,
+`[project.urls]`, `setuptools>=77`), `.github/workflows/publish.yml` (trusted
+publishing on `v*` tags, environment `pypi`, `id-token: write`), the README
+install block above the demo media with `pip install ontopunk` and the git URL
+as fallback, first-launch notes for the unsigned builds, the
+"AGENTS.md and CLAUDE.md" comparison table, and issue templates
+(`install-problem`, `bug`). No runtime code changed; the published PyPI files
+were `ontopunk-2.3.1-py3-none-any.whl` (97,041 bytes, sha256
+`2c8035791a51617837726934deeb79275be7cab7f86df1aa0fa0aa0416e62cce`) and
+`ontopunk-2.3.1.tar.gz` (220,128 bytes, sha256
+`387b5c8efdc40a72b799dc6745bfc6abf2a1860e5d2509d06e551309f147e968`).
+
 ## Verification
 
 - 576 Python `unittest` tests OK (1 skipped: symlink creation without

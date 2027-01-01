@@ -400,6 +400,16 @@ class RootFileTests(unittest.TestCase):
             "uv tool install ontopunk",
             'pip install "git+https://github.com/MardokHPC/ontopunk.git"',
             "ontopunk_2.3.1_x64-setup.exe",
+            "ontopunk_2.3.1_amd64.deb",
+            "ontopunk_2.3.1_amd64.AppImage",
+            "ontopunk_2.3.1_aarch64.dmg",
+            "1,340,181 bytes",
+            "1,803,616 bytes",
+            "1,558,602 bytes",
+            "tag `v2.3.1` at `490dabd`",
+            "Version 2.3.1 was released on 2027-01-01",
+            "334273774324ce702cc9e356bf8301997eb54bb05737d13a65ded6f988b100f9",
+            "53151064628",
             "Version 2.2.0",
             "Version 2.2.1",
             "Version 2.2.2",
@@ -454,6 +464,12 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.3.0` at `1aeb45b`",
             "ontopunk_2.3.0_x64-setup.exe",
             "53035964124",
+            "Follow-up (2027-01-01, v2.3.1)",
+            "tag `v2.3.1` at `490dabd`",
+            "ontopunk_2.3.1_x64-setup.exe",
+            "1,340,181 bytes",
+            "53151064628",
+            "2c8035791a51617837726934deeb79275be7cab7f86df1aa0fa0aa0416e62cce",
         ):
             self.assertIn(needle, entry19)
         ui = self.read("docs/ui.md")
@@ -511,6 +527,13 @@ class RootFileTests(unittest.TestCase):
             "1,339,661 bytes",
             "6628329cf406decfb5b2f9939cb0dc9372826d04b97e8e614dbc2ecb3b6cb525",
             "53035964124",
+            "Version 2.3.1 was released on 2027-01-01",
+            "tag `v2.3.1` at `490dabd`",
+            "ontopunk_2.3.1_x64-setup.exe",
+            "1,340,181 bytes",
+            "334273774324ce702cc9e356bf8301997eb54bb05737d13a65ded6f988b100f9",
+            "53151064628",
+            "53151064651",
         ):
             self.assertIn(needle, ui)
         showcase = self.read("showcase/README.md")
@@ -560,6 +583,10 @@ class RootFileTests(unittest.TestCase):
             "tag `v2.3.0` at `1aeb45b`",
             "ontopunk_2.3.0_x64-setup.exe",
             "1,339,661 bytes",
+            "follow-up version 2.3.1 released 2027-01-01",
+            "tag `v2.3.1` at `490dabd`",
+            "ontopunk_2.3.1_x64-setup.exe",
+            "1,340,181 bytes",
         ):
             self.assertIn(needle, showcase)
         showcase18 = support.ROOT / "showcase" / "18-gnosis-v0-3.md"
@@ -603,6 +630,7 @@ class RootFileTests(unittest.TestCase):
             "# Changelog",
             "Keep a Changelog",
             "## [2.3.1] - 2027-01-01",
+            "Released on 2027-01-01: tag `v2.3.1` at `490dabd` with green CI",
             "## [2.3.0] - 2026-12-31",
             "Released on 2026-12-31: tag `v2.3.0` at `1aeb45b` with green CI",
             "onto init --gnosis",
@@ -639,6 +667,33 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, changelog)
         compact_changelog = " ".join(changelog.split())
+        self.assertIn(
+            "Version `2.3.1` was released on 2027-01-01 (tag `v2.3.1` at "
+            "`490dabd` with green CI on the tagged commit and on main, and "
+            'the GitHub release "ontopunk v2.3.1" with the unsigned Windows '
+            "NSIS installer `ontopunk_2.3.1_x64-setup.exe` plus the Linux "
+            "`.deb`/`.AppImage` and macOS `.dmg` builds as assets, 1,340,181, "
+            "1,803,616, 80,349,688 and 1,558,602 bytes, and the first PyPI "
+            "release `ontopunk` 2.3.1); it publishes the package on PyPI "
+            "(`pip install ontopunk`) with complete metadata and trusted "
+            "publishing, moves the README install block above the demo media, "
+            "and adds first-launch notes for the unsigned builds, the "
+            "AGENTS.md/CLAUDE.md comparison and issue templates.",
+            compact_changelog,
+        )
+        self.assertIn(
+            "Released on 2027-01-01: tag `v2.3.1` at `490dabd` with green CI "
+            "on the tagged commit (run 53151064628) and on main (run "
+            "53151048922), the publish workflow (run 53151064651) uploading "
+            "`ontopunk-2.3.1-py3-none-any.whl` (97,041 bytes, sha256 "
+            "`2c8035791a51617837726934deeb79275be7cab7f86df1aa0fa0aa0416e62cce`) "
+            "and `ontopunk-2.3.1.tar.gz` (220,128 bytes, sha256 "
+            "`387b5c8efdc40a72b799dc6745bfc6abf2a1860e5d2509d06e551309f147e968`) "
+            "to PyPI, and the GitHub release carrying four unsigned assets: "
+            "`ontopunk_2.3.1_x64-setup.exe` (1,340,181 bytes, sha256 "
+            "`334273774324ce702cc9e356bf8301997eb54bb05737d13a65ded6f988b100f9`),",
+            compact_changelog,
+        )
         self.assertIn(
             "Version `2.3.0` was released on 2026-12-31 (tag `v2.3.0` at "
             "`1aeb45b` with green CI on the tagged commit and on main, and "
@@ -892,7 +947,9 @@ class RootFileTests(unittest.TestCase):
         self.assertNotIn("15-desktop-", readme)
         self.assertNotIn("not released yet", readme)
         self.assertIn("`v2.1.0` was released on 2026-12-23", readme)
-        self.assertIn("Version 2.3.1 (2027-01-01) publishes ontopunk on PyPI", readme)
+        self.assertIn("`v2.3.1` (2027-01-01) is the current release", readme)
+        self.assertIn("tag `v2.3.1` at `490dabd`", readme)
+        self.assertIn("334273774324ce702cc9e356bf8301997eb54bb05737d13a65ded6f988b100f9", readme)
         self.assertIn("tag `v2.3.0` at `1aeb45b`", readme)
         self.assertIn("ontopunk_2.1.0_x64-setup.exe", readme)
         self.assertIn("1,329,181 bytes", readme)

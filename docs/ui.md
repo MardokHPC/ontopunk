@@ -30,7 +30,7 @@ layer, the `onto knowledge` commands and the desktop Knowledge view and
 Knowledge map. Version 2.2.1 was released on 2026-12-31 (tag `v2.2.1` at `cf77ebc`, green CI on the tagged commit and on main, and the GitHub release
 "ontopunk v2.2.1" carrying the unsigned Windows NSIS installer
 `ontopunk_2.2.1_x64-setup.exe`, 1,340,234 bytes, as an asset): it fixes
-repeated gnosis Doubt after a resolution. Version 2.2.2 was released on 2026-12-31 (tag `v2.2.2` at `65abfda`, green CI on the tagged commit and on main, and the GitHub release "ontopunk v2.2.2" carrying the unsigned Windows NSIS installer `ontopunk_2.2.2_x64-setup.exe`, 1,341,011 bytes, as an asset): it reorders the desktop tabs (Knowledge map first, Knowledge second; the default route stays the inbox). Version 2.3.0 was released on 2026-12-31 (tag `v2.3.0` at `1aeb45b`, green CI on the tagged commit and on main, and the GitHub release "ontopunk v2.3.0" carrying the unsigned assets `ontopunk_2.3.0_x64-setup.exe`, 1,339,661 bytes, `ontopunk_2.3.0_amd64.deb`, 1,803,506 bytes, `ontopunk_2.3.0_amd64.AppImage`, 80,349,688 bytes, and `ontopunk_2.3.0_aarch64.dmg`, 1,558,627 bytes): it adds the `onto init --gnosis` first-run wizard, the Linux and macOS bundles and the 30-second demo.
+repeated gnosis Doubt after a resolution. Version 2.2.2 was released on 2026-12-31 (tag `v2.2.2` at `65abfda`, green CI on the tagged commit and on main, and the GitHub release "ontopunk v2.2.2" carrying the unsigned Windows NSIS installer `ontopunk_2.2.2_x64-setup.exe`, 1,341,011 bytes, as an asset): it reorders the desktop tabs (Knowledge map first, Knowledge second; the default route stays the inbox). Version 2.3.0 was released on 2026-12-31 (tag `v2.3.0` at `1aeb45b`, green CI on the tagged commit and on main, and the GitHub release "ontopunk v2.3.0" carrying the unsigned assets `ontopunk_2.3.0_x64-setup.exe`, 1,339,661 bytes, `ontopunk_2.3.0_amd64.deb`, 1,803,506 bytes, `ontopunk_2.3.0_amd64.AppImage`, 80,349,688 bytes, and `ontopunk_2.3.0_aarch64.dmg`, 1,558,627 bytes): it adds the `onto init --gnosis` first-run wizard, the Linux and macOS bundles and the 30-second demo. Version 2.3.1 was released on 2027-01-01 (tag `v2.3.1` at `490dabd`, green CI on the tagged commit and on main, the first PyPI release `ontopunk` 2.3.1, and the GitHub release "ontopunk v2.3.1" carrying the unsigned assets `ontopunk_2.3.1_x64-setup.exe`, 1,340,181 bytes, `ontopunk_2.3.1_amd64.deb`, 1,803,616 bytes, `ontopunk_2.3.1_amd64.AppImage`, 80,349,688 bytes, and `ontopunk_2.3.1_aarch64.dmg`, 1,558,602 bytes): a packaging-only release with no runtime code change.
 
 The gnosis v0.3 Knowledge map (first tab, `#/knowledge-map`) — a full-width
 dedicated React Flow graph with reproducible doubt propagation, a collapsible
@@ -809,3 +809,14 @@ Measured on the Windows development machine:
   `ontopunk_2.3.0_aarch64.dmg` (1,558,627 bytes, arm64), all from the tagged
   CI run; it adds the `onto init --gnosis` first-run wizard, the Linux and
   macOS bundle jobs and the 30-second demo.
+  Version `2.3.1` was released on 2027-01-01: tag `v2.3.1` at `490dabd` with
+  green CI on the tagged commit (run 53151064628) and on main (run 53151048922),
+  the publish workflow run 53151064651 uploading `ontopunk-2.3.1-py3-none-any.whl`
+  (97,041 bytes) and `ontopunk-2.3.1.tar.gz` (220,128 bytes) to PyPI, and the
+  GitHub release "ontopunk v2.3.1" whose assets carry the unsigned Windows NSIS
+  installer `ontopunk_2.3.1_x64-setup.exe` (1,340,181 bytes, sha256
+  `334273774324ce702cc9e356bf8301997eb54bb05737d13a65ded6f988b100f9`), the
+  Linux bundles `ontopunk_2.3.1_amd64.deb` (1,803,616 bytes) and
+  `ontopunk_2.3.1_amd64.AppImage` (80,349,688 bytes) and the macOS dmg
+  `ontopunk_2.3.1_aarch64.dmg` (1,558,602 bytes, arm64), all from the tagged
+  CI run; no runtime code changed.

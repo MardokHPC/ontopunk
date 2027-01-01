@@ -37,9 +37,25 @@ main, and the GitHub release "ontopunk v2.3.0" with the unsigned Windows NSIS
 installer `ontopunk_2.3.0_x64-setup.exe` plus the Linux `.deb`/`.AppImage` and
 macOS `.dmg` builds as assets, 1,339,661, 1,803,506, 80,349,688 and 1,558,627
 bytes); it adds the `onto init --gnosis` first-run wizard, the Linux and macOS
-bundles and the 30-second demo. Version `2.3.1` (2027-01-01) publishes the package on PyPI (`pip install ontopunk`) with complete `pyproject.toml` metadata, a `publish.yml` trusted-publishing workflow, a README with the install block above the demo media and first-launch notes for the unsigned builds, and issue templates; no runtime code changed.
+bundles and the 30-second demo. Version `2.3.1` was released on 2027-01-01 (tag `v2.3.1` at `490dabd` with green CI on the tagged commit and on main, and the GitHub release "ontopunk v2.3.1" with the unsigned Windows NSIS installer `ontopunk_2.3.1_x64-setup.exe` plus the Linux `.deb`/`.AppImage` and macOS `.dmg` builds as assets, 1,340,181, 1,803,616, 80,349,688 and 1,558,602 bytes, and the first PyPI release `ontopunk` 2.3.1); it publishes the package on PyPI (`pip install ontopunk`) with complete metadata and trusted publishing, moves the README install block above the demo media, and adds first-launch notes for the unsigned builds, the AGENTS.md/CLAUDE.md comparison and issue templates.
 
 ## [2.3.1] - 2027-01-01
+
+Released on 2027-01-01: tag `v2.3.1` at `490dabd` with green CI on the tagged
+commit (run 53151064628) and on main (run 53151048922), the publish workflow
+(run 53151064651) uploading `ontopunk-2.3.1-py3-none-any.whl` (97,041 bytes,
+sha256 `2c8035791a51617837726934deeb79275be7cab7f86df1aa0fa0aa0416e62cce`) and
+`ontopunk-2.3.1.tar.gz` (220,128 bytes, sha256
+`387b5c8efdc40a72b799dc6745bfc6abf2a1860e5d2509d06e551309f147e968`) to PyPI,
+and the GitHub release carrying four unsigned assets:
+`ontopunk_2.3.1_x64-setup.exe` (1,340,181 bytes, sha256
+`334273774324ce702cc9e356bf8301997eb54bb05737d13a65ded6f988b100f9`),
+`ontopunk_2.3.1_amd64.deb` (1,803,616 bytes, sha256
+`24ea1f13fb75649a43e03671e41299298e23511488debbd481ba2b5e5d3f1923`),
+`ontopunk_2.3.1_amd64.AppImage` (80,349,688 bytes, sha256
+`5775d5d5276de2763251f9fa46a465edbc904746fdfef10cb49f9902160536d4`) and
+`ontopunk_2.3.1_aarch64.dmg` (1,558,602 bytes, sha256
+`fca1f99c16b18d752576470edd3cab627c7adc6e1f278b830823a10604f4c7cb`).
 
 Patch release: PyPI packaging and the public first screen. No runtime code
 changed.

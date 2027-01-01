@@ -4,25 +4,25 @@
 
 > **Proposed by agents. Justified by the engine. Doubted by signed humans.**
 
-<img src="assets/badges/version-2-3-0.svg" alt="version 2.3.0"> <img src="assets/badges/python-3-8-plus.svg" alt="Python 3.8+"> <img src="assets/badges/dependencies-0.svg" alt="dependencies 0"> <img src="assets/badges/mit.svg" alt="MIT">
+<img src="assets/badges/version-2-3-1.svg" alt="version 2.3.1"> <img src="assets/badges/python-3-8-plus.svg" alt="Python 3.8+"> <img src="assets/badges/dependencies-0.svg" alt="dependencies 0"> <img src="assets/badges/mit.svg" alt="MIT">
+
+```bash
+pip install ontopunk   # or: uv tool install ontopunk
+onto --version
+onto install-chat
+```
+
+**Desktop (unsigned):** Windows `ontopunk_2.3.1_x64-setup.exe`, Linux `.deb`/`.AppImage` and macOS `.dmg` (arm64) are in [Releases](https://github.com/MardokHPC/ontopunk/releases); install, then run `onto ui --repo .`. The app requires the `onto` CLI and Python 3.8+; it does not bundle Python. First-launch notes for the unsigned builds are in [Desktop app](#desktop-app).
+
+<a href="assets/hero/demo.mp4"><img src="assets/hero/demo.gif" width="880" alt="Real 30-second demo: onto init --gnosis in a terminal; an agent script proposes claims from the run log; a human signs a Doubt on the wrong claim in the Knowledge map and the cascade turns red and yellow; the agent's next prompt reads the doubt, supersedes the wrong claim and writes a justified corrected one."></a> — **Real 30-second demo** ([mp4](assets/hero/demo.mp4), [GIF](assets/hero/demo.gif), [poster](assets/hero/demo-poster.png)): a real terminal and the real desktop app. `onto init --gnosis` creates keys, vocabulary and the first justified claim; an agent script proposes claims from the run log; a human signs a Doubt and the graph turns red and yellow; the agent's next prompt reads the signed doubt and corrects the claim. Nothing is deleted.
 
 <img src="assets/hero/loop.gif" width="880" alt="Animated gnosis schema of a doubt cascade: a signed human doubt on a premise turns the premise and its only dependent red (contested); a dual statement that also has a proof from an independent anchor stays justified but turns yellow (affected), and its downstream dependent is affected yellow too; a signed resolution on the doubt returns the statements to justified.">
 
 *Illustrative schema, not a screenshot: red is attacked or contested, yellow is affected (justified but inside the doubt cascade); a doubt propagates to statements derived from the doubted node, never to its premises.*
 
-<a href="assets/hero/demo.mp4"><img src="assets/hero/demo.gif" width="880" alt="Real 30-second demo: onto init --gnosis in a terminal; an agent script proposes claims from the run log; a human signs a Doubt on the wrong claim in the Knowledge map and the cascade turns red and yellow; the agent's next prompt reads the doubt, supersedes the wrong claim and writes a justified corrected one."></a> — **Real 30-second demo** ([mp4](assets/hero/demo.mp4), [GIF](assets/hero/demo.gif), [poster](assets/hero/demo-poster.png)): a real terminal and the real desktop app. `onto init --gnosis` creates keys, vocabulary and the first justified claim; an agent script proposes claims from the run log; a human signs a Doubt and the graph turns red and yellow; the agent's next prompt reads the signed doubt and corrects the claim. Nothing is deleted.
-
 - **Statements, not notes.** A knowledge page carries a `kind` and an immutable `kp:<kind>:<domain>:<local>` id; six kinds and ten relations; evidence is sealed and cited with selectors.
 - **Computed states.** The engine computes `proposed`, `justified`, `contested`, `refuted` and `superseded`, plus the yellow `affected` qualifier. No file declares a state by hand.
 - **Humans sign Doubt and Resolve.** A policy human key can doubt any node without a proof; only a signed resolution closes the doubt. Keys live in `gnosis-keys/`, never in the repository.
-
-```bash
-pip install "git+https://github.com/MardokHPC/ontopunk.git"   # or: uv tool install "git+https://github.com/MardokHPC/ontopunk.git"
-onto --version
-onto install-chat
-```
-
-**Desktop (unsigned):** Windows `ontopunk_2.3.0_x64-setup.exe`, Linux `.deb`/`.AppImage` and macOS `.dmg` (arm64) are in [Releases](https://github.com/MardokHPC/ontopunk/releases); install, then run `onto ui --repo .`. The app requires the `onto` CLI and Python 3.8+; it does not bundle Python.
 
 Docs: [gnosis specification](spec/README.md) · [gnosis v0.3](spec/gnosis.md) · [CLI contracts](docs/contracts.md) · [format](docs/format.md) · [freshness](docs/freshness.md) · [desktop app](docs/ui.md) · [chat commands](docs/chat.md).
 
@@ -61,15 +61,31 @@ The desktop **Knowledge map** (`#/knowledge-map`, first tab) is a read-only Reac
 
 Gnosis is a layer of the product, but it is the heart of ontopunk's identity; the anchor-page loop is the smaller, older loop and stays byte-for-byte unchanged for repositories that do not use knowledge pages. Use it when you want project knowledge that lives in the repository as plain text, reviewed like code, with human-only certification and one review inbox on top of your agent and `AGENTS.md`.
 
+### How it fits with AGENTS.md and CLAUDE.md
+
+| | Instruction files (`AGENTS.md`, `CLAUDE.md`) | Memory-bank style file sets | ontopunk `memory/` + gnosis |
+|---|---|---|---|
+| What it is for | Telling the agent how to work: conventions, commands, style | Persisting notes about the project across sessions | Persisting *claims* with evidence, freshness and an auditable state |
+| Who writes it | Human (mostly) | Agent (mostly), human occasionally | Agent proposes (`onto note`), **human certifies** (`onto certify` / `onto revise`); knowledge pages carry a `kind` and an immutable `kp:` id |
+| Is it loaded every session? | Yes, it is in the prompt | Usually yes, by convention | No: `onto brief --task "..."` assembles a cited, budgeted brief; `onto search` finds pages on demand |
+| Staleness | Invisible; a stale sentence looks like a fresh one | Invisible | Content hashes per anchor (`path#symbol`) and body: fresh / needs-review / stale / draft, reported in one inbox and by `onto check` (informational, never a commit gate) |
+| Contradiction | The reader notices | Nobody notices | `contradicts` links leave both sides `contested`; a signed human **Doubt** attacks every proof of its target; a signed **Resolve** closes it |
+| Evidence | Text | Text | Sealed bytes + W3C-style selectors (text quote / fragment); proof trees from admitted roots, accepted under Dung grounded semantics |
+| Deletion | Free editing | Free editing | Nothing is deleted; `supersedes` is explicit and history stays citable |
+| Cost | Zero | Zero | A Python 3.8+ CLI, a `memory/` directory to maintain, and a human in the loop: real friction |
+| When **not** to use it | - | - | If one instruction file is enough for your repo, keep it. ontopunk adds files to review and does not claim better agent accuracy: 8/8 vs 8/8 in its own small A/B |
+
 ## Quickstart
 
-Install from git with pip or uv (Python 3.8+ standard library only, no third-party packages), then write the six chat slash commands and the auto-discovery rule into your agent configs (user scope only, no project files):
+Install from PyPI with pip or uv (Python 3.8+ standard library only, no third-party packages), then write the six chat slash commands and the auto-discovery rule into your agent configs (user scope only, no project files):
 
 ```bash
-pip install "git+https://github.com/MardokHPC/ontopunk.git"   # or: uv tool install "git+https://github.com/MardokHPC/ontopunk.git"
+pip install ontopunk   # or: uv tool install ontopunk
 onto --version
 onto install-chat
 ```
+
+From a git checkout instead: `pip install "git+https://github.com/MardokHPC/ontopunk.git"` (or `uv tool install "git+https://github.com/MardokHPC/ontopunk.git"`).
 
 **First run, one command.** `onto init --gnosis --domain billing` creates or reuses the local `human`, `sealer` and `vocab` keys in `gnosis-keys/` (never in the repository), signs the `ontopunk-core` vocabulary package and writes `kp:claim:<domain>:first-evidence`, justified by the sealed bytes of `README.md` (or `memory/README.md`). It is idempotent, prints the fingerprints and the next commands, and `onto ui --repo .` opens the Knowledge map on that justified statement.
 
@@ -95,7 +111,7 @@ onto brief --task "refund"
 
 `onto note` prints `created note <id>`; `6148153e121c` is the id it prints for that text in a folder with no commits — use the printed id if your folder already has commits. The certified page is written to `memory/billing/refunds.md`. `onto certify <candidate-id>` uses defaults: the owner comes from the domain steward in `memory/<domain>/_domain.md` when `--owner` is omitted, anchors come from the candidate when `--anchors` is omitted, and the slug defaults to the candidate id; one-click Certify in the app uses the same defaults. `onto revise <target>` edits fields and body and certifies in one step (or keeps a draft with `--draft`). `onto repos` lists the repositories initialized with `onto init` (the user-level registry lives in the app config directory, not in the repository).
 
-**Desktop (unsigned).** Download `ontopunk_2.3.0_x64-setup.exe` (Windows), the Linux `.deb` or `.AppImage`, or the macOS `.dmg` (arm64) from [Releases](https://github.com/MardokHPC/ontopunk/releases), install it, then open a repository with `onto ui --repo .`. The desktop app requires the installed `onto` CLI and Python 3.8+; it does not bundle Python.
+**Desktop (unsigned).** Download `ontopunk_2.3.1_x64-setup.exe` (Windows), the Linux `.deb` or `.AppImage`, or the macOS `.dmg` (arm64) from [Releases](https://github.com/MardokHPC/ontopunk/releases), install it, then open a repository with `onto ui --repo .`. The desktop app requires the installed `onto` CLI and Python 3.8+; it does not bundle Python.
 
 ## The loop
 
@@ -134,7 +150,7 @@ A Tauri 2 + React + React Flow desktop app in `ui/`, driven entirely by the same
 - **Knowledge** (`#/knowledge`, second tab) — the separate knowledge inbox (`contested`, `refuted`, `affected`, `proposed`), computed state tiles and table, proof handles and split impact, plus the signed Doubt/Resolve forms. The local human key is selected automatically and fingerprints are never shown; Resolve is prefilled after a signed Doubt.
 - **Inbox, Pages & domains, Review queue, Brief, Search, Memory map** — the anchor-page loop: one inbox count (proposals, needs-review/stale pages, new pages), **Certify**, **Edit and certify**, **Discard** on proposals only, and a read-only memory map. The header repository selector lists repositories registered with `onto init` (`repos.json`); the app writes only `settings.json` in the app config directory, never project files, and never commits.
 
-**Install the desktop app (unsigned).** From [Releases](https://github.com/MardokHPC/ontopunk/releases): on Windows run the NSIS installer `ontopunk_2.3.0_x64-setup.exe`, which installs per user under `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe`; on Linux install the `.deb` or run the `.AppImage`; on macOS (arm64) open the `.dmg`. Every build is unsigned (no code signing, notarization or auto-update) and needs the `onto` CLI plus Python 3.8+ (Python is not bundled). Open a repository with `onto ui --repo .`: the launcher looks in `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on `PATH`, then the per-user install, then the repository build. The theme follows the system or can be set to Light/Dark from the header.
+**Install the desktop app (unsigned).** From [Releases](https://github.com/MardokHPC/ontopunk/releases): on Windows run the NSIS installer `ontopunk_2.3.1_x64-setup.exe`, which installs per user under `%LOCALAPPDATA%\ontopunk\ontopunk-desktop.exe`; on Linux install the `.deb` or run the `.AppImage`; on macOS (arm64) open the `.dmg`. Every build is unsigned (no code signing, notarization or auto-update) and needs the `onto` CLI plus Python 3.8+ (Python is not bundled). **First launch of an unsigned build:** on Windows, SmartScreen shows a "Windows protected your PC" warning: **More info → Run anyway**; on macOS, open the app with right-click → **Open**, or allow it in System Settings → Privacy & Security → **Open Anyway**; on Linux, `chmod +x` the `.AppImage` before running it (the `.deb` installs with the system package manager). The Linux and macOS bundles have no visual sign-off yet ([docs/ui.md](docs/ui.md)). Open a repository with `onto ui --repo .`: the launcher looks in `ONTOPUNK_UI_BIN`, then `ontopunk-desktop` on `PATH`, then the per-user install, then the repository build. The theme follows the system or can be set to Light/Dark from the header.
 
 <details>
 <summary>Build the desktop app from source (Node 26 and the pinned Rust toolchain are needed only to build)</summary>
@@ -145,7 +161,7 @@ npm ci
 npm run tauri build
 ```
 
-This writes the unsigned NSIS installer under `ui/src-tauri/target/release/bundle/nsis/` (`ontopunk_2.3.0_x64-setup.exe` in the 2.3.0 build) and the executable `ui/src-tauri/target/release/ontopunk-desktop.exe`; `npm run tauri build -- --no-bundle` produces only the executable. As-built notes: [docs/ui.md](docs/ui.md).
+This writes the unsigned NSIS installer under `ui/src-tauri/target/release/bundle/nsis/` (`ontopunk_2.3.1_x64-setup.exe` in the 2.3.1 build) and the executable `ui/src-tauri/target/release/ontopunk-desktop.exe`; `npm run tauri build -- --no-bundle` produces only the executable. As-built notes: [docs/ui.md](docs/ui.md).
 
 </details>
 
@@ -163,7 +179,7 @@ Taken: grounded semantics only (the unique least-fixed-point labelling); proof o
 
 ## Status
 
-`v2.3.0` (2026-12-31) is the current release: tag `v2.3.0` at `1aeb45b`, green CI on the tagged commit and on main, with four unsigned release assets — Windows `ontopunk_2.3.0_x64-setup.exe` (1,339,661 bytes, sha256 `6628329cf406decfb5b2f9939cb0dc9372826d04b97e8e614dbc2ecb3b6cb525`), Linux `ontopunk_2.3.0_amd64.deb` (1,803,506 bytes, sha256 `4eabb362db4f418591d5f4f954ade5155801efe962551b544acd5a8093fbbb67`) and `ontopunk_2.3.0_amd64.AppImage` (80,349,688 bytes, sha256 `588b57e3f7982558b75965c82a03afbde3964f246cf0400160f7e90a204cf90a`), and macOS arm64 `ontopunk_2.3.0_aarch64.dmg` (1,558,627 bytes, sha256 `566424be08572d1756046c3112a0f1698e681aa34cf1ec83fd7f3bedbd41ff6e`); it adds the `onto init --gnosis` first-run wizard, the Linux `.deb`/`.AppImage` and macOS `.dmg` builds, and the 30-second demo recording in `assets/hero/`.
+Version 2.3.1 (2027-01-01) publishes ontopunk on PyPI (`pip install ontopunk`): complete `pyproject.toml` metadata and the PyPI description in `docs/pypi.md`, a `publish.yml` workflow using PyPI trusted publishing on `v*` tags, the install block moved above the demo media, first-launch notes for the unsigned builds and issue templates. No runtime code changed.
 
 <details>
 <summary>Release history (v1.0.0 to v2.3.0)</summary>

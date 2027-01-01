@@ -15,30 +15,45 @@ class RootFileTests(unittest.TestCase):
     def test_pyproject_metadata(self):
         text = self.read("pyproject.toml")
         for line in (
-            'requires = ["setuptools>=61"]',
+            'requires = ["setuptools>=77"]',
             'build-backend = "setuptools.build_meta"',
             'name = "ontopunk"',
-            'version = "2.3.0"',
+            'version = "2.3.1"',
+            'description = "A local knowledge graph for repositories worked on by coding agents: statements, proofs, signed human doubts and computed states."',
+            'readme = "docs/pypi.md"',
             'requires-python = ">=3.8"',
+            'license = "MIT"',
+            'license-files = ["LICENSE"]',
             "dependencies = []",
             'onto = "ontopunk.cli.main:main"',
             'authors = [{ name = "MardokHPC" }]',
-            'license = { text = "MIT" }',
+            'Homepage = "https://github.com/MardokHPC/ontopunk#readme"',
+            "classifiers = [",
+            "keywords = [",
         ):
             self.assertIn(line, text)
-        self.assertNotIn("readme", text)
+        self.assertNotIn("license = { text", text)
+        pypi_doc = self.read("docs/pypi.md")
+        for needle in (
+            "pip install ontopunk",
+            "uv tool install ontopunk",
+            "onto init --gnosis",
+            "https://github.com/MardokHPC/ontopunk",
+            "MIT",
+        ):
+            self.assertIn(needle, pypi_doc)
 
     def test_package_version_and_entrypoint(self):
         import ontopunk
         from ontopunk.cli.main import main
 
-        self.assertEqual(ontopunk.__version__, "2.3.0")
+        self.assertEqual(ontopunk.__version__, "2.3.1")
         self.assertTrue(callable(main))
         main_module = self.read("ontopunk/__main__.py")
         self.assertIn("from ontopunk.cli.main import main", main_module)
         self.assertIn("sys.exit(main())", main_module)
         init_text = self.read("ontopunk/__init__.py")
-        self.assertIn('__version__ = "2.3.0"', init_text)
+        self.assertIn('__version__ = "2.3.1"', init_text)
 
     def test_gitignore_entries(self):
         lines = [line.strip() for line in self.read(".gitignore").split("\n")]
@@ -135,6 +150,48 @@ class RootFileTests(unittest.TestCase):
         score_step = text.index("python tests/bench_agent_score.py")
         self.assertLess(test_step, bench_step)
         self.assertLess(bench_step, score_step)
+
+    def test_publish_workflow(self):
+        text = self.read(".github/workflows/publish.yml")
+        for needle in (
+            "name: publish",
+            "tags:",
+            '- "v*"',
+            "contents: read",
+            "environment: pypi",
+            "id-token: write",
+            "actions/checkout@v7",
+            "actions/setup-python@v7",
+            'python-version: "3.12"',
+            "python -m build",
+            "pypa/gh-action-pypi-publish@release/v1",
+        ):
+            self.assertIn(needle, text)
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("password", text.lower())
+        self.assertNotIn("pypi_api_token", text.lower())
+
+    def test_issue_templates(self):
+        install = self.read(".github/ISSUE_TEMPLATE/install-problem.yml")
+        for needle in (
+            "name: Install problem",
+            "label: Operating system",
+            "label: python --version",
+            "label: onto --version",
+            "label: Command you ran",
+            "label: Output or error",
+            "label: Where did you hear about ontopunk?",
+        ):
+            self.assertIn(needle, install)
+        bug = self.read(".github/ISSUE_TEMPLATE/bug.yml")
+        for needle in (
+            "name: Bug report",
+            "label: What happened",
+            "label: What you expected",
+            "label: Steps to reproduce",
+            "label: Area",
+        ):
+            self.assertIn(needle, bug)
 
     def test_contracts_document(self):
         text = self.read("docs/contracts.md")
@@ -261,7 +318,7 @@ class RootFileTests(unittest.TestCase):
     def test_m6_docs_and_packaging_presence(self):
         readme = self.read("README.md")
         badges = (
-            "version-2-3-0.svg",
+            "version-2-3-1.svg",
             "python-3-8-plus.svg",
             "dependencies-0.svg",
             "mit.svg",
@@ -290,7 +347,10 @@ class RootFileTests(unittest.TestCase):
         self.assertFalse(
             (support.ROOT / "assets" / "badges" / "version-2-2-2.svg").exists()
         )
-        self.assertIn("version-2-3-0.svg", readme)
+        self.assertFalse(
+            (support.ROOT / "assets" / "badges" / "version-2-3-0.svg").exists()
+        )
+        self.assertIn("version-2-3-1.svg", readme)
         for needle in (
             "## What it is / What it is not",
             "## The loop",
@@ -334,6 +394,12 @@ class RootFileTests(unittest.TestCase):
             "assets/hero/demo.gif",
             "assets/hero/demo.mp4",
             "assets/hero/demo-poster.png",
+            "How it fits with AGENTS.md and CLAUDE.md",
+            "First launch of an unsigned build",
+            "pip install ontopunk",
+            "uv tool install ontopunk",
+            'pip install "git+https://github.com/MardokHPC/ontopunk.git"',
+            "ontopunk_2.3.1_x64-setup.exe",
             "Version 2.2.0",
             "Version 2.2.1",
             "Version 2.2.2",
@@ -536,6 +602,7 @@ class RootFileTests(unittest.TestCase):
         for needle in (
             "# Changelog",
             "Keep a Changelog",
+            "## [2.3.1] - 2027-01-01",
             "## [2.3.0] - 2026-12-31",
             "Released on 2026-12-31: tag `v2.3.0` at `1aeb45b` with green CI",
             "onto init --gnosis",
@@ -557,6 +624,10 @@ class RootFileTests(unittest.TestCase):
             "version-2-2-1.svg",
             "version-2-2-2.svg",
             "version-2-3-0.svg",
+            "version-2-3-1.svg",
+            "docs/pypi.md",
+            "publish.yml",
+            "ISSUE_TEMPLATE",
             "## [2.1.1] - 2026-12-24",
             "Released on 2026-12-24: tag `v2.1.1` at `368b2c5` with green CI "
             "and the GitHub",
@@ -697,20 +768,26 @@ class RootFileTests(unittest.TestCase):
         for needle in (
             "A local knowledge graph for repositories worked on by coding agents",
             "Proposed by agents. Justified by the engine. Doubted by signed humans.",
-            "assets/badges/version-2-3-0.svg",
+            "assets/badges/version-2-3-1.svg",
             "assets/badges/python-3-8-plus.svg",
             "assets/badges/dependencies-0.svg",
             "assets/badges/mit.svg",
             "assets/hero/loop.gif",
-            'pip install "git+https://github.com/MardokHPC/ontopunk.git"',
-            "uv tool install",
+            "pip install ontopunk",
+            "uv tool install ontopunk",
             "onto --version",
             "onto install-chat",
-            "ontopunk_2.3.0_x64-setup.exe",
+            "ontopunk_2.3.1_x64-setup.exe",
             "onto ui --repo .",
             "does not bundle Python",
         ):
             self.assertIn(needle, head)
+        self.assertLess(
+            head.index("pip install ontopunk"), head.index("assets/hero/demo.gif")
+        )
+        self.assertLess(
+            head.index("assets/hero/demo.gif"), head.index("assets/hero/loop.gif")
+        )
         self.assertNotIn("no-network-in-checks.svg", head)
         self.assertNotIn("\n## ", head)
 
@@ -815,7 +892,7 @@ class RootFileTests(unittest.TestCase):
         self.assertNotIn("15-desktop-", readme)
         self.assertNotIn("not released yet", readme)
         self.assertIn("`v2.1.0` was released on 2026-12-23", readme)
-        self.assertIn("`v2.3.0` (2026-12-31) is the current release", readme)
+        self.assertIn("Version 2.3.1 (2027-01-01) publishes ontopunk on PyPI", readme)
         self.assertIn("tag `v2.3.0` at `1aeb45b`", readme)
         self.assertIn("ontopunk_2.1.0_x64-setup.exe", readme)
         self.assertIn("1,329,181 bytes", readme)
@@ -855,7 +932,7 @@ class RootFileTests(unittest.TestCase):
 
     def assert_ui_release_contract(self):
         package = json.loads(self.read("ui/package.json"))
-        self.assertEqual(package["version"], "2.3.0")
+        self.assertEqual(package["version"], "2.3.1")
         self.assertEqual(package["engines"]["node"], ">=26 <27")
         dependencies = {
             "@tauri-apps/api": "2.13.0",
@@ -878,10 +955,10 @@ class RootFileTests(unittest.TestCase):
         for version in list(dependencies.values()) + list(dev_dependencies.values()):
             self.assertFalse(version.startswith(("^", "~")), version)
         lock = json.loads(self.read("ui/package-lock.json"))
-        self.assertEqual(lock["version"], "2.3.0")
-        self.assertEqual(lock["packages"][""]["version"], "2.3.0")
+        self.assertEqual(lock["version"], "2.3.1")
+        self.assertEqual(lock["packages"][""]["version"], "2.3.1")
         cargo_toml = self.read("ui/src-tauri/Cargo.toml")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.3.0"', cargo_toml)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.3.1"', cargo_toml)
         for needle in (
             'tauri = { version = "=2.13.1"',
             'tauri-build = { version = "=2.8.1"',
@@ -890,13 +967,13 @@ class RootFileTests(unittest.TestCase):
         ):
             self.assertIn(needle, cargo_toml)
         cargo_lock = self.read("ui/src-tauri/Cargo.lock")
-        self.assertIn('name = "ontopunk-desktop"\nversion = "2.3.0"', cargo_lock)
+        self.assertIn('name = "ontopunk-desktop"\nversion = "2.3.1"', cargo_lock)
         toolchain = self.read("ui/src-tauri/rust-toolchain.toml")
         self.assertIn('channel = "1.99.0"', toolchain)
         capabilities = json.loads(self.read("ui/src-tauri/capabilities/default.json"))
         self.assertEqual(capabilities["permissions"], ["core:default"])
         tauri = json.loads(self.read("ui/src-tauri/tauri.conf.json"))
-        self.assertEqual(tauri["version"], "2.3.0")
+        self.assertEqual(tauri["version"], "2.3.1")
         self.assertEqual(tauri["bundle"]["active"], True)
         self.assertEqual(tauri["bundle"]["targets"], ["nsis"])
         self.assertEqual(

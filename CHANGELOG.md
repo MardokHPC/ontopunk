@@ -37,7 +37,45 @@ main, and the GitHub release "ontopunk v2.3.0" with the unsigned Windows NSIS
 installer `ontopunk_2.3.0_x64-setup.exe` plus the Linux `.deb`/`.AppImage` and
 macOS `.dmg` builds as assets, 1,339,661, 1,803,506, 80,349,688 and 1,558,627
 bytes); it adds the `onto init --gnosis` first-run wizard, the Linux and macOS
-bundles and the 30-second demo.
+bundles and the 30-second demo. Version `2.3.1` (2027-01-01) publishes the package on PyPI (`pip install ontopunk`) with complete `pyproject.toml` metadata, a `publish.yml` trusted-publishing workflow, a README with the install block above the demo media and first-launch notes for the unsigned builds, and issue templates; no runtime code changed.
+
+## [2.3.1] - 2027-01-01
+
+Patch release: PyPI packaging and the public first screen. No runtime code
+changed.
+
+### Added
+
+- Complete `pyproject.toml` metadata for PyPI: `readme = "docs/pypi.md"`,
+  `license = "MIT"` as an SPDX expression with `license-files = ["LICENSE"]`,
+  `keywords`, `classifiers`, `[project.urls]` and `setuptools>=77` (replaces
+  the deprecated `license = { text = "MIT" }` table).
+- `docs/pypi.md`: the PyPI project description with the install line, what
+  the package does, what it is not, and absolute links.
+- `.github/workflows/publish.yml`: on `v*` tags, build the sdist and wheel
+  with `python -m build` and publish to PyPI through trusted publishing
+  (`environment: pypi`, `id-token: write`, `pypa/gh-action-pypi-publish`);
+  no PyPI token is stored.
+- `.github/ISSUE_TEMPLATE/install-problem.yml` and `bug.yml` issue forms; the
+  install form asks for OS, `python --version`, `onto --version`, the command,
+  its output and "Where did you hear about ontopunk?".
+- README first-launch notes for the unsigned builds: Windows SmartScreen
+  (More info → Run anyway), macOS Gatekeeper (right-click Open, or Open
+  Anyway in Privacy & Security), Linux `chmod +x` for the `.AppImage`; the
+  Linux and macOS bundles have no visual sign-off yet.
+
+### Changed
+
+- README first screen: the install block (`pip install ontopunk` /
+  `uv tool install ontopunk`; the git URL stays as the fallback in the
+  quickstart) now sits above the demo GIF and the schema GIF; the desktop
+  line names the 2.3.1 assets. A "How it fits with AGENTS.md and CLAUDE.md"
+  table was added under "What it is / What it is not".
+- Version `2.3.1` across `pyproject.toml`, `ontopunk/__init__.py`,
+  `ui/package.json` and its lockfile, `ui/src-tauri/Cargo.toml`, the
+  `ontopunk-desktop` `Cargo.lock` entry, `ui/src-tauri/tauri.conf.json` and the
+  version badge `assets/badges/version-2-3-1.svg` (replacing
+  `version-2-3-0.svg`); tests updated.
 
 ## [2.3.0] - 2026-12-31
 

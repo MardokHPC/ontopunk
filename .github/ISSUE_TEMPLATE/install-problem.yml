@@ -1,0 +1,52 @@
+name: Install problem
+description: pip install, onto, or the first launch of the desktop app did not work.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please paste the exact command you ran and its full output.
+        Never paste private keys, seeds or anything you do not want public.
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, Ubuntu 24.04, macOS 15 arm64
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: python --version
+      placeholder: Python 3.12.4
+    validations:
+      required: true
+  - type: input
+    id: onto
+    attributes:
+      label: onto --version
+      placeholder: onto 2.3.1
+    validations:
+      required: false
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you ran
+      render: shell
+      placeholder: pip install ontopunk
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or error
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Where did you hear about ontopunk?
+      placeholder: Hacker News, Reddit, dev.to, a colleague, other
+    validations:
+      required: false
